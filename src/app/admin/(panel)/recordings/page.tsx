@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { loadCatalog } from "@/lib/admin/catalog";
+import { fromEntry, loadCatalog } from "@/lib/admin/catalog";
 import { adminManifest } from "@/lib/admin/manifest";
 import { fetchYoutubeMushaf } from "@/lib/api/youtube";
 import { normalizeArabic } from "@/lib/format";
+import { surahsMentioned } from "@/lib/surahIndex";
 import { EntryTableRow, PendingList, RefreshManifestButton, SyncButton } from "./rows";
 
 // جلب البلاي ليستات من يوتيوب (زرار الإنشاء) ممكن ياخد وقت
@@ -22,6 +23,15 @@ const STATUSES = [
   { value: "visible", label: "الظاهر بس" },
   { value: "hidden", label: "المخفي بس" },
 ];
+const SURAH_FILTERS = [
+  { value: "", label: "السور: الكل" },
+  { value: "none", label: "مش مربوطة بسورة" },
+  { value: "linked", label: "مربوطة بسورة" },
+  { value: "manual", label: "مربوطة يدوي" },
+  { value: "auto", label: "مربوطة من الوصف" },
+];
+/** الخطب والدروس مش متوقع إنها تبقى مربوطة بسورة */
+const NEEDS_SURAH = new Set(["fard", "taraweeh", "rare"]);
 const SORTS = [
   { value: "", label: "المضاف حديثًا" },
   { value: "oldest", label: "المضاف قديمًا" },
@@ -34,7 +44,7 @@ const hijriKey = (e: { hijriYear?: number; hijriMonth?: number; hijriDay?: numbe
 const AUDIO_BASE = (process.env.AUDIO_BASE_URL ?? "").replace(/\/$/, "");
 
 interface Props {
-  searchParams: { tab?: string; q?: string; cat?: string; status?: string; sort?: string; page?: string };
+  searchParams: { tab?: string; q?: string; cat?: string; status?: string; sort?: string; page?: string; surah?: string };
 }
 
 export default async function AdminRecordingsPage({ searchParams }: Props) {
@@ -131,10 +141,30 @@ function AllTab({
   const cat = legacyHidden ? "" : searchParams.cat ?? "";
   const status = legacyHidden ? "hidden" : searchParams.status ?? "";
   const sort = searchParams.sort ?? "";
+  const surahFilter = searchParams.surah ?? "";
   const page = Math.max(1, Number(searchParams.page) || 1);
+
+  // السور اللي الموقع شايفها لكل تسجيل: اللي اتكتبت يدوي، أو اللي اتقرت من العنوان والوصف
+  const surahInfo = new Map(
+    Object.entries(items).map(([id, e]) => {
+      const list = surahsMentioned(fromEntry(id, e));
+      const source: "manual" | "auto" | "none" = e.surahs?.length ? "manual" : list.length ? "auto" : "none";
+      return [id, { list, source }] as const;
+    }),
+  );
+  const tally = { linked: 0, none: 0 };
+  for (const [id, e] of Object.entries(items)) {
+    if (e.hidden || !NEEDS_SURAH.has(e.category)) continue;
+    if (surahInfo.get(id)!.source === "none") tally.none++;
+    else tally.linked++;
+  }
 
   const rows = Object.entries(items)
     .filter(([id, e]) => {
+      const src = surahInfo.get(id)!.source;
+      if (surahFilter === "none" && src !== "none") return false;
+      if (surahFilter === "linked" && src === "none") return false;
+      if ((surahFilter === "manual" || surahFilter === "auto") && src !== surahFilter) return false;
       if (status === "hidden" && !e.hidden) return false;
       if (status === "visible" && e.hidden) return false;
       if (cat === "nocover") {
@@ -153,7 +183,8 @@ function AllTab({
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const link = (p: number) =>
-    `/admin/recordings?tab=all&q=${encodeURIComponent(searchParams.q ?? "")}&cat=${cat}&status=${status}&sort=${sort}&page=${p}`;
+    `/admin/recordings?tab=all&q=${encodeURIComponent(searchParams.q ?? "")}&cat=${cat}&status=${status}&surah=${surahFilter}&sort=${sort}&page=${p}`;
+  const noneLink = `/admin/recordings?tab=all&status=visible&surah=none`;
 
   return (
     <section className="flex flex-col gap-3">
@@ -175,6 +206,11 @@ function AllTab({
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>
+        <select name="surah" defaultValue={surahFilter} aria-label="الربط بالسور" className="min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text">
+          {SURAH_FILTERS.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
         <select name="sort" defaultValue={sort} aria-label="الترتيب" className="min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text">
           {SORTS.map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
@@ -184,13 +220,19 @@ function AllTab({
           بحث
         </button>
       </form>
-      <p className="text-sm text-muted">{rows.length} نتيجة</p>
+      <p className="text-sm text-muted">
+        {rows.length} نتيجة · التلاوات الظاهرة (فروض وتراويح ونادرة): {tally.linked} مربوطة بسورة،{" "}
+        <Link href={noneLink} className="font-semibold text-gold-soft underline-offset-4 hover:underline">
+          {tally.none} مش مربوطة
+        </Link>{" "}
+        (مش بتظهر في صفحات السور)
+      </p>
       {/* جدول: على الموبايل بيتسحب بالعرض */}
       <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[1000px] text-sm">
           <thead className="bg-fg/5 text-start text-xs text-muted">
             <tr>
-              {["الغلاف", "العنوان", "الوصف", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
+              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
                 <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
                   {h}
                 </th>
@@ -199,7 +241,7 @@ function AllTab({
           </thead>
           <tbody>
             {shown.map(([id, e]) => (
-              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} />
+              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} surahs={surahInfo.get(id)!} />
             ))}
           </tbody>
         </table>

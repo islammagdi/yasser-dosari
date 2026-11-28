@@ -20,6 +20,21 @@ const EVENT_LABELS: [string, string][] = [
   ["push_subscribe", "اشتراك في الإشعارات"],
 ];
 
+/** شرح كل رقم في الصفحة */
+const EXPLAIN: [string, string][] = [
+  ["متواجدين الآن", "الأجهزة اللي فتحت أي صفحة أو شغّلت حاجة في آخر ٥ دقايق."],
+  [
+    "الزوار",
+    "عدد الأجهزة المختلفة. الجهاز بيتحسب مرة واحدة في اليوم مهما فتح صفحات. ولإننا مش بنخزن أي بيانات شخصية، نفس الشخص لو دخل ٣ أيام بيتحسب ٣ مرات في مدة الـ٧ أيام، فالرقم ده أقرب لـ«زيارات يومية».",
+  ],
+  ["الصفحات", "كل مرة صفحة اتفتحت. لو زائر فتح الرئيسية وبعدين تلاوة وبعدين سورة = ٣ صفحات."],
+  ["مرات التشغيل", "كل مرة تلاوة بدأت تشتغل فعلًا. نفس التلاوة لو اتشغلت تاني من غير ما الصفحة تتقفل مش بتتحسب تاني."],
+  ["مشاهدات المقتطفات", "كل مرة مقطع ظهر قدام الزائر في صفحة المقتطفات."],
+  ["الزوار جايين منين", "الموقع اللي الزائر داس فيه على رابطك (فيسبوك، جوجل، واتساب…). «مباشر» يعني كتب الرابط أو فتحه من رابط محفوظ أو من تطبيق مش بيقول هو مين."],
+  ["الدول والأجهزة واللغة", "بتتحسب من كل صفحة اتفتحت، مش من كل زائر. الجهاز بيتعرف من عرض الشاشة."],
+  ["التغيير ▲▼", "مقارنة عدد الزوار بنفس المدة اللي قبلها (مثلًا آخر ٧ أيام بالـ٧ أيام اللي قبلهم)."],
+];
+
 const n = (v: number) => toArabicDigits(v);
 const shortDay = (d: string) => new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d));
 
@@ -57,6 +72,18 @@ export default async function StatsPage({ searchParams }: { searchParams: { r?: 
         </nav>
       </div>
 
+      <details className="glass-card rounded-3xl p-5 text-sm leading-7">
+        <summary className="cursor-pointer font-semibold text-gold-soft">الأرقام دي معناها إيه؟</summary>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          {EXPLAIN.map(([t, d]) => (
+            <div key={t} className="flex flex-col gap-0.5">
+              <dt className="font-semibold">{t}</dt>
+              <dd className="text-muted">{d}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+
       {failed && <p className="rounded-2xl border border-[#E5636B]/50 p-4 text-sm">تعذّر الاتصال بقاعدة الإحصائيات دلوقتي. جرّب تاني بعد شوية.</p>}
       {!s && !failed && <Setup />}
 
@@ -64,9 +91,9 @@ export default async function StatsPage({ searchParams }: { searchParams: { r?: 
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Tile label="متواجدين الآن" value={n(s.online)} hint="آخر ٥ دقايق" live />
-            <Tile label="الزوار" value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
-            <Tile label="الصفحات" value={n(s.totals.pageviews)} hint={s.totals.visitors ? `${toArabicDigits(Math.round((s.totals.pageviews / s.totals.visitors) * 10) / 10)} صفحة لكل زائر` : undefined} />
-            <Tile label="مرات التشغيل" value={n(s.totals.plays)} hint="تلاوات اتسمعت" />
+            <Tile label={range > 1 ? "الزوار (مجموع الأيام)" : "الزوار"} value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
+            <Tile label="الصفحات اللي اتفتحت" value={n(s.totals.pageviews)} hint={s.totals.visitors ? `${toArabicDigits(Math.round((s.totals.pageviews / s.totals.visitors) * 10) / 10)} صفحة لكل زائر` : undefined} />
+            <Tile label="مرات التشغيل" value={n(s.totals.plays)} hint="تلاوات بدأت تشتغل" />
             <Tile label="مشاهدات المقتطفات" value={n(s.totals.clipViews)} />
           </div>
 

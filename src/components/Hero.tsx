@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { ImamateSlot, Recording } from "@/types";
 import { getCategory } from "@/lib/categories";
-import { pickForDate } from "@/lib/dailyPick";
+import { dailyFor, type DailyPeriod } from "@/lib/dailyPick";
 import { makkahToday } from "@/lib/imamate";
 import { isPlayable } from "@/lib/labels";
 import { HomeStrip } from "./HomeStrip";
@@ -35,6 +35,7 @@ interface Props {
   imamate: ImamateSlot[];
   dailyPool: Recording[];
   dailyPinned: Record<string, Recording>;
+  dailyPeriods?: DailyPeriod<Recording>[];
   /** إعلان فوق الهيرو (زي بانر الإذاعة): جوه الهيرو نفسه، فالصورة بتفضل طالعة لحد الهيدر وراه */
   top?: React.ReactNode;
 }
@@ -43,14 +44,14 @@ interface Props {
  * الهيرو: مسار قراءة واحد من اليمين — التعريف ← الاسم ← تلاوة اليوم.
  * الصورة على الشمال باهتة وسايحة في الخلفية، وتحت الهيرو شريط المعلومات الثانوية.
  */
-export function Hero({ recent, imamate, dailyPool, dailyPinned, top }: Props) {
+export function Hero({ recent, imamate, dailyPool, dailyPinned, dailyPeriods, top }: Props) {
   const { t, formatDuration, recTitle, recSubtitle, en } = useL();
   const { current, isPlaying, currentTime, duration, playQueue, toggle } = usePlayer();
 
   // تلاوة اليوم بتتحسب في المتصفح بتاريخ مكة؛ ولحد ما تتحسب (أو لو مفيش) بنعرض أحدث تلاوة
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(makkahToday(new Date())), []);
-  const daily = today ? dailyPinned[today] ?? pickForDate(today, dailyPool) : undefined;
+  const daily = today ? dailyFor(today, { pinned: dailyPinned, periods: dailyPeriods, pool: dailyPool })?.item : undefined;
   const featured = daily ?? recent[0];
   const label = daily ? t("تلاوة اليوم") : t("أُضيف حديثًا");
 

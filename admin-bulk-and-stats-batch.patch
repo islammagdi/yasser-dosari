@@ -1,0 +1,497 @@
+diff --git a/src/app/admin/(panel)/recordings/page.tsx b/src/app/admin/(panel)/recordings/page.tsx
+index 834cff7..18cc029 100644
+--- a/src/app/admin/(panel)/recordings/page.tsx
++++ b/src/app/admin/(panel)/recordings/page.tsx
+@@ -4,7 +4,7 @@ import { adminManifest } from "@/lib/admin/manifest";
+ import { fetchYoutubeMushaf } from "@/lib/api/youtube";
+ import { normalizeArabic } from "@/lib/format";
+ import { surahsMentioned } from "@/lib/surahIndex";
+-import { EntryTableRow, PendingList, RefreshManifestButton, SyncButton } from "./rows";
++import { EntryTable, PendingList, RefreshManifestButton, SyncButton } from "./rows";
+ 
+ // جلب البلاي ليستات من يوتيوب (زرار الإنشاء) ممكن ياخد وقت
+ export const maxDuration = 60;
+@@ -227,25 +227,7 @@ function AllTab({
+         </Link>{" "}
+         (مش بتظهر في صفحات السور)
+       </p>
+-      {/* جدول: على الموبايل بيتسحب بالعرض */}
+-      <div className="overflow-x-auto rounded-2xl border border-line">
+-        <table className="w-full min-w-[1000px] text-sm">
+-          <thead className="bg-fg/5 text-start text-xs text-muted">
+-            <tr>
+-              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
+-                <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
+-                  {h}
+-                </th>
+-              ))}
+-            </tr>
+-          </thead>
+-          <tbody>
+-            {shown.map(([id, e]) => (
+-              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} surahs={surahInfo.get(id)!} />
+-            ))}
+-          </tbody>
+-        </table>
+-      </div>
++      <EntryTable rows={shown.map(([id, e]) => ({ id, entry: e, cover: coverOf(id, e), surahs: surahInfo.get(id)! }))} />
+       {pages > 1 && (
+         <nav className="flex items-center gap-3 text-sm">
+           {page > 1 && <Link href={link(page - 1)} className="min-h-11 px-3 py-2.5 text-gold-soft">السابق</Link>}
+diff --git a/src/app/admin/(panel)/recordings/rows.tsx b/src/app/admin/(panel)/recordings/rows.tsx
+index 382c599..88e67b5 100644
+--- a/src/app/admin/(panel)/recordings/rows.tsx
++++ b/src/app/admin/(panel)/recordings/rows.tsx
+@@ -3,7 +3,19 @@
+ import { useRouter } from "next/navigation";
+ import { useState, useTransition } from "react";
+ import type { CatalogEntry } from "@/lib/admin/catalog";
+-import { classifyPending, deletePending, deletePendingMany, refreshManifest, syncFromPlaylists, updateEntry, type ActionResult } from "../../actions";
++import {
++  addDaily,
++  addDailyMany,
++  addDailyPeriod,
++  classifyPending,
++  deletePending,
++  deletePendingMany,
++  linkSurahMany,
++  refreshManifest,
++  syncFromPlaylists,
++  updateEntry,
++  type ActionResult,
++} from "../../actions";
+ import { CoverUpload } from "../CoverUpload";
+ import { SURAH_NAMES } from "@/lib/quran";
+ import { ask } from "@/lib/confirm";
+@@ -312,28 +324,166 @@ export function EntryRow({
+   );
+ }
+ 
++export type SurahInfo = { list: number[]; source: "manual" | "auto" | "none" };
++
++/** زرار صغير في الصف: يضيف التلاوة لقائمة «تلاوة اليوم» */
++function AddToDaily({ id }: { id: string }) {
++  const [pending, start] = useTransition();
++  const [r, setR] = useState<ActionResult | null>(null);
++  return (
++    <button
++      type="button"
++      disabled={pending || !!r?.ok}
++      title={r?.message ?? "إضافة لقائمة تلاوة اليوم"}
++      onClick={() => start(async () => setR(await addDaily(id)))}
++      className={`min-h-10 whitespace-nowrap rounded-full px-3 text-xs font-semibold disabled:opacity-60 ${r && !r.ok ? "text-[#E5636B]" : "text-gold-soft hover:bg-gold/10"}`}
++    >
++      {pending ? "…" : r?.ok ? "✓ في تلاوة اليوم" : r ? "تعذّر" : "+ تلاوة اليوم"}
++    </button>
++  );
++}
++
++/** جدول التسجيلات مع التحديد والعمليات الجماعية (ربط بسورة، تلاوة اليوم) */
++export function EntryTable({ rows }: { rows: { id: string; entry: CatalogEntry; cover: string | null; surahs: SurahInfo }[] }) {
++  const router = useRouter();
++  const [sel, setSel] = useState<Set<string>>(new Set());
++  const [surah, setSurah] = useState(0);
++  const [from, setFrom] = useState("");
++  const [to, setTo] = useState("");
++  const [pending, start] = useTransition();
++  const [msg, setMsg] = useState<ActionResult | null>(null);
++  const all = rows.length > 0 && rows.every((r) => sel.has(r.id));
++  const recIds = () => rows.filter((r) => sel.has(r.id) && !r.entry.hidden).map((r) => (r.id.startsWith("custom-") ? r.id : `yt-${r.id}`));
++  const toggle = (id: string, on: boolean) =>
++    setSel((s) => {
++      const n = new Set(s);
++      if (on) n.add(id);
++      else n.delete(id);
++      return n;
++    });
++  const run = (fn: () => Promise<ActionResult>) =>
++    start(async () => {
++      const r = await fn();
++      setMsg(r);
++      if (r.ok) {
++        setSel(new Set());
++        router.refresh();
++      }
++    });
++  const btn = "min-h-10 rounded-full px-4 text-sm font-semibold disabled:opacity-40";
++  const small = "min-h-10 rounded-xl border border-line-strong bg-ink px-2 text-sm text-text";
++
++  return (
++    <div className="flex flex-col gap-3">
++      {(sel.size > 0 || msg) && (
++        <div className="sticky top-20 z-10 flex flex-col gap-3 rounded-2xl border border-gold/40 bg-raised/95 p-3 text-sm backdrop-blur">
++          <div className="flex flex-wrap items-center gap-3">
++            <span className="font-semibold">{sel.size ? `محدد ${sel.size}` : "مفيش تحديد"}</span>
++            {sel.size > 0 && (
++              <button type="button" onClick={() => setSel(new Set())} className="text-muted hover:underline">
++                إلغاء التحديد
++              </button>
++            )}
++            {msg && <Status r={msg} />}
++          </div>
++          {sel.size > 0 && (
++            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
++              <span className="flex flex-wrap items-center gap-2">
++                <select value={surah} onChange={(e) => setSurah(Number(e.target.value))} aria-label="السورة" className={small}>
++                  <option value={0}>اختار سورة…</option>
++                  {SURAH_NAMES.map((name, i) => (
++                    <option key={i} value={i + 1}>
++                      {i + 1}. {name}
++                    </option>
++                  ))}
++                </select>
++                <button type="button" disabled={pending || !surah} onClick={() => run(() => linkSurahMany([...sel], surah))} className={`${btn} bg-accent text-accent-ink`}>
++                  اربطهم بالسورة
++                </button>
++              </span>
++              <button type="button" disabled={pending} onClick={() => run(() => addDailyMany(recIds()))} className={`${btn} border border-gold/50 text-gold-soft`}>
++                أضفهم لتلاوة اليوم
++              </button>
++              <span className="flex flex-wrap items-center gap-2">
++                <span className="text-muted">أو ثبّتهم على فترة:</span>
++                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من يوم" className={small} />
++                <span className="text-muted">←</span>
++                <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="لحد يوم" className={small} />
++                <button
++                  type="button"
++                  disabled={pending || !from || !to}
++                  onClick={() => run(() => addDailyPeriod(recIds().join("\n"), from, to))}
++                  className={`${btn} border border-gold/50 text-gold-soft`}
++                >
++                  حفظ الفترة
++                </button>
++              </span>
++            </div>
++          )}
++        </div>
++      )}
++      {/* جدول: على الموبايل بيتسحب بالعرض */}
++      <div className="overflow-x-auto rounded-2xl border border-line">
++        <table className="w-full min-w-[1100px] text-sm">
++          <thead className="bg-fg/5 text-start text-xs text-muted">
++            <tr>
++              <th scope="col" className="w-10 px-3 py-2.5 text-start">
++                <input
++                  type="checkbox"
++                  checked={all}
++                  onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())}
++                  aria-label="تحديد كل الصفحة"
++                  className="h-5 w-5 accent-[#CDAA62]"
++                />
++              </th>
++              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
++                <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
++                  {h}
++                </th>
++              ))}
++            </tr>
++          </thead>
++          <tbody>
++            {rows.map((r) => (
++              <EntryTableRow key={r.id} {...r} checked={sel.has(r.id)} onCheck={(on) => toggle(r.id, on)} />
++            ))}
++          </tbody>
++        </table>
++      </div>
++    </div>
++  );
++}
++
+ /** صف في جدول التسجيلات، والضغط على «تعديل» بيفتح فورم التعديل تحته */
+ export function EntryTableRow({
+   id,
+   entry,
+   cover,
+   surahs,
++  checked,
++  onCheck,
+ }: {
+   id: string;
+   entry: CatalogEntry;
+   cover: string | null;
+-  surahs: { list: number[]; source: "manual" | "auto" | "none" };
++  surahs: SurahInfo;
++  checked: boolean;
++  onCheck: (on: boolean) => void;
+ }) {
+   const [open, setOpen] = useState(false);
+   const label = entry.title || entry.prayerLabel || id;
+   // نفس رابط صفحة التسجيل في الموقع
+-  const pageHref = `/${entry.category}/${id.startsWith("custom-") ? id : `yt-${id}`}`;
++  const recId = id.startsWith("custom-") ? id : `yt-${id}`;
++  const pageHref = `/${entry.category}/${recId}`;
+   const needsSurah = entry.category !== "lectures";
+   const date = entry.hijriYear ? `${entry.hijriDay ?? "؟"}/${entry.hijriMonth ?? "؟"}/${entry.hijriYear}` : "—";
+   const td = "px-3 py-2.5 align-middle";
+   return (
+     <>
+-      <tr className={`border-t border-line ${entry.hidden ? "opacity-60" : ""}`}>
++      <tr className={`border-t border-line ${checked ? "bg-gold/[0.06]" : ""} ${entry.hidden ? "opacity-60" : ""}`}>
++        <td className={`${td} w-10`}>
++          <input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)} aria-label={`تحديد ${label}`} className="h-5 w-5 accent-[#CDAA62]" />
++        </td>
+         <td className={td}>
+           {cover ? (
+             // صورة عادية من غير تحسين Vercel (عشان متستهلكش الحصة)
+@@ -383,6 +533,8 @@ export function EntryTableRow({
+           </span>
+         </td>
+         <td className={td}>
++          <div className="flex items-center gap-1">
++          {!entry.hidden && <AddToDaily id={recId} />}
+           <button
+             type="button"
+             onClick={() => setOpen(!open)}
+@@ -391,11 +543,12 @@ export function EntryTableRow({
+           >
+             {open ? "إغلاق" : "تعديل"}
+           </button>
++          </div>
+         </td>
+       </tr>
+       {open && (
+         <tr>
+-          <td colSpan={8} className="bg-fg/[0.03] px-4 py-4">
++          <td colSpan={9} className="bg-fg/[0.03] px-4 py-4">
+             <EntryRow id={id} entry={entry} embedded hasCover={!!cover} />
+           </td>
+         </tr>
+diff --git a/src/app/admin/actions.ts b/src/app/admin/actions.ts
+index 6efc6a3..dd2daaf 100644
+--- a/src/app/admin/actions.ts
++++ b/src/app/admin/actions.ts
+@@ -13,7 +13,8 @@ import { broadcast } from "@/lib/push/server";
+ import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
+ import { recordings } from "@/lib/api";
+ import { CATEGORIES } from "@/lib/categories";
+-import { CATALOG_TAG, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
++import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
++import { surahsMentioned } from "@/lib/surahIndex";
+ import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
+ import { fetchFromPlaylists, recordingFromTitle } from "@/lib/api/youtube";
+ import type { Category, LectureType } from "@/types";
+@@ -211,6 +212,53 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
+   }
+ }
+ 
++/**
++ * ربط كذا تسجيل بسورة مرة واحدة (من جدول التسجيلات).
++ * السور اللي الموقع كان قاريها من الوصف بتفضل، والسورة الجديدة بتنضاف عليها.
++ */
++export async function linkSurahMany(keys: string[], surah: number): Promise<ActionResult> {
++  try {
++    await assertAdmin();
++    if (!Number.isInteger(surah) || surah < 1 || surah > 114) return { ok: false, message: "اختار سورة" };
++    const items = { ...((await loadCatalog())?.items ?? {}) };
++    let n = 0;
++    for (const key of keys.slice(0, 200)) {
++      const e = items[key];
++      if (!e) continue;
++      const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(key, e));
++      items[key] = { ...e, surahs: [...new Set([...base, surah])].sort((a, b) => a - b) };
++      n++;
++    }
++    if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
++    await saveCatalog(items);
++    refreshCatalog();
++    return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}` };
++  } catch (err) {
++    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
++  }
++}
++
++/** إضافة كذا تلاوة لقائمة «تلاوة اليوم» العامة. ids بالشكل اللي الموقع بيستخدمه (yt-… أو custom-…) */
++export async function addDailyMany(ids: string[]): Promise<ActionResult> {
++  try {
++    await assertAdmin();
++    const all = await allRecordingIds();
++    const ok = ids.filter((id) => all.has(id));
++    if (!ok.length) return { ok: false, message: "التسجيلات دي مش ظاهرة في الموقع (مخفية؟)" };
++    const doc = await loadDailyData();
++    const added = ok.filter((id) => !doc.pool.includes(id));
++    await saveDaily({ ...doc, pool: [...doc.pool, ...added] });
++    refreshDaily();
++    const skipped = ids.length - ok.length;
++    return {
++      ok: true,
++      message: `اتضاف ${added.length} لتلاوة اليوم${ok.length > added.length ? ` (${ok.length - added.length} كانوا موجودين)` : ""}${skipped ? ` · ${skipped} مخفيين اتسابوا` : ""}`,
++    };
++  } catch (err) {
++    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
++  }
++}
++
+ export async function refreshManifest() {
+   await assertAdmin();
+   revalidateTag(MANIFEST_TAG);
+diff --git a/src/app/api/t/route.ts b/src/app/api/t/route.ts
+index d110de7..5bcb820 100644
+--- a/src/app/api/t/route.ts
++++ b/src/app/api/t/route.ts
+@@ -40,22 +40,20 @@ export async function POST(req: NextRequest) {
+   const ua = req.headers.get("user-agent") ?? "";
+   if (!ua || BOT.test(ua) || req.cookies.get(ADMIN_COOKIE)) return done;
+ 
+-  let b: Record<string, unknown>;
++  let body: unknown;
+   try {
+-    b = await req.json();
++    body = await req.json();
+   } catch {
+     return done;
+   }
+-  const type = clean(b.type, 30);
+-  if (!EVENTS.has(type)) return done;
+-  const path = clean(b.path, 300);
+-  if (!path.startsWith("/") || path.startsWith("/admin") || path.startsWith("/api")) return done;
++  // دفعة أحداث من المتصفح ({ events: [...] })، أو حدث واحد (الشكل القديم، لو فيه صفحة متخزنة عند زائر)
++  const list = (Array.isArray((body as { events?: unknown })?.events) ? (body as { events: unknown[] }).events : [body]).slice(0, 50);
+ 
+   const day = dayKey();
+   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.ip || "0";
+   const vid = await visitorHash(day, ip, ua);
+-  const id = clean(b.id, 120);
+-  const title = clean(b.title, 160);
++  const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
++  const host = req.headers.get("host") ?? "";
+   const cmds: Cmd[] = [];
+   const touched = new Set<string>();
+   const add = (key: string, ...cmd: (string | number)[]) => {
+@@ -63,34 +61,44 @@ export async function POST(req: NextRequest) {
+     touched.add(key);
+   };
+ 
+-  // أي نشاط = الزائر موجود ومتواجد دلوقتي
+-  add(K.uv(day), "PFADD", vid);
+-  cmds.push(["ZADD", K.live, Date.now(), vid]);
++  for (const raw of list) {
++    if (!raw || typeof raw !== "object") continue;
++    const b = raw as Record<string, unknown>;
++    const type = clean(b.type, 30);
++    if (!EVENTS.has(type)) continue;
++    const path = clean(b.path, 300);
++    if (!path.startsWith("/") || path.startsWith("/admin") || path.startsWith("/api")) continue;
++    const id = clean(b.id, 120);
++    const title = clean(b.title, 160);
+ 
+-  if (type === "pageview") {
+-    add(K.pv(day), "INCR");
+-    add(K.pages(day), "ZINCRBY", 1, path);
+-    const pageTitle = clean(b.pageTitle, 160);
+-    if (pageTitle) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
+-    const w = Number(b.w) || 0;
+-    add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
+-    add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
+-    const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
+-    if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
+-    const host = req.headers.get("host") ?? "";
+-    const ref = refHost(clean(b.ref, 300), host);
+-    if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
+-  } else {
+-    add(K.ev(day), "HINCRBY", type, 1);
+-    if (type === "play" && id) {
+-      add(K.plays(day), "ZINCRBY", 1, id);
+-      if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
+-    }
+-    if (type === "clip_view" && id) {
+-      add(K.clips(day), "ZINCRBY", 1, id);
+-      if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);
++    if (type === "pageview") {
++      add(K.pv(day), "INCR");
++      add(K.pages(day), "ZINCRBY", 1, path);
++      const pageTitle = clean(b.pageTitle, 160);
++      if (pageTitle) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
++      const w = Number(b.w) || 0;
++      add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
++      add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
++      if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
++      const ref = refHost(clean(b.ref, 300), host);
++      if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
++    } else {
++      add(K.ev(day), "HINCRBY", type, 1);
++      if (type === "play" && id) {
++        add(K.plays(day), "ZINCRBY", 1, id);
++        if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
++      }
++      if (type === "clip_view" && id) {
++        add(K.clips(day), "ZINCRBY", 1, id);
++        if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);
++      }
+     }
+   }
++  if (!cmds.length) return done;
++
++  // أي نشاط = الزائر موجود ومتواجد دلوقتي
++  add(K.uv(day), "PFADD", vid);
++  cmds.push(["ZADD", K.live, Date.now(), vid]);
+   for (const key of touched) cmds.push(["EXPIRE", key, DAY_TTL]);
+ 
+   try {
+diff --git a/src/lib/stats/track.ts b/src/lib/stats/track.ts
+index 0c9e2e4..fc47f39 100644
+--- a/src/lib/stats/track.ts
++++ b/src/lib/stats/track.ts
+@@ -17,6 +17,37 @@ export type StatEvent =
+ /** مصدر الزيارة بيتبعت مع أول صفحة بس (الـ referrer بيفضل هو هو وإنت بتتنقل جوه الموقع) */
+ let refSent = false;
+ 
++/**
++ * الأحداث بتتجمع في المتصفح وتتبعت مع بعض في طلب واحد، بدل طلب لكل صفحة ولكل تشغيل
++ * (كل طلب = تشغيل function على Vercel). بتتبعت لما:
++ * - يعدّي ٢٠ ثانية من أول حدث في الدفعة، أو
++ * - الدفعة توصل ٢٠ حدث، أو
++ * - الزائر يقفل الصفحة أو يروح لتاب/تطبيق تاني (sendBeacon بيوصل حتى لو الصفحة بتتقفل)
++ */
++const FLUSH_MS = 20_000;
++const MAX_BATCH = 20;
++let queue: Record<string, unknown>[] = [];
++let timer: number | undefined;
++let listening = false;
++
++function flush() {
++  if (timer !== undefined) {
++    window.clearTimeout(timer);
++    timer = undefined;
++  }
++  if (!queue.length) return;
++  const body = JSON.stringify({ events: queue });
++  queue = [];
++  try {
++    const blob = new Blob([body], { type: "application/json" });
++    if (!navigator.sendBeacon?.("/api/t", blob)) {
++      void fetch("/api/t", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
++    }
++  } catch {
++    /* الإحصائيات عمرها ما توقّف الموقع */
++  }
++}
++
+ export function track(e: StatEvent): void {
+   if (typeof window === "undefined") return;
+   if (location.pathname.startsWith("/admin")) return;
+@@ -26,7 +57,7 @@ export function track(e: StatEvent): void {
+       refSent = true;
+       ref = document.referrer || "direct";
+     }
+-    const body = JSON.stringify({
++    queue.push({
+       ...e,
+       path: location.pathname,
+       pageTitle: document.title,
+@@ -34,10 +65,13 @@ export function track(e: StatEvent): void {
+       w: window.innerWidth,
+       lang: document.documentElement.lang,
+     });
+-    const blob = new Blob([body], { type: "application/json" });
+-    if (!navigator.sendBeacon?.("/api/t", blob)) {
+-      void fetch("/api/t", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
++    if (!listening) {
++      listening = true;
++      document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
++      window.addEventListener("pagehide", flush);
+     }
++    if (queue.length >= MAX_BATCH) flush();
++    else if (timer === undefined) timer = window.setTimeout(flush, FLUSH_MS);
+   } catch {
+     /* الإحصائيات عمرها ما توقّف الموقع */
+   }

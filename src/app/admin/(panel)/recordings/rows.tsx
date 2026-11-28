@@ -313,9 +313,22 @@ export function EntryRow({
 }
 
 /** صف في جدول التسجيلات، والضغط على «تعديل» بيفتح فورم التعديل تحته */
-export function EntryTableRow({ id, entry, cover }: { id: string; entry: CatalogEntry; cover: string | null }) {
+export function EntryTableRow({
+  id,
+  entry,
+  cover,
+  surahs,
+}: {
+  id: string;
+  entry: CatalogEntry;
+  cover: string | null;
+  surahs: { list: number[]; source: "manual" | "auto" | "none" };
+}) {
   const [open, setOpen] = useState(false);
   const label = entry.title || entry.prayerLabel || id;
+  // نفس رابط صفحة التسجيل في الموقع
+  const pageHref = `/${entry.category}/${id.startsWith("custom-") ? id : `yt-${id}`}`;
+  const needsSurah = entry.category !== "lectures";
   const date = entry.hijriYear ? `${entry.hijriDay ?? "؟"}/${entry.hijriMonth ?? "؟"}/${entry.hijriYear}` : "—";
   const td = "px-3 py-2.5 align-middle";
   return (
@@ -333,10 +346,32 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
           )}
         </td>
         <td className={`${td} max-w-[260px]`}>
-          <span className="line-clamp-2 font-semibold">{label}</span>
+          {entry.hidden ? (
+            <span className="line-clamp-2 font-semibold" title="مخفي، فملوش صفحة في الموقع">
+              {label}
+            </span>
+          ) : (
+            <a href={pageHref} target="_blank" rel="noreferrer" className="line-clamp-2 font-semibold hover:text-gold-soft hover:underline" title="فتح صفحة التلاوة">
+              {label} <span aria-hidden className="text-xs text-muted">↗</span>
+            </a>
+          )}
         </td>
-        <td className={`${td} max-w-[260px] text-muted`}>
+        <td className={`${td} max-w-[220px] text-muted`}>
           <span className="line-clamp-2">{entry.subtitle || "—"}</span>
+        </td>
+        <td className={`${td} max-w-[200px]`}>
+          {surahs.list.length ? (
+            <span className="flex flex-col gap-1">
+              <span className="line-clamp-2">{surahs.list.map((n) => SURAH_NAMES[n - 1]).join("، ")}</span>
+              <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${surahs.source === "manual" ? "bg-accent/15 text-accent dark:text-gold" : "bg-fg/10 text-muted"}`}>
+                {surahs.source === "manual" ? "يدوي" : "من الوصف"}
+              </span>
+            </span>
+          ) : needsSurah ? (
+            <span className="whitespace-nowrap rounded-full bg-[#E5636B]/15 px-2.5 py-1 text-xs font-semibold text-[#E5636B]">مش مربوطة</span>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
         </td>
         <td className={`${td} whitespace-nowrap tabular-nums`}>{date}</td>
         <td className={`${td} whitespace-nowrap`}>{SECTION_OPTIONS.find((o) => o.value === sectionOf(entry))?.label}</td>
@@ -360,7 +395,7 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
       </tr>
       {open && (
         <tr>
-          <td colSpan={7} className="bg-fg/[0.03] px-4 py-4">
+          <td colSpan={8} className="bg-fg/[0.03] px-4 py-4">
             <EntryRow id={id} entry={entry} embedded hasCover={!!cover} />
           </td>
         </tr>

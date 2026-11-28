@@ -69,6 +69,10 @@ export default async function HomePage() {
   const dailyPinned = Object.fromEntries(
     Object.entries(daily?.pinned ?? {}).flatMap(([date, id]) => (byId.has(id) ? [[date, byId.get(id)!]] : [])),
   );
+  // الفترات اللي لسه مخلصتش بس
+  const dailyPeriods = (daily?.periods ?? [])
+    .filter((p) => p.to >= new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10))
+    .map((p) => ({ from: p.from, to: p.to, items: p.ids.flatMap((id) => byId.get(id) ?? []) }));
 
   // سورة الكهف: الصوت أولًا، ولو مش موجود نسخة الفيديو
   // الورد: كل نسخ المصحف (المرتل من mp3quran، والمركز السعودي)، والزائر بيختار يسمع من أنهي واحدة
@@ -91,7 +95,7 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-12">
       {/* ميزة جديدة: الإذاعة راكبة فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم» */}
-      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} top={<RadioCard />} />
+      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<RadioCard />} />
       <div className="lg:hidden">
         <RadioCard />
       </div>
