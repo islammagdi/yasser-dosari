@@ -647,4 +647,9 @@ export const EN: Record<string, string> = {
   "الختمة: {n} من {total} يومًا، {amount}": "Khatma: {n} of {total} days, {amount}",
   "جزء كل ليلة، والخطة بتبدأ لوحدها أول يوم في رمضان (بعد {n} يوم).": "A juz every night. The plan starts on its own on the first day of Ramadan (in {n} days).",
   "جزء كل ليلة، والخطة بتبدأ لوحدها من أول رمضان.": "A juz every night. The plan starts on its own from the beginning of Ramadan.",
+  "التنقل بين التلاوات": "Recitation navigation",
+  "تلاوات أخرى لـ{x}": "More recitations of {x}",
+  "عرض الكل": "View all",
+  "لسه متنزلتش": "Not added yet",
+  "فعّل الإشعارات يوصلك أول ما تتضاف": "Turn on notifications to hear about it as soon as it’s added",
 };
