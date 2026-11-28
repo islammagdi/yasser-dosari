@@ -40,22 +40,20 @@ export async function POST(req: NextRequest) {
   const ua = req.headers.get("user-agent") ?? "";
   if (!ua || BOT.test(ua) || req.cookies.get(ADMIN_COOKIE)) return done;
 
-  let b: Record<string, unknown>;
+  let body: unknown;
   try {
-    b = await req.json();
+    body = await req.json();
   } catch {
     return done;
   }
-  const type = clean(b.type, 30);
-  if (!EVENTS.has(type)) return done;
-  const path = clean(b.path, 300);
-  if (!path.startsWith("/") || path.startsWith("/admin") || path.startsWith("/api")) return done;
+  // دفعة أحداث من المتصفح ({ events: [...] })، أو حدث واحد (الشكل القديم، لو فيه صفحة متخزنة عند زائر)
+  const list = (Array.isArray((body as { events?: unknown })?.events) ? (body as { events: unknown[] }).events : [body]).slice(0, 50);
 
   const day = dayKey();
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.ip || "0";
   const vid = await visitorHash(day, ip, ua);
-  const id = clean(b.id, 120);
-  const title = clean(b.title, 160);
+  const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
+  const host = req.headers.get("host") ?? "";
   const cmds: Cmd[] = [];
   const touched = new Set<string>();
   const add = (key: string, ...cmd: (string | number)[]) => {
@@ -63,34 +61,44 @@ export async function POST(req: NextRequest) {
     touched.add(key);
   };
 
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const b = raw as Record<string, unknown>;
+    const type = clean(b.type, 30);
+    if (!EVENTS.has(type)) continue;
+    const path = clean(b.path, 300);
+    if (!path.startsWith("/") || path.startsWith("/admin") || path.startsWith("/api")) continue;
+    const id = clean(b.id, 120);
+    const title = clean(b.title, 160);
+
+    if (type === "pageview") {
+      add(K.pv(day), "INCR");
+      add(K.pages(day), "ZINCRBY", 1, path);
+      const pageTitle = clean(b.pageTitle, 160);
+      if (pageTitle) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
+      const w = Number(b.w) || 0;
+      add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
+      add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
+      if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
+      const ref = refHost(clean(b.ref, 300), host);
+      if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
+    } else {
+      add(K.ev(day), "HINCRBY", type, 1);
+      if (type === "play" && id) {
+        add(K.plays(day), "ZINCRBY", 1, id);
+        if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
+      }
+      if (type === "clip_view" && id) {
+        add(K.clips(day), "ZINCRBY", 1, id);
+        if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);
+      }
+    }
+  }
+  if (!cmds.length) return done;
+
   // أي نشاط = الزائر موجود ومتواجد دلوقتي
   add(K.uv(day), "PFADD", vid);
   cmds.push(["ZADD", K.live, Date.now(), vid]);
-
-  if (type === "pageview") {
-    add(K.pv(day), "INCR");
-    add(K.pages(day), "ZINCRBY", 1, path);
-    const pageTitle = clean(b.pageTitle, 160);
-    if (pageTitle) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
-    const w = Number(b.w) || 0;
-    add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
-    add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
-    const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
-    if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
-    const host = req.headers.get("host") ?? "";
-    const ref = refHost(clean(b.ref, 300), host);
-    if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
-  } else {
-    add(K.ev(day), "HINCRBY", type, 1);
-    if (type === "play" && id) {
-      add(K.plays(day), "ZINCRBY", 1, id);
-      if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
-    }
-    if (type === "clip_view" && id) {
-      add(K.clips(day), "ZINCRBY", 1, id);
-      if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);
-    }
-  }
   for (const key of touched) cmds.push(["EXPIRE", key, DAY_TTL]);
 
   try {

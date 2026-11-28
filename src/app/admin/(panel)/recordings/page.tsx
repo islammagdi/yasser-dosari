@@ -4,7 +4,7 @@ import { adminManifest } from "@/lib/admin/manifest";
 import { fetchYoutubeMushaf } from "@/lib/api/youtube";
 import { normalizeArabic } from "@/lib/format";
 import { surahsMentioned } from "@/lib/surahIndex";
-import { EntryTableRow, PendingList, RefreshManifestButton, SyncButton } from "./rows";
+import { EntryTable, PendingList, RefreshManifestButton, SyncButton } from "./rows";
 
 // جلب البلاي ليستات من يوتيوب (زرار الإنشاء) ممكن ياخد وقت
 export const maxDuration = 60;
@@ -227,25 +227,7 @@ function AllTab({
         </Link>{" "}
         (مش بتظهر في صفحات السور)
       </p>
-      {/* جدول: على الموبايل بيتسحب بالعرض */}
-      <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[1000px] text-sm">
-          <thead className="bg-fg/5 text-start text-xs text-muted">
-            <tr>
-              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
-                <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map(([id, e]) => (
-              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} surahs={surahInfo.get(id)!} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <EntryTable rows={shown.map(([id, e]) => ({ id, entry: e, cover: coverOf(id, e), surahs: surahInfo.get(id)! }))} />
       {pages > 1 && (
         <nav className="flex items-center gap-3 text-sm">
           {page > 1 && <Link href={link(page - 1)} className="min-h-11 px-3 py-2.5 text-gold-soft">السابق</Link>}

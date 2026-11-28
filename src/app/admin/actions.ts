@@ -13,7 +13,8 @@ import { broadcast } from "@/lib/push/server";
 import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
-import { CATALOG_TAG, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
+import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
+import { surahsMentioned } from "@/lib/surahIndex";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
 import { fetchFromPlaylists, recordingFromTitle } from "@/lib/api/youtube";
 import type { Category, LectureType } from "@/types";
@@ -206,6 +207,53 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
     await saveCatalog(items);
     refreshCatalog();
     return { ok: true, message: "تم الحفظ" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * ربط كذا تسجيل بسورة مرة واحدة (من جدول التسجيلات).
+ * السور اللي الموقع كان قاريها من الوصف بتفضل، والسورة الجديدة بتنضاف عليها.
+ */
+export async function linkSurahMany(keys: string[], surah: number): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    if (!Number.isInteger(surah) || surah < 1 || surah > 114) return { ok: false, message: "اختار سورة" };
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    let n = 0;
+    for (const key of keys.slice(0, 200)) {
+      const e = items[key];
+      if (!e) continue;
+      const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(key, e));
+      items[key] = { ...e, surahs: [...new Set([...base, surah])].sort((a, b) => a - b) };
+      n++;
+    }
+    if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/** إضافة كذا تلاوة لقائمة «تلاوة اليوم» العامة. ids بالشكل اللي الموقع بيستخدمه (yt-… أو custom-…) */
+export async function addDailyMany(ids: string[]): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const all = await allRecordingIds();
+    const ok = ids.filter((id) => all.has(id));
+    if (!ok.length) return { ok: false, message: "التسجيلات دي مش ظاهرة في الموقع (مخفية؟)" };
+    const doc = await loadDailyData();
+    const added = ok.filter((id) => !doc.pool.includes(id));
+    await saveDaily({ ...doc, pool: [...doc.pool, ...added] });
+    refreshDaily();
+    const skipped = ids.length - ok.length;
+    return {
+      ok: true,
+      message: `اتضاف ${added.length} لتلاوة اليوم${ok.length > added.length ? ` (${ok.length - added.length} كانوا موجودين)` : ""}${skipped ? ` · ${skipped} مخفيين اتسابوا` : ""}`,
+    };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
