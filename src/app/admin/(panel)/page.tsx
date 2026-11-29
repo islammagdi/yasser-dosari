@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { countReports } from "@/lib/admin/reports";
+import { countToDownload } from "@/lib/admin/toDownload";
 import { toArabicDigits } from "@/lib/format";
 
 export default async function AdminHome() {
-  const reports = await countReports();
+  const [reports, toDownload] = await Promise.all([countReports(), countToDownload()]);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="font-display text-4xl font-bold">لوحة التحكم</h1>
@@ -13,6 +14,14 @@ export default async function AdminHome() {
           <span className="text-sm text-muted">مشاكل بلّغ عنها الزوار في تلاوات. افتحها علشان تسمع وتصلّح.</span>
         </Link>
       )}
+      <Link href="/admin/downloads" className="glass-card flex flex-col gap-1 rounded-3xl p-5 hover:border-gold/40">
+        <span className="font-display text-2xl font-bold text-gold-soft">
+          {toDownload > 0 ? `للتحميل (${toArabicDigits(toDownload)})` : "للتحميل"}
+        </span>
+        <span className="text-sm text-muted">
+          {toDownload > 0 ? "روابط تلاوات حفظتها علشان تحمّلها وتعمل لها كوفر وترفعها." : "الزق هنا رابط أي تلاوة تلاقيها على فيسبوك أو يوتيوب، وحمّلها بعدين من اللابتوب."}
+        </span>
+      </Link>
       <div className="grid gap-3 sm:grid-cols-2">
         <Link href="/admin/stats" className="glass-card flex flex-col gap-1 rounded-3xl p-5 hover:border-gold/40">
           <span className="font-display text-2xl font-bold text-gold-soft">الإحصائيات</span>
