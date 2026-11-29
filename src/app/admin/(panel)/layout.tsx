@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
 import { r2Enabled } from "@/lib/admin/r2";
 import { countReports } from "@/lib/admin/reports";
+import { countToDownload } from "@/lib/admin/toDownload";
 import { AdminIdle } from "@/components/AdminIdle";
 import { logout } from "../actions";
 
@@ -13,6 +14,7 @@ const NAV = [
   { href: "/admin/stats", label: "الإحصائيات" },
   { href: "/admin/status", label: "حالة الموقع" },
   { href: "/admin/upload", label: "رفع تسجيل" },
+  { href: "/admin/downloads", label: "للتحميل" },
   { href: "/admin/clips", label: "مقتطفات" },
   { href: "/admin/recordings", label: "التسجيلات" },
   { href: "/admin/reports", label: "البلاغات" },
@@ -25,7 +27,7 @@ const NAV = [
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   if (!(await isAdmin())) redirect("/admin/login");
-  const reports = await countReports();
+  const [reports, toDownload] = await Promise.all([countReports(), countToDownload()]);
   return (
     <>
       <AdminIdle />
@@ -37,6 +39,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
               {n.href === "/admin/reports" && reports > 0 && (
                 <span className="ms-2 rounded-full bg-[#E5636B] px-2 py-0.5 text-xs text-[#fff]" aria-label={`${reports} بلاغ جديد`}>
                   {reports}
+                </span>
+              )}
+              {n.href === "/admin/downloads" && toDownload > 0 && (
+                <span className="ms-2 rounded-full bg-gold/20 px-2 py-0.5 text-xs text-gold-soft" aria-label={`${toDownload} رابط مستني التحميل`}>
+                  {toDownload}
                 </span>
               )}
             </Link>
