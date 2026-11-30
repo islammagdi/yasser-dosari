@@ -5,6 +5,7 @@ import { usePathname } from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
 import { enablePush, pushState, type PushState } from "@/lib/push/client";
 import { PushPopupHint } from "./PushPopupHint";
+import { OLD_PUSH_KEY } from "@/lib/domainMove";
 
 const DISMISS_KEY = "yd-push-banner-dismissed";
 /** لو الزائر قفل البانر، بيرجع يظهر بعد أسبوعين */
@@ -26,7 +27,8 @@ export function NotificationsBanner() {
   useEffect(() => {
     try {
       const at = Number(localStorage.getItem(DISMISS_KEY));
-      setHidden(!!at && Date.now() - at < DISMISS_DAYS * 86_400_000);
+      // اتنقل من الرابط القديم وإشعاراته لسه شغالة من هناك: بانر النقل هو اللي بيطلب التفعيل هنا
+      setHidden((!!at && Date.now() - at < DISMISS_DAYS * 86_400_000) || !!localStorage.getItem(OLD_PUSH_KEY));
     } catch {
       setHidden(false);
     }
