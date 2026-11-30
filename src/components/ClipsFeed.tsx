@@ -8,6 +8,7 @@ import { usePlayer } from "./PlayerProvider";
 import { HeartIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { track } from "@/lib/stats/track";
+import { mediaFailed, mediaUrl, onPrimary, useMediaFallback } from "@/lib/media";
 
 export interface FeedClip {
   id: string;
@@ -42,7 +43,7 @@ async function fetchFile(c: FeedClip, onProgress?: (pct: number) => void): Promi
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
   try {
-    const res = await fetch(c.video, { signal: ctrl.signal });
+    const res = await fetch(mediaUrl(c.video), { signal: ctrl.signal });
     if (!res.ok) throw new Error("fetch failed");
     const total = Number(res.headers.get("content-length")) || 0;
     let blob: Blob;
@@ -82,6 +83,30 @@ function shuffle<T>(list: T[]): T[] {
   return a;
 }
 
+/** المقاطع اللي الزائر شافها على الجهاز ده: اللي ما اتشافش بيظهر الأول */
+const SEEN_KEY = "yd-clips-seen-v1";
+const SEEN_MAX = 3000;
+function readSeen(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function markSeen(id: string) {
+  const list = readSeen().filter((x) => x !== id);
+  list.push(id);
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-SEEN_MAX)));
+  } catch {
+    /* تجاهل */
+  }
+}
+
+/** «التالي تلقائي»: المقطع لما يخلص ينقل للي بعده بدل ما يعيد نفسه */
+const AUTONEXT_KEY = "yd-clips-autonext";
+
 export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; startId?: string }) {
   const { t } = useL();
   /**
@@ -93,7 +118,10 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
   const [clips, setClips] = useState<FeedClip[] | null>(null);
   useEffect(() => {
     const first = source.find((c) => c.id === startId);
-    setClips([...(first ? [first] : []), ...shuffle(source.filter((c) => c !== first))]);
+    const seen = new Set(readSeen());
+    const rest = source.filter((c) => c !== first);
+    // اللي ما اتشافش الأول (عشوائي)، وبعده اللي اتشاف (عشوائي برضه)
+    setClips([...(first ? [first] : []), ...shuffle(rest.filter((c) => !seen.has(c.id))), ...shuffle(rest.filter((c) => seen.has(c.id)))]);
     // startId مقصود إنه ميعيدش الخلط: الرابط بيتحدّث وإنت بتقلّب
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
@@ -104,6 +132,57 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
   useEffect(() => setActiveReady(false), [active]);
   const [muted, setMuted] = useState(true);
   const player = usePlayer();
+  const [autoNext, setAutoNext] = useState(false);
+  useEffect(() => {
+    try {
+      setAutoNext(localStorage.getItem(AUTONEXT_KEY) === "1");
+    } catch {
+      /* تجاهل */
+    }
+  }, []);
+  const toggleAutoNext = useCallback(() => {
+    setAutoNext((on) => {
+      try {
+        localStorage.setItem(AUTONEXT_KEY, on ? "0" : "1");
+      } catch {
+        /* تجاهل */
+      }
+      return !on;
+    });
+  }, []);
+
+  /** نروح لمقطع معيّن (الأسهم، أو «التالي تلقائي») */
+  const go = useCallback((i: number) => {
+    const el = box.current?.children[i] as HTMLElement | undefined;
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  // الكيبورد على الكمبيوتر: ↓/↑ (أو PageDown/PageUp) بين المقاطع، المسافة تشغيل/إيقاف، M للصوت
+  useEffect(() => {
+    if (!clips) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.key === "ArrowDown" || e.key === "PageDown") {
+        e.preventDefault();
+        go(Math.min(active + 1, clips.length - 1));
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        go(Math.max(active - 1, 0));
+      } else if (e.key === " " && tag !== "BUTTON" && tag !== "A") {
+        e.preventDefault();
+        const vid = box.current?.children[active]?.querySelector("video");
+        if (!vid) return;
+        if (vid.paused) vid.play().catch(() => {});
+        else vid.pause();
+      } else if (e.key === "m" || e.key === "M" || e.key === "ن") {
+        setMuted((m) => !m);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [clips, active, go]);
 
   // أول ما الصفحة تفتح: لو الرابط فيه مقطع معيّن (?c=...) ننزل عليه
   // المقطع اللي في الرابط بقى أول واحد بعد الخلط، فمفيش داعي ننزل عليه
@@ -188,6 +267,9 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
             muted={muted}
             onUnmute={() => setMuted(false)}
             onPlaySound={pausePlayer}
+            autoNext={autoNext}
+            onToggleAutoNext={toggleAutoNext}
+            onEnded={() => go(i + 1)}
           />
         ))}
       </div>
@@ -205,6 +287,9 @@ function ClipSlide({
   muted,
   onUnmute,
   onPlaySound,
+  autoNext,
+  onToggleAutoNext,
+  onEnded,
 }: {
   clip: FeedClip;
   index: number;
@@ -215,6 +300,9 @@ function ClipSlide({
   muted: boolean;
   onUnmute: () => void;
   onPlaySound: () => void;
+  autoNext: boolean;
+  onToggleAutoNext: () => void;
+  onEnded: () => void;
 }) {
   const { t, en } = useL();
   const v = useRef<HTMLVideoElement>(null);
@@ -238,6 +326,12 @@ function ClipSlide({
   const favKey = clip.id; // المفضلة نفس قايمة التلاوات، والـ id بيبدأ بـ clip-
   const saved = fav.isFavorite(favKey);
   const lastTap = useRef(0);
+  // شريط التقدّم
+  const [time, setTime] = useState(0);
+  const [dur, setDur] = useState(0);
+  // لو الدومين الأساسي واقع، الروابط بتتحوّل للاحتياطي (lib/media) والصفحة بتعيد الرسم
+  useMediaFallback();
+  const videoSrc = mediaUrl(clip.video);
 
   // المقطع النشط بس بيشتغل، واللي بيسيب الشاشة بيرجع لأوله
   useEffect(() => {
@@ -248,6 +342,17 @@ function ClipSlide({
       // لسه مفيش كفاية من الفيديو يشتغل بيه: نبين إنه بيحمّل من الأول
       setBuffering(el.readyState < 3);
       el.play().then(() => setPaused(false)).catch(() => setPaused(true));
+      // اتشاف: لو فضل قدامه ٣ ثواني
+      const seenTimer = window.setTimeout(() => markSeen(clip.id), 3000);
+      // الدومين الأساسي ممكن ميردّش خالص في بعض النتات (الدايرة بتلف للأبد): بعد ٨ ثواني من غير أي حاجة نقلب للاحتياطي
+      const slowTimer = window.setTimeout(() => {
+        const cur = v.current;
+        if (cur && cur.readyState < 2 && navigator.onLine && onPrimary(cur.currentSrc || cur.src)) mediaFailed();
+      }, 8000);
+      return () => {
+        window.clearTimeout(seenTimer);
+        window.clearTimeout(slowTimer);
+      };
     } else {
       el.pause();
       el.currentTime = 0;
@@ -419,14 +524,24 @@ function ClipSlide({
     <section data-index={index} aria-label={clip.title} className="relative flex h-[100dvh] snap-start snap-always items-center justify-center overflow-hidden">
       <video
         ref={v}
-        src={near ? clip.video : undefined}
-        poster={clip.poster}
+        src={near ? videoSrc : undefined}
+        poster={mediaUrl(clip.poster)}
         muted={muted}
-        loop
+        loop={!autoNext}
         playsInline
         preload={near ? preload : "none"}
         onWaiting={() => active && setBuffering(true)}
         onPlaying={() => setBuffering(false)}
+        onPlay={() => active && setPaused(false)}
+        onPause={() => active && setPaused(true)}
+        onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
+        onTimeUpdate={(e) => active && setTime(e.currentTarget.currentTime)}
+        onEnded={() => active && autoNext && onEnded()}
+        onError={(e) => {
+          // الدومين الأساسي مش واصل: كل المقاطع تتحوّل للاحتياطي
+          const src = e.currentTarget.currentSrc || e.currentTarget.src;
+          if (navigator.onLine && onPrimary(src)) mediaFailed();
+        }}
         onCanPlayThrough={() => {
           setBuffering(false);
           onReady?.();
@@ -504,6 +619,14 @@ function ClipSlide({
           
           {t("تحميل")}
         </button>
+        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("التالي تلقائي")} className={act}>
+          <span className={`${actIcon} ${autoNext ? "!bg-[#CDAA62] text-[#1A1408]" : ""}`}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 4v13m0 0-4.5-4.5M12 17l4.5-4.5M6 20h12" />
+            </svg>
+          </span>
+          {autoNext ? t("تلقائي ✓") : t("تلقائي")}
+        </button>
       </div>
 
       {/* الكلام تحت */}
@@ -539,6 +662,27 @@ function ClipSlide({
         {note && <p className="text-sm text-[#E7CD94]">{note}</p>}
         <span className="sr-only">{SITE}</span>
       </div>
+
+      {/* شريط التقدّم: رفيع تحت المقطع، وتقدر تسحبه تقدّم أو ترجع */}
+      {active && dur > 0 && (
+        <input
+          type="range"
+          dir="ltr"
+          min={0}
+          max={dur}
+          step={0.1}
+          value={Math.min(time, dur)}
+          onChange={(e) => {
+            const el = v.current;
+            const to = Number(e.target.value);
+            setTime(to);
+            if (el) el.currentTime = to;
+          }}
+          aria-label={t("التقدّم في المقطع")}
+          className="clip-progress absolute inset-x-0 bottom-[var(--tabbar)] z-20 w-full"
+          style={{ "--pct": `${(Math.min(time, dur) / dur) * 100}%` } as React.CSSProperties}
+        />
+      )}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import type { Recording } from "@/types";
 import { markSurahListened } from "@/lib/useKhatma";
 import { getProgressTime, saveProgress } from "@/lib/useProgress";
 import { playbackUrl } from "@/lib/offline";
+import { mediaFailed, mediaUrl, onPrimary, toFallback } from "@/lib/media";
 import { track } from "@/lib/stats/track";
 import { markRadioSeen } from "@/lib/useRadioSeen";
 const STORAGE_KEY = "yd-player-v1";
@@ -422,11 +423,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     retriesRef.current = 0;
-    audio.src = playbackUrl(current.audioUrl);
+    audio.src = playbackUrl(mediaUrl(current.audioUrl));
     audio.playbackRate = rate;
     if (autoplay.current) {
       audio.play().catch(() => setIsPlaying(false));
     }
+    // الدومين الأساسي ممكن ميردّش خالص (DNS بعض النتات): لو مفيش أي حاجة اتحملت في ١٠ ثواني نجرّب الاحتياطي
+    const src = audio.src;
+    const slow = window.setTimeout(() => {
+      if (audio.src === src && audio.readyState === 0 && wantPlayRef.current) toBackupRef.current();
+    }, 10_000);
+    return () => window.clearTimeout(slow);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
@@ -664,6 +671,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }, delay);
   }, []);
 
+  /**
+   * الملف على الدومين الأساسي وما اتحمّلش: نجيبه من الرابط الاحتياطي ونكمّل من نفس الثانية.
+   * بيرجّع false لو مفيش احتياطي (الملف أصلًا من مكان تاني أو محفوظ من غير نت).
+   */
+  const toBackup = useCallback((): boolean => {
+    const a = audioRef.current;
+    if (!a || !navigator.onLine || !onPrimary(a.src)) return false;
+    const alt = toFallback(a.src);
+    if (!alt) return false;
+    mediaFailed();
+    resumeAt.current = a.currentTime || resumeAt.current;
+    a.src = alt;
+    if (wantPlayRef.current) a.play().catch(() => setIsPlaying(false));
+    return true;
+  }, []);
+  const toBackupRef = useRef(toBackup);
+  toBackupRef.current = toBackup;
+
   // النت رجع وإحنا واقفين بسبب انقطاع: نكمّل علطول من غير ما نستنى المحاولة الجاية
   useEffect(() => {
     const onOnline = () => {
@@ -789,6 +814,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           // النت قطع أو السيرفر وقف في نص التلاوة: بنحمّل تاني ونكمّل من نفس الثانية.
           // بنحاول لحد ~دقيقتين (النت في الموبايل بيقطع ثواني كتير وانت ماشي)، ولو النت رجع بنحاول علطول
           // لو الملف موقعش وهو في أوله (ممكن يكون مش موجود أصلًا) بنحاول مرتين بس، عشان منسيبش الزائر مستني
+          // الدومين الأساسي مش واصل: الاحتياطي الأول قبل ما نعيد المحاولة على نفس الرابط
+          if (toBackup()) return;
           const maxRetries = a.currentTime > 0 ? RETRY_DELAYS.length : 2;
           if (current?.audioUrl && (a.currentTime > 0 || wantPlayRef.current) && retriesRef.current < maxRetries) {
             recover(a.currentTime, RETRY_DELAYS[retriesRef.current++]);
