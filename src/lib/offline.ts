@@ -24,10 +24,26 @@ export interface SavedItem {
  */
 export const OFFLINE_FLAG = "yd-offline=1";
 
-/** رابط التشغيل: لو التلاوة محفوظة بنضيف العلامة، وإلا الرابط زي ما هو */
+/** مسار الملف من غير الدومين: نفس التلاوة لو الدومين اتغيّر (من r2.dev لدومين خاص مثلًا) */
+function filePath(url: string): string {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * رابط التشغيل: لو التلاوة محفوظة بنشغّلها من الجهاز، وإلا الرابط زي ما هو.
+ * المقارنة بالمسار مش بالرابط كله، وبنرجّع الرابط اللي اتحفظ بيه الملف،
+ * عشان التلاوات اللي اتحفظت قبل تغيير دومين الصوتيات تفضل شغالة من غير نت.
+ */
 export function playbackUrl(url: string): string {
-  if (typeof window === "undefined" || !read().some((x) => x.url === url)) return url;
-  return url + (url.includes("?") ? "&" : "?") + OFFLINE_FLAG;
+  if (typeof window === "undefined") return url;
+  const path = filePath(url);
+  const saved = read().find((x) => x.url === url) ?? read().find((x) => filePath(x.url) === path);
+  if (!saved) return url;
+  return saved.url + (saved.url.includes("?") ? "&" : "?") + OFFLINE_FLAG;
 }
 
 export const canSaveOffline = (r: Recording) =>
