@@ -522,6 +522,7 @@ export const EN: Record<string, string> = {
   "تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة.": "Sheikh Yasser Al-Dosari’s recitations from the Grand Mosque as they happen, the full Mushaf in his voice, a daily wird and his imamate schedule.",
   "تلاوات الشيخ ياسر الدوسري": "Sheikh Yasser Al-Dosari Recitations",
   "التالي لوحده": "Auto next",
+  "شغّالة في تاب تاني": "Playing in another tab",
   "انقل للمقطع اللي بعده لوحده": "Go to the next clip automatically",
   "الرابط": "Link",
   "تعذّر النسخ": "Couldn’t copy",

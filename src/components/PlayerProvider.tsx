@@ -8,6 +8,7 @@ import { markSurahListened } from "@/lib/useKhatma";
 import { getProgressTime, saveProgress } from "@/lib/useProgress";
 import { playbackUrl } from "@/lib/offline";
 import { mediaFailed, mediaUrl, onPrimary, toFallback } from "@/lib/media";
+import { usePlayerSync } from "@/lib/playerSync";
 import { track } from "@/lib/stats/track";
 import { markRadioSeen } from "@/lib/useRadioSeen";
 const STORAGE_KEY = "yd-player-v1";
@@ -55,6 +56,8 @@ interface PlayerContextValue {
   radio: string | null;
   /** تشغيل الإذاعة: تلاوات عشوائية من المجموعة دي ورا بعض من غير توقف */
   startRadio: (pool: Recording[], channel: string) => void;
+  /** التلاوة اللي ظاهرة شغالة في تاب تاني من الموقع، والتحكم هنا بيتبعت لها */
+  elsewhere: boolean;
 }
 
 /** خلط عشوائي (Fisher–Yates) */
@@ -720,11 +723,53 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(t);
   }, [current?.audioUrl, current?.youtubeId, current?.id, recover]);
 
-  const value = useMemo<PlayerContextValue>(() => ({
-    current, queue, isPlaying, isLoading, currentTime, duration, rate, error,
-    playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
-    volume, muted, setVolume, toggleMute, sleep, setSleepTimer, radio, startRadio,
-  }), [radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
+  // ---- التابات التانية ----
+  const { remote, send } = usePlayerSync({
+    local: { current, queue, index, isPlaying, duration, rate, radio },
+    actions: { toggle, next, prev, seek, skip, playFromQueue, removeFromQueue, moveInQueue, setRate },
+    getTime: () => media()?.time() ?? currentTime,
+    pauseLocal: () => {
+      const m = media();
+      if (m && !m.paused()) {
+        wantPlayRef.current = false;
+        m.pause();
+      }
+    },
+  });
+
+  const value = useMemo<PlayerContextValue>(() => {
+    const base: PlayerContextValue = {
+      current, queue, isPlaying, isLoading, currentTime, duration, rate, error,
+      playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
+      volume, muted, setVolume, toggleMute, sleep, setSleepTimer, radio, startRadio, elsewhere: false,
+    };
+    if (!remote) return base;
+    // فيه تاب تاني هو اللي شغّال: نعرض اللي فيه، وأزرار التحكم بتتبعت له.
+    // التشغيل من برّه (playQueue/startRadio) بيفضل هنا: بيبدأ التشغيل في التاب ده والتاني يقف
+    return {
+      ...base,
+      elsewhere: true,
+      current: remote.rec,
+      queue: remote.queue,
+      queueIndex: remote.index,
+      isPlaying: remote.isPlaying,
+      isLoading: false,
+      error: null,
+      currentTime: remote.time,
+      duration: remote.duration,
+      rate: remote.rate,
+      radio: remote.radio,
+      toggle: () => send({ cmd: "toggle" }),
+      next: () => send({ cmd: "next" }),
+      prev: () => send({ cmd: "prev" }),
+      seek: (s) => send({ cmd: "seek", arg: s }),
+      skip: (d) => send({ cmd: "skip", arg: d }),
+      playFromQueue: (i) => send({ cmd: "playFromQueue", arg: i }),
+      removeFromQueue: (i) => send({ cmd: "removeFromQueue", arg: i }),
+      moveInQueue: (a, b) => send({ cmd: "moveInQueue", arg: [a, b] }),
+      setRate: (r) => send({ cmd: "setRate", arg: r }),
+    };
+  }, [remote, send, radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
 
   return (
     <PlayerContext.Provider value={value}>
