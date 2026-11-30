@@ -183,13 +183,16 @@ export function ImamateLog({ recordings }: { recordings: Recording[] }) {
 
         {/* صلوات اليوم المختار */}
         <div className="flex flex-col rounded-[26px] border border-line bg-raised p-5 shadow-soft sm:p-7">
-          <p className="text-sm font-semibold text-gold">
-            {dayWeekday !== null && `${t(WEEKDAY_NAMES[dayWeekday])} `}
-            {toArabicDigits(day)} {hijriMonthName(m)} {toArabicDigits(y)}  {t("هـ")}
-          </p>
-          <p className="mb-2 font-display text-3xl font-bold">
-            {list.length === 1 ? t("صلاة واحدة في اليوم ده") : list.length === 2 ? t("صلاتين في اليوم ده") : t("{n} صلوات في اليوم ده", { n: toArabicDigits(list.length) })}
-          </p>
+          {/* عدد الصلوات والتاريخ في صف واحد (بينزلوا تحت بعض لو المساحة ضيقة) */}
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="font-display text-3xl font-bold">
+              {list.length === 1 ? t("صلاة واحدة في اليوم ده") : list.length === 2 ? t("صلاتين في اليوم ده") : t("{n} صلوات في اليوم ده", { n: toArabicDigits(list.length) })}
+            </p>
+            <p className="text-sm font-semibold text-gold">
+              {dayWeekday !== null && `${t(WEEKDAY_NAMES[dayWeekday])} `}
+              {toArabicDigits(day)} {hijriMonthName(m)} {toArabicDigits(y)}  {t("هـ")}
+            </p>
+          </div>
           <ul>
             {list.map((r, i) => {
               const isCurrent = p.current?.id === r.id;

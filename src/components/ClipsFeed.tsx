@@ -428,6 +428,16 @@ function ClipSlide({
     }
   };
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(pageUrl());
+      flash(t("اتنسخ الرابط"));
+      track({ type: "clip_share", id: clip.id });
+    } catch {
+      flash(t("تعذّر النسخ"));
+    }
+  };
+
   /** بيفتح قايمة المشاركة بالملف. لازم يتنادى من ضغطة مباشرة (مفيش await قبله) */
   const shareFile = async (file: File) => {
     await navigator.share({ files: [file], title: clip.title, text: `${clip.title}\n${pageUrl()}` });
@@ -578,7 +588,7 @@ function ClipSlide({
       )}
 
       {/* الأزرار على اليمين */}
-      <div className="absolute bottom-[calc(9rem+var(--tabbar))] right-3 z-10 flex flex-col items-center gap-4">
+      <div className="absolute bottom-[calc(9rem+var(--tabbar))] right-3 z-10 flex flex-col items-center gap-3">
         <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={act}>
           <span className={actIcon}>
             <HeartIcon filled={saved} className={`h-6 w-6 ${saved ? "text-[#E5636B]" : ""}`} />
@@ -619,13 +629,24 @@ function ClipSlide({
           
           {t("تحميل")}
         </button>
-        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("التالي تلقائي")} className={act}>
-          <span className={`${actIcon} ${autoNext ? "!bg-[#CDAA62] text-[#1A1408]" : ""}`}>
+        <button type="button" onClick={copyLink} aria-label={t("نسخ الرابط")} className={act}>
+          <span className={actIcon}>
             <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4v13m0 0-4.5-4.5M12 17l4.5-4.5M6 20h12" />
+              <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6" />
+              <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4" />
             </svg>
           </span>
-          {autoNext ? t("تلقائي ✓") : t("تلقائي")}
+          {t("الرابط")}
+        </button>
+        {/* لما المقطع يخلص: يعيد نفسه (العادي) أو ينقل للي بعده */}
+        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("انقل للمقطع اللي بعده لوحده")} className={act}>
+          <span className={`${actIcon} ${autoNext ? "!bg-[#CDAA62] text-[#1A1408]" : ""}`}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 5.5v13l9-6.5z" fill="currentColor" stroke="none" />
+              <path d="M18 5v14" />
+            </svg>
+          </span>
+          {t("التالي لوحده")}
         </button>
       </div>
 

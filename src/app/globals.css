@@ -171,16 +171,12 @@
         linear-gradient(to bottom, #000 55%, transparent 94%);
       mask-composite: intersect;
     }
-    /* الإنجليزي: الصورة على اليمين، فبتسيح ناحية الشمال (ناحية النص) */
+    /*
+     * الإنجليزي: الصورة على اليمين، فبنعكسها عشان الشيخ يبص ناحية الشمال (ناحية النص) زي العربي.
+     * القناع بيتعكس مع الصورة، فبنسيب نفس قناع العربي وهو اللي بيطلع سايح ناحية النص.
+     */
     [dir="ltr"] .hero-portrait {
-      -webkit-mask-image:
-        radial-gradient(ellipse 72% 80% at 55% 36%, #000 42%, transparent 100%),
-        linear-gradient(to left, #000 40%, transparent 96%),
-        linear-gradient(to bottom, #000 55%, transparent 94%);
-      mask-image:
-        radial-gradient(ellipse 72% 80% at 55% 36%, #000 42%, transparent 100%),
-        linear-gradient(to left, #000 40%, transparent 96%),
-        linear-gradient(to bottom, #000 55%, transparent 94%);
+      transform: scaleX(-1);
     }
   }
   /* الأسهم اللي بتشاور "لقدّام": في العربي للشمال، وفي الإنجليزي بتتقلب لليمين */
