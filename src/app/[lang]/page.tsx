@@ -21,10 +21,13 @@ import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
 import type { Recording } from "@/types";
 import type { Metadata } from "next";
-import { pageMeta, type LangParams } from "@/lib/i18n/server";
+import { langOf, pageMeta, type LangParams } from "@/lib/i18n/server";
+import { makeL } from "@/lib/i18n";
 
 export function generateMetadata({ params }: { params: LangParams }): Metadata {
-  return pageMeta(params, "/", {});
+  const { t } = makeL(langOf(params));
+  // عنوان الرئيسية كامل (من غير «| الشيخ ياسر الدوسري» اللي بيتضاف لباقي الصفحات): ده اللي بيظهر في نتايج جوجل
+  return { ...pageMeta(params, "/", {}), title: { absolute: t("تلاوات الشيخ ياسر الدوسري من المسجد الحرام") } };
 }
 
 /** رقم واحد من التاريخ الهجري عشان المقارنة: ١٤٤٨/٠٤/٠٨ ← 14480408 */

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
-import { isLang, LANGS, makeL } from "@/lib/i18n";
+import { isLang, LANGS, makeL, type Lang } from "@/lib/i18n";
 // رابط الموقع الأساسي: مهم عشان صور المشاركة على واتساب تبقى روابط كاملة
 import { siteUrl } from "@/lib/site";
 import "../globals.css";
@@ -41,7 +41,37 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/**
+ * بيانات منظّمة (JSON-LD) بتقول لجوجل اسم الموقع وأسماءه التانية وإن فيه بحث،
+ * عشان يظهر باسمه الصح في النتايج ويفهم إن البحث عن «تلاوات ياسر الدوسري» يقصده.
+ */
+function siteJsonLd(lang: Lang) {
+  const { t } = makeL(lang);
+  const home = lang === "en" ? `${siteUrl}/en` : `${siteUrl}/`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: t("تلاوات الشيخ ياسر الدوسري"),
+    alternateName: ["تلاوات ياسر الدوسري", "موقع الشيخ ياسر الدوسري", "Yasser Al-Dosari Recitations", "dosari-quran.com"],
+    url: home,
+    inLanguage: lang,
+    description: t("تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة."),
+    about: { "@type": "Person", name: t("الشيخ ياسر الدوسري"), jobTitle: t("إمام وخطيب المسجد الحرام") },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}${lang === "en" ? "/en" : ""}/search?q={search_term_string}` },
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
 export default function LangLayout({ children, params }: { children: React.ReactNode; params: { lang: string } }) {
   if (!isLang(params.lang)) notFound();
-  return <SiteShell lang={params.lang}>{children}</SiteShell>;
+  const jsonLd = JSON.stringify(siteJsonLd(params.lang)).replace(/</g, "\\u003c");
+  return (
+    <SiteShell lang={params.lang}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      {children}
+    </SiteShell>
+  );
 }
