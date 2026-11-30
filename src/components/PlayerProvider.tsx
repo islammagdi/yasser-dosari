@@ -66,16 +66,13 @@ function shuffled<T>(list: T[]): T[] {
   return a;
 }
 
-/** أقصى عدد تلاوات بنحتفظ بيها في «اللي اتسمع» قبل الحالية */
-const HISTORY_MAX = 40;
-
 /**
- * قايمة جديدة من غير ما نمسح اللي اتسمع: التلاوات اللي قبل الحالية (والحالية نفسها)
- * بتفضل في أول القايمة، والجديد بييجي بعدها. فـ«السابق» وقايمة الاستماع بيرجعوا لها.
+ * قايمة جديدة: أي تشغيل من برّه القايمة (صفحة، بحث، الإذاعة) بيبدأ قايمة من الأول.
+ * التلاوة اللي اتداس عليها أول واحدة، وبعدها اللي بعدها بس؛ اللي قبلها مبتدخلش «اتسمع» لإنها ما اتسمعتش.
+ * و«اتسمع» بيتملى بعد كده من اللي بيخلص وإنت بتسمع.
  */
-function withHistory(queue: Recording[], index: number, items: Recording[], startIndex: number) {
-  const played = index >= 0 ? queue.slice(Math.max(0, index + 1 - HISTORY_MAX), index + 1) : [];
-  return { queue: [...played, ...items], index: played.length + startIndex };
+function freshQueue(items: Recording[], startIndex: number) {
+  return { queue: items.slice(startIndex), index: 0 };
 }
 
 /** دفعة تلاوات جديدة للإذاعة، من غير ما تتكرر تلاوة اتسمعت قريب */
@@ -206,10 +203,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const retriesRef = useRef(0);
 
   const current = index >= 0 ? queue[index] ?? null : null;
-  const queueRef = useRef(queue);
-  queueRef.current = queue;
-  const indexRef = useRef(index);
-  indexRef.current = index;
   /** المستمع عايز الصوت يشتغل؟ (بيتلغي لما هو يوقّف بنفسه أو التايمر يوقّف) — للمراقبة تحت */
   const wantPlayRef = useRef(false);
   const currentIdRef = useRef<string | undefined>(undefined);
@@ -497,9 +490,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         return;
       }
-      // نفس الملف بس مقطع تاني (الورد): مفيش تحميل جديد، فبنقفز للبداية بإيدينا.
-      // هنا الحالية هي نفس اللي هيتشغّل، فبنحتفظ باللي قبلها بس
-      const h = withHistory(queueRef.current, indexRef.current - 1, items, startIndex);
+      // نفس الملف بس مقطع تاني (الورد): مفيش تحميل جديد، فبنقفز للبداية بإيدينا
+      const h = freshQueue(items, startIndex);
       setQueue(h.queue);
       setIndex(h.index);
       m.seek(startAt ?? target.clip?.start ?? 0);
@@ -508,7 +500,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     autoplay.current = true;
     resumeAt.current = startAt ?? (target.clip ? target.clip.start : getProgressTime(target.id));
-    const h = withHistory(queueRef.current, indexRef.current, items, startIndex);
+    const h = freshQueue(items, startIndex);
     setQueue(h.queue);
     setIndex(h.index);
   }, [current, media]);
@@ -533,7 +525,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const batch = radioBatch(playable, []);
     // أول تلاوة لازم تختلف عن الشغّالة دلوقتي، وإلا مش هتتحمّل من جديد
     if (batch.length > 1 && batch[0].id === currentIdRef.current) batch.push(batch.shift()!);
-    const h = withHistory(queueRef.current, indexRef.current, batch, 0);
+    // الإذاعة قايمة جديدة هي كمان، واللي بتشغّله بيدخل «اتسمع» طول ما هي شغالة
+    const h = freshQueue(batch, 0);
     setQueue(h.queue);
     setIndex(h.index);
   }, []);
