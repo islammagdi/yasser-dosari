@@ -303,6 +303,26 @@
 }
 .progress:disabled { cursor: default; opacity: .5; }
 
+/* شريط تقدّم المقتطفات: خط رفيع تحت المقطع، والمساحة اللي بتتلمس أكبر منه عشان الصباع */
+.clip-progress {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  background: linear-gradient(to right, #fff var(--pct, 0%), rgb(255 255 255 / 0.3) var(--pct, 0%)) bottom / 100% 3px no-repeat;
+}
+.clip-progress::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px; height: 12px; margin-top: 9px; border-radius: 50%;
+  background: #fff;
+}
+.clip-progress::-moz-range-track { background: transparent; }
+.clip-progress::-moz-range-thumb {
+  width: 12px; height: 12px; border: 0; border-radius: 50%;
+  background: #fff; transform: translateY(6px);
+}
+
 /* مؤشر "شغّال دلوقتي" */
 .eq-bar { transform-origin: center bottom; animation: eq 0.9s ease-in-out infinite alternate; }
 .eq-bar:nth-child(2) { animation-delay: -0.3s; }
