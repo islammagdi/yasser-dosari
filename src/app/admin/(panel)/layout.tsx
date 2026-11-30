@@ -17,6 +17,7 @@ const NAV = [
   { href: "/admin/downloads", label: "للتحميل" },
   { href: "/admin/clips", label: "مقتطفات" },
   { href: "/admin/recordings", label: "التسجيلات" },
+  { href: "/admin/surahs", label: "ربط السور" },
   { href: "/admin/reports", label: "البلاغات" },
   { href: "/admin/daily", label: "تلاوة اليوم" },
   { href: "/admin/notify", label: "الإشعارات" },

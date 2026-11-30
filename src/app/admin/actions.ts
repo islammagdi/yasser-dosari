@@ -213,6 +213,32 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
 }
 
 /**
+ * حفظ السور اللي سكريبت «ربط السور» طلّعها من الصوت، بعد ما تراجعها في اللوحة.
+ * السور اللي الموقع كان قاريها من الوصف (لو فيه) بتفضل، والجديدة بتنضاف عليها.
+ */
+export async function saveDetectedSurahs(rows: { id: string; surahs: number[] }[]): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    let n = 0;
+    for (const { id, surahs } of rows.slice(0, 1000)) {
+      const e = items[id];
+      const clean = (surahs ?? []).filter((x) => Number.isInteger(x) && x >= 1 && x <= 114);
+      if (!e || !clean.length) continue;
+      const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(id, e));
+      items[id] = { ...e, surahs: [...new Set([...base, ...clean])].sort((a, b) => a - b) };
+      n++;
+    }
+    if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"} بالسور` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
  * ربط كذا تسجيل بسورة مرة واحدة (من جدول التسجيلات).
  * السور اللي الموقع كان قاريها من الوصف بتفضل، والسورة الجديدة بتنضاف عليها.
  */
