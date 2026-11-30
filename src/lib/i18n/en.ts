@@ -521,6 +521,7 @@ export const EN: Record<string, string> = {
   "العودة إلى الرئيسية": "Back to home",
   "تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة.": "Sheikh Yasser Al-Dosari’s recitations from the Grand Mosque as they happen, the full Mushaf in his voice, a daily wird and his imamate schedule.",
   "تلاوات الشيخ ياسر الدوسري": "Sheikh Yasser Al-Dosari Recitations",
+  "تلاوات الشيخ ياسر الدوسري من المسجد الحرام": "Sheikh Yasser Al-Dosari Recitations from the Grand Mosque",
   "الشيخ ياسر الدوسري، إمام وخطيب المسجد الحرام": "Sheikh Yasser Al-Dosari, Imam and Khatib of the Grand Mosque",
   "اختر سورة لتسمعها كاملة من المصحف، ومعها كل ما قرأه الشيخ منها في صلوات المسجد الحرام.": "Pick a surah to hear it in full from the Mushaf, along with everything the Sheikh recited from it in prayers at the Grand Mosque.",
   "لا توجد تلاوات بعد": "No recitations yet",
