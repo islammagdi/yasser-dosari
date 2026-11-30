@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { themeInitScript } from "@/components/ThemeToggle";
 import { seasonInitScript } from "@/lib/season";
 import { AdminShortcut } from "@/components/AdminShortcut";
+import { DomainMove } from "@/components/DomainMove";
 import { Analytics } from "@/components/Analytics";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf, makeL, type Lang } from "@/lib/i18n";
@@ -51,6 +52,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             </a>
             <SiteHeader />
             <main id="main" className="mx-auto w-full max-w-page px-4 pb-[calc(8rem+var(--tabbar))] pt-6 sm:px-6 sm:pt-10">
+              <DomainMove />
               <NotificationsBanner />
               {children}
             </main>

@@ -22,7 +22,14 @@ export interface FeedClip {
   ayah?: { text: string; ref: string; href: string };
 }
 
-const SITE = "yasser-dosari.vercel.app";
+/** اسم الموقع المكتوب على المقطع: الدومين من غير www */
+const SITE = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").host.replace(/^www\./, "");
+  } catch {
+    return "yasser-dosari.vercel.app";
+  }
+})();
 
 /** أقصى وقت لتجهيز ملف الفيديو قبل ما نعتبره فشل (بدل ما الزرار يفضل يلف للأبد) */
 const FETCH_TIMEOUT = 60_000;

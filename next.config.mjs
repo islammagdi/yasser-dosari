@@ -10,6 +10,8 @@ const audioHost = (() => {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // دومين الصوتيات للمتصفح: عشان التلاوات المحفوظة من غير نت تتحفظ تاني على الدومين الجديد بعد النقل
+  env: { NEXT_PUBLIC_AUDIO_BASE: process.env.AUDIO_BASE_URL ?? "" },
   images: {
     // صور الفيديوهات المصغّرة من يوتيوب، وأغلفة التسجيلات الخاصة من R2
     remotePatterns: [

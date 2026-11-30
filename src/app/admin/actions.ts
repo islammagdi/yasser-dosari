@@ -10,10 +10,11 @@ import { IMAMATE_TAG, cleanFridays, cleanNights, cleanWeeks, loadImamateDoc, sav
 import { imamateFallback } from "@/lib/api/mock";
 import { BACKUP_FILES, restoreBackup, type BackupName } from "@/lib/admin/backup";
 import { broadcast } from "@/lib/push/server";
-import { DAILY_TAG, loadDaily, saveDaily } from "@/lib/admin/daily";
+import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
-import { CATALOG_TAG, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
+import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
+import { surahsMentioned } from "@/lib/surahIndex";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
 import { fetchFromPlaylists, recordingFromTitle } from "@/lib/api/youtube";
 import type { Category, LectureType } from "@/types";
@@ -211,6 +212,53 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
   }
 }
 
+/**
+ * ربط كذا تسجيل بسورة مرة واحدة (من جدول التسجيلات).
+ * السور اللي الموقع كان قاريها من الوصف بتفضل، والسورة الجديدة بتنضاف عليها.
+ */
+export async function linkSurahMany(keys: string[], surah: number): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    if (!Number.isInteger(surah) || surah < 1 || surah > 114) return { ok: false, message: "اختار سورة" };
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    let n = 0;
+    for (const key of keys.slice(0, 200)) {
+      const e = items[key];
+      if (!e) continue;
+      const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(key, e));
+      items[key] = { ...e, surahs: [...new Set([...base, surah])].sort((a, b) => a - b) };
+      n++;
+    }
+    if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/** إضافة كذا تلاوة لقائمة «تلاوة اليوم» العامة. ids بالشكل اللي الموقع بيستخدمه (yt-… أو custom-…) */
+export async function addDailyMany(ids: string[]): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const all = await allRecordingIds();
+    const ok = ids.filter((id) => all.has(id));
+    if (!ok.length) return { ok: false, message: "التسجيلات دي مش ظاهرة في الموقع (مخفية؟)" };
+    const doc = await loadDailyData();
+    const added = ok.filter((id) => !doc.pool.includes(id));
+    await saveDaily({ ...doc, pool: [...doc.pool, ...added] });
+    refreshDaily();
+    const skipped = ids.length - ok.length;
+    return {
+      ok: true,
+      message: `اتضاف ${added.length} لتلاوة اليوم${ok.length > added.length ? ` (${ok.length - added.length} كانوا موجودين)` : ""}${skipped ? ` · ${skipped} مخفيين اتسابوا` : ""}`,
+    };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
 export async function refreshManifest() {
   await assertAdmin();
   revalidateTag(MANIFEST_TAG);
@@ -240,17 +288,19 @@ function refreshDaily() {
   revalidatePath("/");
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function addDaily(input: string, date?: string): Promise<ActionResult> {
   try {
     await assertAdmin();
     const id = recordingRef(input);
     const all = await allRecordingIds();
     if (!all.has(id)) return { ok: false, message: "لم أجد تسجيلًا بهذا الرابط. انسخ رابط صفحة التلاوة من الموقع." };
-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
+    const doc = await loadDailyData();
     const pool = doc.pool.includes(id) ? doc.pool : [...doc.pool, id];
     const pinned = { ...doc.pinned };
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) pinned[date] = id;
-    await saveDaily({ pool, pinned });
+    if (date && ISO_DATE.test(date)) pinned[date] = id;
+    await saveDaily({ ...doc, pool, pinned });
     refreshDaily();
     return { ok: true, message: date ? `تمت الإضافة وتثبيتها يوم ${date}` : `تمت الإضافة: ${all.get(id)}` };
   } catch (err) {
@@ -261,9 +311,9 @@ export async function addDaily(input: string, date?: string): Promise<ActionResu
 export async function removeDaily(id: string): Promise<ActionResult> {
   try {
     await assertAdmin();
-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
+    const doc = await loadDailyData();
     const pinned = Object.fromEntries(Object.entries(doc.pinned).filter(([, v]) => v !== id));
-    await saveDaily({ pool: doc.pool.filter((x) => x !== id), pinned });
+    await saveDaily({ ...doc, pool: doc.pool.filter((x) => x !== id), pinned });
     refreshDaily();
     return { ok: true, message: "تم الحذف" };
   } catch (err) {
@@ -274,14 +324,54 @@ export async function removeDaily(id: string): Promise<ActionResult> {
 export async function unpinDaily(date: string): Promise<ActionResult> {
   try {
     await assertAdmin();
-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
+    const doc = await loadDailyData();
     const pinned = { ...doc.pinned };
     delete pinned[date];
-    await saveDaily({ pool: doc.pool, pinned });
+    await saveDaily({ ...doc, pinned });
     refreshDaily();
     return { ok: true, message: "تم إلغاء التثبيت" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * فترة: من يوم لحد يوم، وكذا تلاوة بتتبدّل كل يوم بالدور.
+ * links: رابط صفحة كل تلاوة في سطر.
+ */
+export async function addDailyPeriod(links: string, from: string, to: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    if (!ISO_DATE.test(from) || !ISO_DATE.test(to)) return { ok: false, message: "اختار تاريخ البداية والنهاية." };
+    if (to < from) return { ok: false, message: "تاريخ النهاية قبل البداية." };
+    const refs = links.split(/\s+/).map((l) => l.trim()).filter(Boolean).map(recordingRef);
+    if (refs.length === 0) return { ok: false, message: "حط رابط تلاوة واحدة على الأقل (كل رابط في سطر)." };
+    const all = await allRecordingIds();
+    const missing = refs.filter((id) => !all.has(id));
+    if (missing.length) return { ok: false, message: `مش لاقي ${missing.length === 1 ? "التسجيل ده" : "التسجيلات دي"}: ${missing.join("، ")}` };
+    const ids = [...new Set(refs)];
+    const doc = await loadDailyData();
+    const periods = doc.periods ?? [];
+    const overlap = periods.find((p) => from <= p.to && to >= p.from);
+    if (overlap) return { ok: false, message: `الفترة دي داخلة في فترة موجودة (${overlap.from} ← ${overlap.to}). امسحها الأول أو غيّر التواريخ.` };
+    const next = [...periods, { id: `p${Date.now().toString(36)}`, from, to, ids }].sort((a, b) => a.from.localeCompare(b.from));
+    await saveDaily({ ...doc, periods: next });
+    refreshDaily();
+    return { ok: true, message: `اتضافت فترة فيها ${ids.length} ${ids.length === 1 ? "تلاوة" : "تلاوات"}` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+export async function removeDailyPeriod(periodId: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const doc = await loadDailyData();
+    await saveDaily({ ...doc, periods: (doc.periods ?? []).filter((p) => p.id !== periodId) });
+    refreshDaily();
+    return { ok: true, message: "اتمسحت الفترة" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحذف" };
   }
 }
 

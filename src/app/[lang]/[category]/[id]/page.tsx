@@ -7,7 +7,9 @@ import { RecordingDetail } from "@/components/RecordingDetail";
 import { surahText, surahTimings, type AyahTiming, type SurahText } from "@/lib/api/quranText";
 import { RecordingList } from "@/components/RecordingList";
 import { recordings } from "@/lib/api";
-import { listRecordings } from "@/lib/cachedData";
+import { listRecordings, surahIndex } from "@/lib/cachedData";
+import { surahsMentioned } from "@/lib/surahIndex";
+import Link from "@/lib/i18n/nav";
 import { getCategory, type CategoryInfo } from "@/lib/categories";
 import { siteUrl } from "@/lib/site";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
@@ -56,6 +58,24 @@ function related(r: Recording, all: Recording[]): Recording[] {
   else if (r.hijriYear) list = others.filter((x) => x.hijriYear === r.hijriYear);
   else list = others;
   return (list.length ? list : others).slice(0, 10);
+}
+
+const PRAYER_ORDER: Record<string, number> = { fajr: 1, maghrib: 2, isha: 3 };
+
+/** ترتيب زمني: المصحف بالسورة، والباقي بالتاريخ الهجري وبعده الصلاة، ولو مفيش تاريخ بتاريخ الإضافة */
+function compareTime(a: Recording, b: Recording): number {
+  if (a.category === "mushaf") return (a.surah ?? 0) - (b.surah ?? 0);
+  const key = (r: Recording) =>
+    (r.hijriYear ?? 0) * 1e6 + (r.hijriMonth ?? (r.night ? 9 : 0)) * 1e4 + (r.hijriDay ?? r.night ?? 0) * 10 + (PRAYER_ORDER[r.prayer ?? ""] ?? 0);
+  return key(a) - key(b) || (a.addedAt ?? "").localeCompare(b.addedAt ?? "") || a.id.localeCompare(b.id);
+}
+
+/** التلاوة اللي قبلها واللي بعدها في نفس القسم (ونفس النسخة في المصحف) */
+function neighbors(r: Recording, all: Recording[]): { prev?: Recording; next?: Recording } {
+  const list = all.filter((x) => (x.versionLabel ?? "") === (r.versionLabel ?? "")).sort(compareTime);
+  const i = list.findIndex((x) => x.id === r.id);
+  if (i < 0) return {};
+  return { prev: list[i - 1], next: list[i + 1] };
 }
 
 /** المدة بصيغة ISO 8601 اللي جوجل بيفهمها: ٣٧٥ ثانية ← PT6M15S */
@@ -142,6 +162,16 @@ export default async function RecordingPage({ params }: Props) {
   if (!data) notFound();
   const { recording, all, category } = data;
   const more = related(recording, all);
+  const { prev, next } = neighbors(recording, all);
+  // تلاوات تانية لنفس السورة من كل الأقسام (أول سورة في التلاوة)، الأحدث الأول
+  const surahs = recording.category === "mushaf" ? [] : surahsMentioned(recording);
+  const firstSurah = surahs[0];
+  const sameSurah = firstSurah
+    ? ((await surahIndex()).get(firstSurah) ?? [])
+        .filter((x) => x.id !== recording.id && !more.some((m) => m.id === x.id))
+        .sort((a, b) => Number(a.category === "mushaf") - Number(b.category === "mushaf") || compareTime(b, a))
+        .slice(0, 6)
+    : [];
   const l = pageL(params);
   const description = describe(recording, category, l);
 
@@ -171,6 +201,26 @@ export default async function RecordingPage({ params }: Props) {
             timings={timings}
           />
         )}
+        {(prev || next) && (
+          <nav aria-label={l.t("التنقل بين التلاوات")} className="grid gap-3 sm:grid-cols-2">
+            <NeighborCard r={prev} dir="prev" category={category} l={l} />
+            <NeighborCard r={next} dir="next" category={category} l={l} />
+          </nav>
+        )}
+        {sameSurah.length > 0 && (
+          <section aria-labelledby="same-surah-title" className="flex flex-col gap-4">
+            <div className="flex items-center gap-4 px-1">
+              <h2 id="same-surah-title" className="font-display text-2xl font-bold text-gold-soft">
+                {l.t("تلاوات أخرى لـ{x}", { x: l.surahTitle(firstSurah) })}
+              </h2>
+              <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-gold/30 to-transparent" />
+              <Link href={`/surah/${firstSurah}`} className="shrink-0 text-sm font-semibold text-gold-soft underline-offset-4 hover:underline">
+                {l.t("عرض الكل")}
+              </Link>
+            </div>
+            <RecordingList items={sameSurah} />
+          </section>
+        )}
         {more.length > 0 && (
           <section aria-labelledby="more-title" className="flex flex-col gap-4">
             <div className="flex items-center gap-4 px-1">
@@ -184,5 +234,27 @@ export default async function RecordingPage({ params }: Props) {
         )}
       </div>
     </>
+  );
+}
+/** كارت التلاوة السابقة أو التالية. لو مفيش (أحدث تلاوة)، بيقترح الإشعارات */
+function NeighborCard({ r, dir, category, l }: { r?: Recording; dir: "prev" | "next"; category: CategoryInfo; l: L }) {
+  const label = dir === "prev" ? l.t("السابقة") : l.t("التالية");
+  const cls = `glass-card flex min-h-[88px] flex-col justify-center gap-1 rounded-2xl p-4 ${dir === "next" ? "sm:items-end sm:text-end" : ""}`;
+  if (!r) {
+    if (dir === "prev" || category.slug === "mushaf") return <div className="hidden sm:block" />;
+    return (
+      <div className={`${cls} opacity-70`}>
+        <span className="text-xs font-semibold text-gold">{label}</span>
+        <span className="font-semibold">{l.t("لسه متنزلتش")}</span>
+        <span className="text-xs text-muted">{l.t("فعّل الإشعارات يوصلك أول ما تتضاف")}</span>
+      </div>
+    );
+  }
+  return (
+    <Link href={`/${r.category}/${r.id}`} className={`${cls} transition-colors hover:border-gold/40`}>
+      <span className="text-xs font-semibold text-gold">{dir === "prev" ? `→ ${label}` : `${label} ←`}</span>
+      <span className="line-clamp-1 font-semibold">{l.recTitle(r)}</span>
+      <span className="line-clamp-1 text-xs text-muted">{[l.recSubtitle(r), l.formatDuration(r.durationSec)].filter(Boolean).join(" · ")}</span>
+    </Link>
   );
 }

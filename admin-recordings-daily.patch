@@ -1,0 +1,837 @@
+diff --git a/src/app/[lang]/page.tsx b/src/app/[lang]/page.tsx
+index ecdd2e7..138c09b 100644
+--- a/src/app/[lang]/page.tsx
++++ b/src/app/[lang]/page.tsx
+@@ -69,6 +69,10 @@ export default async function HomePage() {
+   const dailyPinned = Object.fromEntries(
+     Object.entries(daily?.pinned ?? {}).flatMap(([date, id]) => (byId.has(id) ? [[date, byId.get(id)!]] : [])),
+   );
++  // الفترات اللي لسه مخلصتش بس
++  const dailyPeriods = (daily?.periods ?? [])
++    .filter((p) => p.to >= new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10))
++    .map((p) => ({ from: p.from, to: p.to, items: p.ids.flatMap((id) => byId.get(id) ?? []) }));
+ 
+   // سورة الكهف: الصوت أولًا، ولو مش موجود نسخة الفيديو
+   // الورد: كل نسخ المصحف (المرتل من mp3quran، والمركز السعودي)، والزائر بيختار يسمع من أنهي واحدة
+@@ -91,7 +95,7 @@ export default async function HomePage() {
+   return (
+     <div className="flex flex-col gap-12">
+       {/* ميزة جديدة: الإذاعة راكبة فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم» */}
+-      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} top={<RadioCard />} />
++      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<RadioCard />} />
+       <div className="lg:hidden">
+         <RadioCard />
+       </div>
+diff --git a/src/app/admin/(panel)/daily/controls.tsx b/src/app/admin/(panel)/daily/controls.tsx
+index 6ad7d94..8214786 100644
+--- a/src/app/admin/(panel)/daily/controls.tsx
++++ b/src/app/admin/(panel)/daily/controls.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { useState, useTransition } from "react";
+-import { addDaily, removeDaily, unpinDaily, type ActionResult } from "../../actions";
++import { addDaily, addDailyPeriod, removeDaily, removeDailyPeriod, unpinDaily, type ActionResult } from "../../actions";
+ 
+ const field = "min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text";
+ 
+@@ -12,7 +12,8 @@ export function DailyAdd() {
+   const [r, setR] = useState<ActionResult | null>(null);
+   return (
+     <section className="glass-card flex flex-col gap-3 rounded-3xl p-5 text-sm">
+-      <h2 className="font-display text-2xl font-bold text-gold-soft">إضافة تلاوة</h2>
++      <h2 className="font-display text-2xl font-bold text-gold-soft">إضافة تلاوة واحدة</h2>
++      <p className="text-muted">بتدخل القائمة العامة. ولو اخترت يوم، بتتثبّت عليه كمان.</p>
+       <label className="flex flex-col gap-1">
+         رابط صفحة التلاوة من الموقع
+         <input
+@@ -60,5 +61,69 @@ function Small({ label, run }: { label: string; run: () => Promise<ActionResult>
+   );
+ }
+ 
++/** فترة: من يوم لحد يوم، وكذا تلاوة بالدور */
++export function DailyPeriodAdd({ today }: { today: string }) {
++  const [links, setLinks] = useState("");
++  const [from, setFrom] = useState(today);
++  const [to, setTo] = useState("");
++  const [pending, start] = useTransition();
++  const [r, setR] = useState<ActionResult | null>(null);
++  const count = links.split(/\s+/).filter(Boolean).length;
++  const days = from && to && to >= from ? Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 : 0;
++  return (
++    <section className="glass-card flex flex-col gap-3 rounded-3xl p-5 text-sm">
++      <h2 className="font-display text-2xl font-bold text-gold-soft">تثبيت كذا تلاوة على فترة</h2>
++      <p className="text-muted">مثلًا من ١ لـ ١٠ ديسمبر: الموقع يعرض التلاوات دي بالدور، كل يوم واحدة.</p>
++      <div className="flex flex-wrap gap-3">
++        <label className="flex flex-col gap-1">
++          من يوم
++          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${field} w-52`} />
++        </label>
++        <label className="flex flex-col gap-1">
++          لحد يوم
++          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={`${field} w-52`} />
++        </label>
++      </div>
++      <label className="flex flex-col gap-1">
++        روابط التلاوات من الموقع (كل رابط في سطر، وبالترتيب اللي عايزه)
++        <textarea
++          value={links}
++          onChange={(e) => setLinks(e.target.value)}
++          rows={4}
++          dir="ltr"
++          placeholder={"https://…/fard/yt-…\nhttps://…/taraweeh/custom-…"}
++          className={`${field} py-2`}
++        />
++      </label>
++      {count > 0 && days > 0 && (
++        <p className="text-muted">
++          {count} تلاوات على {days} يوم: {days >= count ? `كل تلاوة هتظهر حوالي ${Math.floor(days / count)} مرة` : `آخر ${count - days} مش هيلحقوا يظهروا`}.
++        </p>
++      )}
++      <div className="flex flex-wrap items-center gap-3">
++        <button
++          type="button"
++          disabled={pending || !count || !from || !to}
++          onClick={() =>
++            start(async () => {
++              const res = await addDailyPeriod(links, from, to);
++              setR(res);
++              if (res.ok) {
++                setLinks("");
++                setTo("");
++              }
++            })
++          }
++          className="min-h-11 rounded-full bg-accent px-6 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
++        >
++          {pending ? "جارٍ الحفظ…" : "حفظ الفترة"}
++        </button>
++        {r && <span className={r.ok ? "text-gold-soft" : "text-[#E5636B]"}>{r.message}</span>}
++      </div>
++    </section>
++  );
++}
++
++export const DailyPeriodRemove = ({ id }: { id: string }) => <Small label="مسح الفترة" run={() => removeDailyPeriod(id)} />;
+ export const DailyRemove = ({ id }: { id: string }) => <Small label="حذف" run={() => removeDaily(id)} />;
+ export const DailyUnpin = ({ date }: { date: string }) => <Small label="إلغاء التثبيت" run={() => unpinDaily(date)} />;
+diff --git a/src/app/admin/(panel)/daily/page.tsx b/src/app/admin/(panel)/daily/page.tsx
+index c60604b..e6179ef 100644
+--- a/src/app/admin/(panel)/daily/page.tsx
++++ b/src/app/admin/(panel)/daily/page.tsx
+@@ -1,57 +1,126 @@
+-import { loadDaily, pickForDate } from "@/lib/admin/daily";
++import { dailyFor, loadDailyData } from "@/lib/admin/daily";
+ import { recordings } from "@/lib/api";
+ import { CATEGORIES } from "@/lib/categories";
+ import { addDays, hijriDayLabel, makkahToday } from "@/lib/imamate";
+-import { DailyAdd, DailyRemove, DailyUnpin } from "./controls";
++import { DailyAdd, DailyPeriodAdd, DailyPeriodRemove, DailyRemove, DailyUnpin } from "./controls";
++
++const SOURCE_LABEL = { pinned: "مثبّتة", period: "من فترة", pool: "من القائمة" } as const;
++const SOURCE_CLASS = {
++  pinned: "bg-accent/15 text-accent dark:text-gold",
++  period: "bg-[#2FA36B]/15 text-[#2FA36B]",
++  pool: "bg-fg/10 text-muted",
++} as const;
+ 
+ export default async function AdminDailyPage() {
+-  const [doc, lists] = await Promise.all([loadDaily(), Promise.all(CATEGORIES.map((c) => recordings.list({ category: c.slug }).catch(() => [])))]);
++  const [doc, lists] = await Promise.all([loadDailyData(), Promise.all(CATEGORIES.map((c) => recordings.list({ category: c.slug }).catch(() => [])))]);
+   const byId = new Map(lists.flat().map((r) => [r.id, r]));
+   const name = (id: string) => {
+     const r = byId.get(id);
+     return r ? [r.title || r.prayerLabel, r.subtitle].filter(Boolean).join(" · ") : `${id} (غير موجود حاليًا)`;
+   };
+-  const pool = doc?.pool ?? [];
+-  const pinned = Object.entries(doc?.pinned ?? {}).sort(([a], [b]) => a.localeCompare(b));
++  const href = (id: string) => {
++    const r = byId.get(id);
++    return r ? `/${r.category}/${r.id}` : undefined;
++  };
++  const { pool, pinned: pinnedMap } = doc;
++  const periods = doc.periods ?? [];
++  const pinned = Object.entries(pinnedMap).sort(([a], [b]) => a.localeCompare(b));
+   const today = makkahToday(new Date());
+-  // معاينة الأسبوع الجاي
+-  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => [d, doc?.pinned[d] ?? pickForDate(d, pool)] as const);
++  const activePeriods = periods.filter((p) => p.to >= today);
++  const pastPeriods = periods.filter((p) => p.to < today);
++  // معاينة الأسبوعين الجايين
++  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i)).map((d) => [d, dailyFor(d, { pinned: pinnedMap, periods: periods.map((p) => ({ ...p, items: p.ids })), pool })] as const);
++  const dateLabel = (d: string) => `${hijriDayLabel(d)} (${d})`;
++
++  const Rec = ({ id }: { id: string }) => {
++    const h = href(id);
++    return h ? (
++      <a href={h} target="_blank" rel="noreferrer" className="hover:text-gold-soft hover:underline">
++        {name(id)}
++      </a>
++    ) : (
++      <span className="text-[#E5636B]">{name(id)}</span>
++    );
++  };
+ 
+   return (
+     <div className="flex flex-col gap-8">
+-      <div className="flex flex-col gap-1">
++      <div className="flex flex-col gap-3">
+         <h1 className="font-display text-4xl font-bold">تلاوة اليوم</h1>
+-        <p className="text-muted">اختر مجموعة تلاوات، ويعرض الموقع كل يوم واحدة منها في الرئيسية. ويمكنك تثبيت تلاوة على يوم معيّن.</p>
++        <p className="text-muted">تلاوة واحدة بتظهر في أول الرئيسية كل يوم، وبتتغير لوحدها مع اليوم (بتوقيت مكة). الموقع بيختارها بالترتيب ده:</p>
++        <ol className="flex flex-col gap-1.5 text-sm">
++          <li>
++            <span className={`me-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${SOURCE_CLASS.pinned}`}>١. مثبّتة</span>
++            لو فيه تلاوة مثبّتة على اليوم ده بالظبط، هي اللي بتظهر.
++          </li>
++          <li>
++            <span className={`me-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${SOURCE_CLASS.period}`}>٢. فترة</span>
++            لو اليوم جوه فترة، بتظهر تلاوات الفترة بالدور: أول يوم الأولى، تاني يوم التانية… ولما تخلص بترجع للأولى.
++          </li>
++          <li>
++            <span className={`me-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${SOURCE_CLASS.pool}`}>٣. القائمة العامة</span>
++            غير كده، الموقع بيختار واحدة من القائمة العامة. لو كل حاجة فاضية، الرئيسية بتعرض «أُضيف حديثًا».
++          </li>
++        </ol>
+       </div>
+ 
+-      <DailyAdd />
+-
+       <section className="flex flex-col gap-3">
+-        <h2 className="font-display text-2xl font-bold text-gold-soft">الأيام السبعة القادمة</h2>
+-        {pool.length === 0 ? (
+-          <p className="text-muted">أضف تلاوات أولًا. ما دامت القائمة فارغة، لا يظهر «تلاوة اليوم» في الموقع.</p>
+-        ) : (
+-          <ul className="flex flex-col gap-2">
+-            {week.map(([d, id]) => (
+-              <li key={d} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm">
+-                <span className="font-semibold">{d === today ? "اليوم" : hijriDayLabel(d)}</span>
+-                <span className="text-muted">
+-                  {id ? name(id) : "—"} {doc?.pinned[d] && <span className="text-gold-soft">(مثبّتة)</span>}
++        <h2 className="font-display text-2xl font-bold text-gold-soft">الأسبوعين الجايين</h2>
++        <ul className="flex flex-col gap-2">
++          {days.map(([d, pick]) => (
++            <li key={d} className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 text-sm ${d === today ? "border-gold/50 bg-gold/5" : "border-line"}`}>
++              <span className="font-semibold">{d === today ? `النهارده · ${hijriDayLabel(d)}` : hijriDayLabel(d)}</span>
++              {pick ? (
++                <span className="flex flex-wrap items-center gap-2 text-muted">
++                  <Rec id={pick.item} />
++                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${SOURCE_CLASS[pick.source]}`}>{SOURCE_LABEL[pick.source]}</span>
+                 </span>
++              ) : (
++                <span className="text-muted">— (هيظهر «أُضيف حديثًا»)</span>
++              )}
++            </li>
++          ))}
++        </ul>
++      </section>
++
++      <DailyPeriodAdd today={today} />
++
++      {activePeriods.length > 0 && (
++        <section className="flex flex-col gap-3">
++          <h2 className="font-display text-2xl font-bold text-gold-soft">الفترات</h2>
++          <ul className="flex flex-col gap-2">
++            {activePeriods.map((p) => (
++              <li key={p.id} className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm">
++                <div className="flex flex-wrap items-center justify-between gap-2">
++                  <span className="font-semibold">
++                    من {dateLabel(p.from)} لحد {dateLabel(p.to)}
++                    {p.from <= today && <span className="ms-2 text-xs text-[#2FA36B]">● شغّالة دلوقتي</span>}
++                  </span>
++                  <DailyPeriodRemove id={p.id} />
++                </div>
++                <ol className="list-decimal ps-6 text-muted">
++                  {p.ids.map((id) => (
++                    <li key={id}>
++                      <Rec id={id} />
++                    </li>
++                  ))}
++                </ol>
+               </li>
+             ))}
+           </ul>
+-        )}
+-      </section>
++        </section>
++      )}
++
++      <DailyAdd />
+ 
+       {pinned.length > 0 && (
+         <section className="flex flex-col gap-3">
+-          <h2 className="font-display text-2xl font-bold text-gold-soft">التلاوات المثبّتة</h2>
++          <h2 className="font-display text-2xl font-bold text-gold-soft">التلاوات المثبّتة على يوم</h2>
+           <ul className="flex flex-col gap-2">
+             {pinned.map(([d, id]) => (
+-              <li key={d} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm">
++              <li key={d} className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm ${d < today ? "opacity-60" : ""}`}>
+                 <span>
+-                  <span className="font-semibold">{hijriDayLabel(d)}</span> · {name(id)}
++                  <span className="font-semibold">{dateLabel(d)}</span> · <Rec id={id} />
+                 </span>
+                 <DailyUnpin date={d} />
+               </li>
+@@ -61,16 +130,36 @@ export default async function AdminDailyPage() {
+       )}
+ 
+       <section className="flex flex-col gap-3">
+-        <h2 className="font-display text-2xl font-bold text-gold-soft">القائمة ({pool.length})</h2>
+-        <ul className="flex flex-col gap-2">
+-          {pool.map((id) => (
+-            <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm">
+-              <span>{name(id)}</span>
+-              <DailyRemove id={id} />
+-            </li>
+-          ))}
+-        </ul>
++        <h2 className="font-display text-2xl font-bold text-gold-soft">القائمة العامة ({pool.length})</h2>
++        {pool.length === 0 ? (
++          <p className="text-muted">فاضية.</p>
++        ) : (
++          <ul className="flex flex-col gap-2">
++            {pool.map((id) => (
++              <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm">
++                <Rec id={id} />
++                <DailyRemove id={id} />
++              </li>
++            ))}
++          </ul>
++        )}
+       </section>
++
++      {pastPeriods.length > 0 && (
++        <details className="text-sm text-muted">
++          <summary className="cursor-pointer">فترات خلصت ({pastPeriods.length})</summary>
++          <ul className="mt-3 flex flex-col gap-2">
++            {pastPeriods.map((p) => (
++              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3">
++                <span>
++                  {dateLabel(p.from)} ← {dateLabel(p.to)} · {p.ids.length} تلاوات
++                </span>
++                <DailyPeriodRemove id={p.id} />
++              </li>
++            ))}
++          </ul>
++        </details>
++      )}
+     </div>
+   );
+ }
+diff --git a/src/app/admin/(panel)/recordings/page.tsx b/src/app/admin/(panel)/recordings/page.tsx
+index d618f9c..834cff7 100644
+--- a/src/app/admin/(panel)/recordings/page.tsx
++++ b/src/app/admin/(panel)/recordings/page.tsx
+@@ -1,8 +1,9 @@
+ import Link from "next/link";
+-import { loadCatalog } from "@/lib/admin/catalog";
++import { fromEntry, loadCatalog } from "@/lib/admin/catalog";
+ import { adminManifest } from "@/lib/admin/manifest";
+ import { fetchYoutubeMushaf } from "@/lib/api/youtube";
+ import { normalizeArabic } from "@/lib/format";
++import { surahsMentioned } from "@/lib/surahIndex";
+ import { EntryTableRow, PendingList, RefreshManifestButton, SyncButton } from "./rows";
+ 
+ // جلب البلاي ليستات من يوتيوب (زرار الإنشاء) ممكن ياخد وقت
+@@ -22,6 +23,15 @@ const STATUSES = [
+   { value: "visible", label: "الظاهر بس" },
+   { value: "hidden", label: "المخفي بس" },
+ ];
++const SURAH_FILTERS = [
++  { value: "", label: "السور: الكل" },
++  { value: "none", label: "مش مربوطة بسورة" },
++  { value: "linked", label: "مربوطة بسورة" },
++  { value: "manual", label: "مربوطة يدوي" },
++  { value: "auto", label: "مربوطة من الوصف" },
++];
++/** الخطب والدروس مش متوقع إنها تبقى مربوطة بسورة */
++const NEEDS_SURAH = new Set(["fard", "taraweeh", "rare"]);
+ const SORTS = [
+   { value: "", label: "المضاف حديثًا" },
+   { value: "oldest", label: "المضاف قديمًا" },
+@@ -34,7 +44,7 @@ const hijriKey = (e: { hijriYear?: number; hijriMonth?: number; hijriDay?: numbe
+ const AUDIO_BASE = (process.env.AUDIO_BASE_URL ?? "").replace(/\/$/, "");
+ 
+ interface Props {
+-  searchParams: { tab?: string; q?: string; cat?: string; status?: string; sort?: string; page?: string };
++  searchParams: { tab?: string; q?: string; cat?: string; status?: string; sort?: string; page?: string; surah?: string };
+ }
+ 
+ export default async function AdminRecordingsPage({ searchParams }: Props) {
+@@ -131,10 +141,30 @@ function AllTab({
+   const cat = legacyHidden ? "" : searchParams.cat ?? "";
+   const status = legacyHidden ? "hidden" : searchParams.status ?? "";
+   const sort = searchParams.sort ?? "";
++  const surahFilter = searchParams.surah ?? "";
+   const page = Math.max(1, Number(searchParams.page) || 1);
+ 
++  // السور اللي الموقع شايفها لكل تسجيل: اللي اتكتبت يدوي، أو اللي اتقرت من العنوان والوصف
++  const surahInfo = new Map(
++    Object.entries(items).map(([id, e]) => {
++      const list = surahsMentioned(fromEntry(id, e));
++      const source: "manual" | "auto" | "none" = e.surahs?.length ? "manual" : list.length ? "auto" : "none";
++      return [id, { list, source }] as const;
++    }),
++  );
++  const tally = { linked: 0, none: 0 };
++  for (const [id, e] of Object.entries(items)) {
++    if (e.hidden || !NEEDS_SURAH.has(e.category)) continue;
++    if (surahInfo.get(id)!.source === "none") tally.none++;
++    else tally.linked++;
++  }
++
+   const rows = Object.entries(items)
+     .filter(([id, e]) => {
++      const src = surahInfo.get(id)!.source;
++      if (surahFilter === "none" && src !== "none") return false;
++      if (surahFilter === "linked" && src === "none") return false;
++      if ((surahFilter === "manual" || surahFilter === "auto") && src !== surahFilter) return false;
+       if (status === "hidden" && !e.hidden) return false;
+       if (status === "visible" && e.hidden) return false;
+       if (cat === "nocover") {
+@@ -153,7 +183,8 @@ function AllTab({
+   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+   const link = (p: number) =>
+-    `/admin/recordings?tab=all&q=${encodeURIComponent(searchParams.q ?? "")}&cat=${cat}&status=${status}&sort=${sort}&page=${p}`;
++    `/admin/recordings?tab=all&q=${encodeURIComponent(searchParams.q ?? "")}&cat=${cat}&status=${status}&surah=${surahFilter}&sort=${sort}&page=${p}`;
++  const noneLink = `/admin/recordings?tab=all&status=visible&surah=none`;
+ 
+   return (
+     <section className="flex flex-col gap-3">
+@@ -175,6 +206,11 @@ function AllTab({
+             <option key={s.value} value={s.value}>{s.label}</option>
+           ))}
+         </select>
++        <select name="surah" defaultValue={surahFilter} aria-label="الربط بالسور" className="min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text">
++          {SURAH_FILTERS.map((s) => (
++            <option key={s.value} value={s.value}>{s.label}</option>
++          ))}
++        </select>
+         <select name="sort" defaultValue={sort} aria-label="الترتيب" className="min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text">
+           {SORTS.map((s) => (
+             <option key={s.value} value={s.value}>{s.label}</option>
+@@ -184,13 +220,19 @@ function AllTab({
+           بحث
+         </button>
+       </form>
+-      <p className="text-sm text-muted">{rows.length} نتيجة</p>
++      <p className="text-sm text-muted">
++        {rows.length} نتيجة · التلاوات الظاهرة (فروض وتراويح ونادرة): {tally.linked} مربوطة بسورة،{" "}
++        <Link href={noneLink} className="font-semibold text-gold-soft underline-offset-4 hover:underline">
++          {tally.none} مش مربوطة
++        </Link>{" "}
++        (مش بتظهر في صفحات السور)
++      </p>
+       {/* جدول: على الموبايل بيتسحب بالعرض */}
+       <div className="overflow-x-auto rounded-2xl border border-line">
+-        <table className="w-full min-w-[860px] text-sm">
++        <table className="w-full min-w-[1000px] text-sm">
+           <thead className="bg-fg/5 text-start text-xs text-muted">
+             <tr>
+-              {["الغلاف", "العنوان", "الوصف", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
++              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
+                 <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
+                   {h}
+                 </th>
+@@ -199,7 +241,7 @@ function AllTab({
+           </thead>
+           <tbody>
+             {shown.map(([id, e]) => (
+-              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} />
++              <EntryTableRow key={id} id={id} entry={e} cover={coverOf(id, e)} surahs={surahInfo.get(id)!} />
+             ))}
+           </tbody>
+         </table>
+diff --git a/src/app/admin/(panel)/recordings/rows.tsx b/src/app/admin/(panel)/recordings/rows.tsx
+index 69f3964..382c599 100644
+--- a/src/app/admin/(panel)/recordings/rows.tsx
++++ b/src/app/admin/(panel)/recordings/rows.tsx
+@@ -313,9 +313,22 @@ export function EntryRow({
+ }
+ 
+ /** صف في جدول التسجيلات، والضغط على «تعديل» بيفتح فورم التعديل تحته */
+-export function EntryTableRow({ id, entry, cover }: { id: string; entry: CatalogEntry; cover: string | null }) {
++export function EntryTableRow({
++  id,
++  entry,
++  cover,
++  surahs,
++}: {
++  id: string;
++  entry: CatalogEntry;
++  cover: string | null;
++  surahs: { list: number[]; source: "manual" | "auto" | "none" };
++}) {
+   const [open, setOpen] = useState(false);
+   const label = entry.title || entry.prayerLabel || id;
++  // نفس رابط صفحة التسجيل في الموقع
++  const pageHref = `/${entry.category}/${id.startsWith("custom-") ? id : `yt-${id}`}`;
++  const needsSurah = entry.category !== "lectures";
+   const date = entry.hijriYear ? `${entry.hijriDay ?? "؟"}/${entry.hijriMonth ?? "؟"}/${entry.hijriYear}` : "—";
+   const td = "px-3 py-2.5 align-middle";
+   return (
+@@ -333,11 +346,33 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
+           )}
+         </td>
+         <td className={`${td} max-w-[260px]`}>
+-          <span className="line-clamp-2 font-semibold">{label}</span>
++          {entry.hidden ? (
++            <span className="line-clamp-2 font-semibold" title="مخفي، فملوش صفحة في الموقع">
++              {label}
++            </span>
++          ) : (
++            <a href={pageHref} target="_blank" rel="noreferrer" className="line-clamp-2 font-semibold hover:text-gold-soft hover:underline" title="فتح صفحة التلاوة">
++              {label} <span aria-hidden className="text-xs text-muted">↗</span>
++            </a>
++          )}
+         </td>
+-        <td className={`${td} max-w-[260px] text-muted`}>
++        <td className={`${td} max-w-[220px] text-muted`}>
+           <span className="line-clamp-2">{entry.subtitle || "—"}</span>
+         </td>
++        <td className={`${td} max-w-[200px]`}>
++          {surahs.list.length ? (
++            <span className="flex flex-col gap-1">
++              <span className="line-clamp-2">{surahs.list.map((n) => SURAH_NAMES[n - 1]).join("، ")}</span>
++              <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${surahs.source === "manual" ? "bg-accent/15 text-accent dark:text-gold" : "bg-fg/10 text-muted"}`}>
++                {surahs.source === "manual" ? "يدوي" : "من الوصف"}
++              </span>
++            </span>
++          ) : needsSurah ? (
++            <span className="whitespace-nowrap rounded-full bg-[#E5636B]/15 px-2.5 py-1 text-xs font-semibold text-[#E5636B]">مش مربوطة</span>
++          ) : (
++            <span className="text-muted">—</span>
++          )}
++        </td>
+         <td className={`${td} whitespace-nowrap tabular-nums`}>{date}</td>
+         <td className={`${td} whitespace-nowrap`}>{SECTION_OPTIONS.find((o) => o.value === sectionOf(entry))?.label}</td>
+         <td className={td}>
+@@ -360,7 +395,7 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
+       </tr>
+       {open && (
+         <tr>
+-          <td colSpan={7} className="bg-fg/[0.03] px-4 py-4">
++          <td colSpan={8} className="bg-fg/[0.03] px-4 py-4">
+             <EntryRow id={id} entry={entry} embedded hasCover={!!cover} />
+           </td>
+         </tr>
+diff --git a/src/app/admin/(panel)/stats/page.tsx b/src/app/admin/(panel)/stats/page.tsx
+index 922c539..0b1f982 100644
+--- a/src/app/admin/(panel)/stats/page.tsx
++++ b/src/app/admin/(panel)/stats/page.tsx
+@@ -20,6 +20,21 @@ const EVENT_LABELS: [string, string][] = [
+   ["push_subscribe", "اشتراك في الإشعارات"],
+ ];
+ 
++/** شرح كل رقم في الصفحة */
++const EXPLAIN: [string, string][] = [
++  ["متواجدين الآن", "الأجهزة اللي فتحت أي صفحة أو شغّلت حاجة في آخر ٥ دقايق."],
++  [
++    "الزوار",
++    "عدد الأجهزة المختلفة. الجهاز بيتحسب مرة واحدة في اليوم مهما فتح صفحات. ولإننا مش بنخزن أي بيانات شخصية، نفس الشخص لو دخل ٣ أيام بيتحسب ٣ مرات في مدة الـ٧ أيام، فالرقم ده أقرب لـ«زيارات يومية».",
++  ],
++  ["الصفحات", "كل مرة صفحة اتفتحت. لو زائر فتح الرئيسية وبعدين تلاوة وبعدين سورة = ٣ صفحات."],
++  ["مرات التشغيل", "كل مرة تلاوة بدأت تشتغل فعلًا. نفس التلاوة لو اتشغلت تاني من غير ما الصفحة تتقفل مش بتتحسب تاني."],
++  ["مشاهدات المقتطفات", "كل مرة مقطع ظهر قدام الزائر في صفحة المقتطفات."],
++  ["الزوار جايين منين", "الموقع اللي الزائر داس فيه على رابطك (فيسبوك، جوجل، واتساب…). «مباشر» يعني كتب الرابط أو فتحه من رابط محفوظ أو من تطبيق مش بيقول هو مين."],
++  ["الدول والأجهزة واللغة", "بتتحسب من كل صفحة اتفتحت، مش من كل زائر. الجهاز بيتعرف من عرض الشاشة."],
++  ["التغيير ▲▼", "مقارنة عدد الزوار بنفس المدة اللي قبلها (مثلًا آخر ٧ أيام بالـ٧ أيام اللي قبلهم)."],
++];
++
+ const n = (v: number) => toArabicDigits(v);
+ const shortDay = (d: string) => new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d));
+ 
+@@ -57,6 +72,18 @@ export default async function StatsPage({ searchParams }: { searchParams: { r?:
+         </nav>
+       </div>
+ 
++      <details className="glass-card rounded-3xl p-5 text-sm leading-7">
++        <summary className="cursor-pointer font-semibold text-gold-soft">الأرقام دي معناها إيه؟</summary>
++        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
++          {EXPLAIN.map(([t, d]) => (
++            <div key={t} className="flex flex-col gap-0.5">
++              <dt className="font-semibold">{t}</dt>
++              <dd className="text-muted">{d}</dd>
++            </div>
++          ))}
++        </dl>
++      </details>
++
+       {failed && <p className="rounded-2xl border border-[#E5636B]/50 p-4 text-sm">تعذّر الاتصال بقاعدة الإحصائيات دلوقتي. جرّب تاني بعد شوية.</p>}
+       {!s && !failed && <Setup />}
+ 
+@@ -64,9 +91,9 @@ export default async function StatsPage({ searchParams }: { searchParams: { r?:
+         <>
+           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+             <Tile label="متواجدين الآن" value={n(s.online)} hint="آخر ٥ دقايق" live />
+-            <Tile label="الزوار" value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
+-            <Tile label="الصفحات" value={n(s.totals.pageviews)} hint={s.totals.visitors ? `${toArabicDigits(Math.round((s.totals.pageviews / s.totals.visitors) * 10) / 10)} صفحة لكل زائر` : undefined} />
+-            <Tile label="مرات التشغيل" value={n(s.totals.plays)} hint="تلاوات اتسمعت" />
++            <Tile label={range > 1 ? "الزوار (مجموع الأيام)" : "الزوار"} value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
++            <Tile label="الصفحات اللي اتفتحت" value={n(s.totals.pageviews)} hint={s.totals.visitors ? `${toArabicDigits(Math.round((s.totals.pageviews / s.totals.visitors) * 10) / 10)} صفحة لكل زائر` : undefined} />
++            <Tile label="مرات التشغيل" value={n(s.totals.plays)} hint="تلاوات بدأت تشتغل" />
+             <Tile label="مشاهدات المقتطفات" value={n(s.totals.clipViews)} />
+           </div>
+ 
+diff --git a/src/app/admin/actions.ts b/src/app/admin/actions.ts
+index 7ee2961..6efc6a3 100644
+--- a/src/app/admin/actions.ts
++++ b/src/app/admin/actions.ts
+@@ -10,7 +10,7 @@ import { IMAMATE_TAG, cleanFridays, cleanNights, cleanWeeks, loadImamateDoc, sav
+ import { imamateFallback } from "@/lib/api/mock";
+ import { BACKUP_FILES, restoreBackup, type BackupName } from "@/lib/admin/backup";
+ import { broadcast } from "@/lib/push/server";
+-import { DAILY_TAG, loadDaily, saveDaily } from "@/lib/admin/daily";
++import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
+ import { recordings } from "@/lib/api";
+ import { CATEGORIES } from "@/lib/categories";
+ import { CATALOG_TAG, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
+@@ -240,17 +240,19 @@ function refreshDaily() {
+   revalidatePath("/");
+ }
+ 
++const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
++
+ export async function addDaily(input: string, date?: string): Promise<ActionResult> {
+   try {
+     await assertAdmin();
+     const id = recordingRef(input);
+     const all = await allRecordingIds();
+     if (!all.has(id)) return { ok: false, message: "لم أجد تسجيلًا بهذا الرابط. انسخ رابط صفحة التلاوة من الموقع." };
+-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
++    const doc = await loadDailyData();
+     const pool = doc.pool.includes(id) ? doc.pool : [...doc.pool, id];
+     const pinned = { ...doc.pinned };
+-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) pinned[date] = id;
+-    await saveDaily({ pool, pinned });
++    if (date && ISO_DATE.test(date)) pinned[date] = id;
++    await saveDaily({ ...doc, pool, pinned });
+     refreshDaily();
+     return { ok: true, message: date ? `تمت الإضافة وتثبيتها يوم ${date}` : `تمت الإضافة: ${all.get(id)}` };
+   } catch (err) {
+@@ -261,9 +263,9 @@ export async function addDaily(input: string, date?: string): Promise<ActionResu
+ export async function removeDaily(id: string): Promise<ActionResult> {
+   try {
+     await assertAdmin();
+-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
++    const doc = await loadDailyData();
+     const pinned = Object.fromEntries(Object.entries(doc.pinned).filter(([, v]) => v !== id));
+-    await saveDaily({ pool: doc.pool.filter((x) => x !== id), pinned });
++    await saveDaily({ ...doc, pool: doc.pool.filter((x) => x !== id), pinned });
+     refreshDaily();
+     return { ok: true, message: "تم الحذف" };
+   } catch (err) {
+@@ -274,10 +276,10 @@ export async function removeDaily(id: string): Promise<ActionResult> {
+ export async function unpinDaily(date: string): Promise<ActionResult> {
+   try {
+     await assertAdmin();
+-    const doc: { pool: string[]; pinned: Record<string, string> } = (await loadDaily()) ?? { pool: [], pinned: {} };
++    const doc = await loadDailyData();
+     const pinned = { ...doc.pinned };
+     delete pinned[date];
+-    await saveDaily({ pool: doc.pool, pinned });
++    await saveDaily({ ...doc, pinned });
+     refreshDaily();
+     return { ok: true, message: "تم إلغاء التثبيت" };
+   } catch (err) {
+@@ -285,6 +287,46 @@ export async function unpinDaily(date: string): Promise<ActionResult> {
+   }
+ }
+ 
++/**
++ * فترة: من يوم لحد يوم، وكذا تلاوة بتتبدّل كل يوم بالدور.
++ * links: رابط صفحة كل تلاوة في سطر.
++ */
++export async function addDailyPeriod(links: string, from: string, to: string): Promise<ActionResult> {
++  try {
++    await assertAdmin();
++    if (!ISO_DATE.test(from) || !ISO_DATE.test(to)) return { ok: false, message: "اختار تاريخ البداية والنهاية." };
++    if (to < from) return { ok: false, message: "تاريخ النهاية قبل البداية." };
++    const refs = links.split(/\s+/).map((l) => l.trim()).filter(Boolean).map(recordingRef);
++    if (refs.length === 0) return { ok: false, message: "حط رابط تلاوة واحدة على الأقل (كل رابط في سطر)." };
++    const all = await allRecordingIds();
++    const missing = refs.filter((id) => !all.has(id));
++    if (missing.length) return { ok: false, message: `مش لاقي ${missing.length === 1 ? "التسجيل ده" : "التسجيلات دي"}: ${missing.join("، ")}` };
++    const ids = [...new Set(refs)];
++    const doc = await loadDailyData();
++    const periods = doc.periods ?? [];
++    const overlap = periods.find((p) => from <= p.to && to >= p.from);
++    if (overlap) return { ok: false, message: `الفترة دي داخلة في فترة موجودة (${overlap.from} ← ${overlap.to}). امسحها الأول أو غيّر التواريخ.` };
++    const next = [...periods, { id: `p${Date.now().toString(36)}`, from, to, ids }].sort((a, b) => a.from.localeCompare(b.from));
++    await saveDaily({ ...doc, periods: next });
++    refreshDaily();
++    return { ok: true, message: `اتضافت فترة فيها ${ids.length} ${ids.length === 1 ? "تلاوة" : "تلاوات"}` };
++  } catch (err) {
++    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
++  }
++}
++
++export async function removeDailyPeriod(periodId: string): Promise<ActionResult> {
++  try {
++    await assertAdmin();
++    const doc = await loadDailyData();
++    await saveDaily({ ...doc, periods: (doc.periods ?? []).filter((p) => p.id !== periodId) });
++    refreshDaily();
++    return { ok: true, message: "اتمسحت الفترة" };
++  } catch (err) {
++    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحذف" };
++  }
++}
++
+ // ---------- الإشعارات ----------
+ 
+ export async function sendPush(title: string, body: string, url: string): Promise<ActionResult> {
+diff --git a/src/components/DailyRecitation.tsx b/src/components/DailyRecitation.tsx
+index f4830f3..d7ebf80 100644
+--- a/src/components/DailyRecitation.tsx
++++ b/src/components/DailyRecitation.tsx
+@@ -4,7 +4,7 @@ import { useL } from "@/lib/i18n/client";
+ import Link from "@/lib/i18n/nav";
+ import { useEffect, useState } from "react";
+ import type { Recording } from "@/types";
+-import { pickForDate } from "@/lib/dailyPick";
++import { dailyFor, type DailyPeriod } from "@/lib/dailyPick";
+ import { makkahToday } from "@/lib/imamate";
+ import { usePlayer } from "./PlayerProvider";
+ import { RecordingCover } from "./RecordingCover";
+@@ -13,14 +13,14 @@ import { PauseIcon, PlayIcon } from "./icons";
+ /**
+  * تلاوة اليوم: بتتحسب في المتصفح بتاريخ مكة، عشان تتغير مع اليوم حتى لو الصفحة متخزنة من امبارح.
+  */
+-export function DailyRecitation({ pool, pinned }: { pool: Recording[]; pinned: Record<string, Recording> }) {
++export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; pinned: Record<string, Recording>; periods?: DailyPeriod<Recording>[] }) {
+   const { t, recTitle, recSubtitle, en } = useL();
+   const [today, setToday] = useState<string | null>(null);
+   const { current, isPlaying, playQueue } = usePlayer();
+   const [copied, setCopied] = useState(false);
+ 
+   useEffect(() => setToday(makkahToday(new Date())), []);
+-  const r = today ? pinned[today] ?? pickForDate(today, pool) : undefined;
++  const r = today ? dailyFor(today, { pinned, periods, pool })?.item : undefined;
+   if (!r) return null;
+ 
+   const href = `/${r.category}/${r.id}`;
+diff --git a/src/components/Hero.tsx b/src/components/Hero.tsx
+index b8f94f3..804d88f 100644
+--- a/src/components/Hero.tsx
++++ b/src/components/Hero.tsx
+@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
+ 
+ import type { ImamateSlot, Recording } from "@/types";
+ import { getCategory } from "@/lib/categories";
+-import { pickForDate } from "@/lib/dailyPick";
++import { dailyFor, type DailyPeriod } from "@/lib/dailyPick";
+ import { makkahToday } from "@/lib/imamate";
+ import { isPlayable } from "@/lib/labels";
+ import { HomeStrip } from "./HomeStrip";
+@@ -35,6 +35,7 @@ interface Props {
+   imamate: ImamateSlot[];
+   dailyPool: Recording[];
+   dailyPinned: Record<string, Recording>;
++  dailyPeriods?: DailyPeriod<Recording>[];
+   /** إعلان فوق الهيرو (زي بانر الإذاعة): جوه الهيرو نفسه، فالصورة بتفضل طالعة لحد الهيدر وراه */
+   top?: React.ReactNode;
+ }
+@@ -43,14 +44,14 @@ interface Props {
+  * الهيرو: مسار قراءة واحد من اليمين — التعريف ← الاسم ← تلاوة اليوم.
+  * الصورة على الشمال باهتة وسايحة في الخلفية، وتحت الهيرو شريط المعلومات الثانوية.
+  */
+-export function Hero({ recent, imamate, dailyPool, dailyPinned, top }: Props) {
++export function Hero({ recent, imamate, dailyPool, dailyPinned, dailyPeriods, top }: Props) {
+   const { t, formatDuration, recTitle, recSubtitle, en } = useL();
+   const { current, isPlaying, currentTime, duration, playQueue, toggle } = usePlayer();
+ 
+   // تلاوة اليوم بتتحسب في المتصفح بتاريخ مكة؛ ولحد ما تتحسب (أو لو مفيش) بنعرض أحدث تلاوة
+   const [today, setToday] = useState<string | null>(null);
+   useEffect(() => setToday(makkahToday(new Date())), []);
+-  const daily = today ? dailyPinned[today] ?? pickForDate(today, dailyPool) : undefined;
++  const daily = today ? dailyFor(today, { pinned: dailyPinned, periods: dailyPeriods, pool: dailyPool })?.item : undefined;
+   const featured = daily ?? recent[0];
+   const label = daily ? t("تلاوة اليوم") : t("أُضيف حديثًا");
+ 
+diff --git a/src/lib/admin/daily.ts b/src/lib/admin/daily.ts
+index 7e3dd6f..3b7bf5b 100644
+--- a/src/lib/admin/daily.ts
++++ b/src/lib/admin/daily.ts
+@@ -3,14 +3,25 @@ import { getJson, putJson } from "./r2";
+ 
+ /**
+  * تلاوة اليوم: مجموعة تلاوات مختارة من اللوحة، وكل يوم واحدة منها.
+- * pinned = تلاوة مثبّتة على يوم معيّن (تاريخ ميلادي بتوقيت مكة)، وبتغلب على الاختيار التلقائي.
++ * pinned = تلاوة مثبّتة على يوم معيّن (تاريخ ميلادي بتوقيت مكة)، وبتغلب على أي حاجة تانية.
++ * periods = فترات (من يوم لحد يوم) ليها تلاواتها، وبتلف عليها بالدور. بتغلب على القائمة العامة.
+  */
++export interface DailyPeriodDoc {
++  id: string;
++  from: string;
++  to: string;
++  ids: string[];
++}
++
+ export interface DailyDoc {
+   pool: string[];
+   pinned: Record<string, string>;
++  periods?: DailyPeriodDoc[];
+   updatedAt: string;
+ }
+ 
++export type DailyData = Omit<DailyDoc, "updatedAt">;
++
+ const KEY = "admin/daily.json";
+ export const DAILY_TAG = "daily";
+ 
+@@ -23,9 +34,15 @@ export async function loadDaily(): Promise<DailyDoc | null> {
+   }
+ }
+ 
+-export async function saveDaily(doc: Omit<DailyDoc, "updatedAt">): Promise<void> {
++/** الملف بشكل كامل حتى لو فاضي (من غير updatedAt) */
++export async function loadDailyData(): Promise<DailyData> {
++  const doc = await loadDaily();
++  return { pool: doc?.pool ?? [], pinned: doc?.pinned ?? {}, periods: doc?.periods ?? [] };
++}
++
++export async function saveDaily(doc: DailyData): Promise<void> {
+   await backupBeforeSave("daily");
+   await putJson(KEY, { ...doc, updatedAt: new Date().toISOString() });
+ }
+ 
+-export { pickForDate } from "@/lib/dailyPick";
++export { pickForDate, dailyFor } from "@/lib/dailyPick";
+diff --git a/src/lib/dailyPick.ts b/src/lib/dailyPick.ts
+index 0695644..1858774 100644
+--- a/src/lib/dailyPick.ts
++++ b/src/lib/dailyPick.ts
+@@ -5,3 +5,31 @@ export function pickForDate<T>(date: string, pool: T[]): T | undefined {
+   for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+   return pool[h % pool.length];
+ }
++
++/** فترة: من يوم لحد يوم (تاريخ ميلادي بتوقيت مكة)، وكل يوم واحدة من تلاواتها بالترتيب */
++export interface DailyPeriod<T> {
++  from: string;
++  to: string;
++  items: T[];
++}
++
++const dayNum = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
++
++export type DailySource = "pinned" | "period" | "pool";
++
++/**
++ * مين تلاوة اليوم، بالأولوية دي:
++ * ١) تلاوة مثبّتة على اليوم ده بالظبط
++ * ٢) لو اليوم جوه فترة: تلاوات الفترة بالدور (أول يوم الأولى، تاني يوم التانية، ولما تخلص ترجع للأولى)
++ * ٣) غير كده: واحدة من القائمة العامة
++ */
++export function dailyFor<T>(
++  date: string,
++  { pinned = {}, periods = [], pool = [] }: { pinned?: Record<string, T>; periods?: DailyPeriod<T>[]; pool?: T[] },
++): { item: T; source: DailySource } | undefined {
++  if (pinned[date]) return { item: pinned[date], source: "pinned" };
++  const p = periods.find((x) => x.items.length > 0 && date >= x.from && date <= x.to);
++  if (p) return { item: p.items[(dayNum(date) - dayNum(p.from)) % p.items.length], source: "period" };
++  const item = pickForDate(date, pool);
++  return item === undefined ? undefined : { item, source: "pool" };
++}

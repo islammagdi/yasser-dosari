@@ -35,6 +35,7 @@ export function SiteHeader() {
 
   // النسخة العادية: الرئيسية، والتلاوات (قايمة بالأقسام)، وباقي الصفحات
   const links = [
+    { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
     { href: "/clips", label: "مقتطفات", active: pathname === "/clips" },
     { href: "/quran", label: "المصحف", active: under("/quran") },
     { href: "/surah", label: "السور", active: under("/surah") },
@@ -52,6 +53,7 @@ export function SiteHeader() {
     ...categoryItems,
     { href: "/quran", label: "المصحف", icon: null },
     { href: "/surah", label: "السور", icon: null },
+    { href: "/radio", label: "الإذاعة", icon: null },
   ];
 
   const pill = (active: boolean) =>
@@ -91,7 +93,7 @@ export function SiteHeader() {
                   {t(n.label)}
                 </Link>
               ))}
-              <NavMenu label="باقي الأقسام" items={restItems} active={onCategory || under("/quran") || under("/surah")} pill={pill} />
+              <NavMenu label="باقي الأقسام" items={restItems} active={onCategory || under("/quran") || under("/surah") || pathname === "/radio"} pill={pill} />
             </>
           ) : (
             <>

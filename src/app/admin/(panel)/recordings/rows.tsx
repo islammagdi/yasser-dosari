@@ -3,7 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { CatalogEntry } from "@/lib/admin/catalog";
-import { classifyPending, deletePending, deletePendingMany, refreshManifest, syncFromPlaylists, updateEntry, type ActionResult } from "../../actions";
+import {
+  addDaily,
+  addDailyMany,
+  addDailyPeriod,
+  classifyPending,
+  deletePending,
+  deletePendingMany,
+  linkSurahMany,
+  refreshManifest,
+  syncFromPlaylists,
+  updateEntry,
+  type ActionResult,
+} from "../../actions";
 import { CoverUpload } from "../CoverUpload";
 import { SURAH_NAMES } from "@/lib/quran";
 import { ask } from "@/lib/confirm";
@@ -312,15 +324,166 @@ export function EntryRow({
   );
 }
 
+export type SurahInfo = { list: number[]; source: "manual" | "auto" | "none" };
+
+/** زرار صغير في الصف: يضيف التلاوة لقائمة «تلاوة اليوم» */
+function AddToDaily({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  const [r, setR] = useState<ActionResult | null>(null);
+  return (
+    <button
+      type="button"
+      disabled={pending || !!r?.ok}
+      title={r?.message ?? "إضافة لقائمة تلاوة اليوم"}
+      onClick={() => start(async () => setR(await addDaily(id)))}
+      className={`min-h-10 whitespace-nowrap rounded-full px-3 text-xs font-semibold disabled:opacity-60 ${r && !r.ok ? "text-[#E5636B]" : "text-gold-soft hover:bg-gold/10"}`}
+    >
+      {pending ? "…" : r?.ok ? "✓ في تلاوة اليوم" : r ? "تعذّر" : "+ تلاوة اليوم"}
+    </button>
+  );
+}
+
+/** جدول التسجيلات مع التحديد والعمليات الجماعية (ربط بسورة، تلاوة اليوم) */
+export function EntryTable({ rows }: { rows: { id: string; entry: CatalogEntry; cover: string | null; surahs: SurahInfo }[] }) {
+  const router = useRouter();
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [surah, setSurah] = useState(0);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<ActionResult | null>(null);
+  const all = rows.length > 0 && rows.every((r) => sel.has(r.id));
+  const recIds = () => rows.filter((r) => sel.has(r.id) && !r.entry.hidden).map((r) => (r.id.startsWith("custom-") ? r.id : `yt-${r.id}`));
+  const toggle = (id: string, on: boolean) =>
+    setSel((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const run = (fn: () => Promise<ActionResult>) =>
+    start(async () => {
+      const r = await fn();
+      setMsg(r);
+      if (r.ok) {
+        setSel(new Set());
+        router.refresh();
+      }
+    });
+  const btn = "min-h-10 rounded-full px-4 text-sm font-semibold disabled:opacity-40";
+  const small = "min-h-10 rounded-xl border border-line-strong bg-ink px-2 text-sm text-text";
+
+  return (
+    <div className="flex flex-col gap-3">
+      {(sel.size > 0 || msg) && (
+        <div className="sticky top-20 z-10 flex flex-col gap-3 rounded-2xl border border-gold/40 bg-raised/95 p-3 text-sm backdrop-blur">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold">{sel.size ? `محدد ${sel.size}` : "مفيش تحديد"}</span>
+            {sel.size > 0 && (
+              <button type="button" onClick={() => setSel(new Set())} className="text-muted hover:underline">
+                إلغاء التحديد
+              </button>
+            )}
+            {msg && <Status r={msg} />}
+          </div>
+          {sel.size > 0 && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <span className="flex flex-wrap items-center gap-2">
+                <select value={surah} onChange={(e) => setSurah(Number(e.target.value))} aria-label="السورة" className={small}>
+                  <option value={0}>اختار سورة…</option>
+                  {SURAH_NAMES.map((name, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1}. {name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" disabled={pending || !surah} onClick={() => run(() => linkSurahMany([...sel], surah))} className={`${btn} bg-accent text-accent-ink`}>
+                  اربطهم بالسورة
+                </button>
+              </span>
+              <button type="button" disabled={pending} onClick={() => run(() => addDailyMany(recIds()))} className={`${btn} border border-gold/50 text-gold-soft`}>
+                أضفهم لتلاوة اليوم
+              </button>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-muted">أو ثبّتهم على فترة:</span>
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من يوم" className={small} />
+                <span className="text-muted">←</span>
+                <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="لحد يوم" className={small} />
+                <button
+                  type="button"
+                  disabled={pending || !from || !to}
+                  onClick={() => run(() => addDailyPeriod(recIds().join("\n"), from, to))}
+                  className={`${btn} border border-gold/50 text-gold-soft`}
+                >
+                  حفظ الفترة
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      {/* جدول: على الموبايل بيتسحب بالعرض */}
+      <div className="overflow-x-auto rounded-2xl border border-line">
+        <table className="w-full min-w-[1100px] text-sm">
+          <thead className="bg-fg/5 text-start text-xs text-muted">
+            <tr>
+              <th scope="col" className="w-10 px-3 py-2.5 text-start">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())}
+                  aria-label="تحديد كل الصفحة"
+                  className="h-5 w-5 accent-[#CDAA62]"
+                />
+              </th>
+              {["الغلاف", "العنوان", "الوصف", "السور", "التاريخ", "القسم", "الحالة", ""].map((h, i) => (
+                <th key={i} scope="col" className="px-3 py-2.5 text-start font-semibold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <EntryTableRow key={r.id} {...r} checked={sel.has(r.id)} onCheck={(on) => toggle(r.id, on)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /** صف في جدول التسجيلات، والضغط على «تعديل» بيفتح فورم التعديل تحته */
-export function EntryTableRow({ id, entry, cover }: { id: string; entry: CatalogEntry; cover: string | null }) {
+export function EntryTableRow({
+  id,
+  entry,
+  cover,
+  surahs,
+  checked,
+  onCheck,
+}: {
+  id: string;
+  entry: CatalogEntry;
+  cover: string | null;
+  surahs: SurahInfo;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const label = entry.title || entry.prayerLabel || id;
+  // نفس رابط صفحة التسجيل في الموقع
+  const recId = id.startsWith("custom-") ? id : `yt-${id}`;
+  const pageHref = `/${entry.category}/${recId}`;
+  const needsSurah = entry.category !== "lectures";
   const date = entry.hijriYear ? `${entry.hijriDay ?? "؟"}/${entry.hijriMonth ?? "؟"}/${entry.hijriYear}` : "—";
   const td = "px-3 py-2.5 align-middle";
   return (
     <>
-      <tr className={`border-t border-line ${entry.hidden ? "opacity-60" : ""}`}>
+      <tr className={`border-t border-line ${checked ? "bg-gold/[0.06]" : ""} ${entry.hidden ? "opacity-60" : ""}`}>
+        <td className={`${td} w-10`}>
+          <input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)} aria-label={`تحديد ${label}`} className="h-5 w-5 accent-[#CDAA62]" />
+        </td>
         <td className={td}>
           {cover ? (
             // صورة عادية من غير تحسين Vercel (عشان متستهلكش الحصة)
@@ -333,10 +496,32 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
           )}
         </td>
         <td className={`${td} max-w-[260px]`}>
-          <span className="line-clamp-2 font-semibold">{label}</span>
+          {entry.hidden ? (
+            <span className="line-clamp-2 font-semibold" title="مخفي، فملوش صفحة في الموقع">
+              {label}
+            </span>
+          ) : (
+            <a href={pageHref} target="_blank" rel="noreferrer" className="line-clamp-2 font-semibold hover:text-gold-soft hover:underline" title="فتح صفحة التلاوة">
+              {label} <span aria-hidden className="text-xs text-muted">↗</span>
+            </a>
+          )}
         </td>
-        <td className={`${td} max-w-[260px] text-muted`}>
+        <td className={`${td} max-w-[220px] text-muted`}>
           <span className="line-clamp-2">{entry.subtitle || "—"}</span>
+        </td>
+        <td className={`${td} max-w-[200px]`}>
+          {surahs.list.length ? (
+            <span className="flex flex-col gap-1">
+              <span className="line-clamp-2">{surahs.list.map((n) => SURAH_NAMES[n - 1]).join("، ")}</span>
+              <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${surahs.source === "manual" ? "bg-accent/15 text-accent dark:text-gold" : "bg-fg/10 text-muted"}`}>
+                {surahs.source === "manual" ? "يدوي" : "من الوصف"}
+              </span>
+            </span>
+          ) : needsSurah ? (
+            <span className="whitespace-nowrap rounded-full bg-[#E5636B]/15 px-2.5 py-1 text-xs font-semibold text-[#E5636B]">مش مربوطة</span>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
         </td>
         <td className={`${td} whitespace-nowrap tabular-nums`}>{date}</td>
         <td className={`${td} whitespace-nowrap`}>{SECTION_OPTIONS.find((o) => o.value === sectionOf(entry))?.label}</td>
@@ -348,6 +533,8 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
           </span>
         </td>
         <td className={td}>
+          <div className="flex items-center gap-1">
+          {!entry.hidden && <AddToDaily id={recId} />}
           <button
             type="button"
             onClick={() => setOpen(!open)}
@@ -356,11 +543,12 @@ export function EntryTableRow({ id, entry, cover }: { id: string; entry: Catalog
           >
             {open ? "إغلاق" : "تعديل"}
           </button>
+          </div>
         </td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={7} className="bg-fg/[0.03] px-4 py-4">
+          <td colSpan={9} className="bg-fg/[0.03] px-4 py-4">
             <EntryRow id={id} entry={entry} embedded hasCover={!!cover} />
           </td>
         </tr>

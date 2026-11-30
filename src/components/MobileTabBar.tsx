@@ -9,6 +9,8 @@ import { lockScroll } from "@/lib/scrollLock";
 import { FEEDBACK_URL, feedbackHref } from "@/lib/site";
 import { useFavorites } from "@/lib/useFavorites";
 import { useSeason } from "@/lib/useSeason";
+import { useRadioSeen } from "@/lib/useRadioSeen";
+import { usePlayer } from "./PlayerProvider";
 import { CategoryIcon, HeartIcon } from "./icons";
 
 /**
@@ -42,21 +44,25 @@ export function MobileTabBar() {
 
   const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   const onCategory = CATEGORIES.some((c) => under(`/${c.slug}`));
+  const player = usePlayer();
+  const radioSeen = useRadioSeen();
+  const radioOnAir = Boolean(player.radio && player.isPlaying);
   const onMore = MORE_PATHS.some(under);
 
   type Tab = { key: string; label: string; icon: React.ReactNode; href?: string; sheet?: Sheet; active: boolean };
   const tabs: Tab[] = ramadan
     ? [
-        // رمضان: الليالي (الرئيسية بوضع رمضان)، المقاطع، ختمتي، المصحف، والمزيد فيه الأقسام كلها
+        // رمضان: الليالي (الرئيسية بوضع رمضان)، المقاطع، ختمتي، المصحف، والمزيد فيه الأقسام كلها والإذاعة
         { key: "nights", label: "الليالي", icon: <MoonIcon />, href: "/", active: pathname === "/" && !sheet },
         { key: "clips", label: "المقاطع", icon: <ReelIcon />, href: "/clips", active: onClips && !sheet },
         { key: "khatma", label: "ختمتي", icon: <KhatmaIcon />, href: "/#khatma", active: false },
         { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") && !sheet },
-        { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || ((onMore || onCategory) && !sheet) },
+        { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || ((onMore || onCategory || under("/radio")) && !sheet) },
       ]
     : [
         { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" && !sheet },
         { key: "rec", label: "التلاوات", icon: <HeadphonesIcon />, sheet: "recitations", active: sheet === "recitations" || (onCategory && !sheet) },
+        { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") && !sheet },
         { key: "clips", label: "مقتطفات", icon: <ReelIcon />, href: "/clips", active: onClips && !sheet },
         { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") && !sheet },
         { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || (onMore && !sheet) },
@@ -72,16 +78,23 @@ export function MobileTabBar() {
         aria-label={t("التنقل الرئيسي")}
         className={`fixed inset-x-0 bottom-0 z-[48] border-t pb-[env(safe-area-inset-bottom)] xl:hidden ${barTone}`}
       >
-        <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+        <ul className={`mx-auto grid h-16 max-w-xl ${tabs.length === 6 ? "grid-cols-6" : "grid-cols-5"}`}>
           {tabs.map((tab) => {
             const inner = (
               <>
                 <span
-                  className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-300 ease-out ${
+                  className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300 ease-out sm:w-14 ${
                     tab.active ? (onClips && !sheet ? "bg-white/20 text-white" : "bg-accent text-accent-ink") : ""
                   }`}
                 >
                   {tab.icon}
+                  {/* الإذاعة: نقطة حمرا وهي شغّالة، وعلامة «جديد» لحد أول تشغيل */}
+                  {tab.key === "radio" && radioOnAir && (
+                    <span aria-hidden className="absolute end-1.5 top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-raised motion-reduce:animate-none" />
+                  )}
+                  {tab.key === "radio" && !radioOnAir && !radioSeen && (
+                    <span className="absolute -end-2 -top-1.5 rounded-full bg-[#CDAA62] px-1.5 text-[9px] font-bold leading-4 text-[#1A1408]">{t("جديد")}</span>
+                  )}
                 </span>
                 <span className={`caption-5 ${tab.active ? (onClips && !sheet ? "font-semibold text-white" : "font-semibold text-text") : ""}`}>{t(tab.label)}</span>
               </>
@@ -166,6 +179,14 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
             </>
           )}
           <ul className="mx-auto flex max-w-xl flex-col gap-1">
+            {/* في رمضان الإذاعة مش في الشريط، فبتبقى هنا */}
+            {ramadan && (
+              <li>
+                <Link href="/radio" onClick={onClose} aria-current={under("/radio") ? "page" : undefined} className={row(under("/radio"))}>
+                  {t("الإذاعة")}
+                </Link>
+              </li>
+            )}
             <li>
               <Link href="/surah" onClick={onClose} aria-current={under("/surah") ? "page" : undefined} className={row(under("/surah"))}>
                 
@@ -248,6 +269,12 @@ const HeadphonesIcon = () => (
     <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
     <rect x="3.5" y="14" width="4" height="6" rx="1.5" />
     <rect x="16.5" y="14" width="4" height="6" rx="1.5" />
+  </svg>
+);
+const RadioIcon = () => (
+  <svg {...ico}>
+    <circle cx="12" cy="12" r="2" />
+    <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
   </svg>
 );
 const ReelIcon = () => (

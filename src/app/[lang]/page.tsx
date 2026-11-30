@@ -5,6 +5,7 @@ import { FridayKahf } from "@/components/FridayKahf";
 import { Hero } from "@/components/Hero";
 import { TodayStrip } from "@/components/TodayStrip";
 import { ClipOfDay } from "@/components/ClipOfDay";
+import { RadioCard } from "@/components/RadioCard";
 import { HomeCollections } from "@/components/HomeCollections";
 import { clipFileUrl, loadClips } from "@/lib/clips";
 import { HomePlaylists } from "@/components/HomePlaylists";
@@ -70,6 +71,10 @@ export default async function HomePage() {
   const dailyPinned = Object.fromEntries(
     Object.entries(daily?.pinned ?? {}).flatMap(([date, id]) => (byId.has(id) ? [[date, byId.get(id)!]] : [])),
   );
+  // الفترات اللي لسه مخلصتش بس
+  const dailyPeriods = (daily?.periods ?? [])
+    .filter((p) => p.to >= new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10))
+    .map((p) => ({ from: p.from, to: p.to, items: p.ids.flatMap((id) => byId.get(id) ?? []) }));
 
   // سورة الكهف: الصوت أولًا، ولو مش موجود نسخة الفيديو
   // الورد: كل نسخ المصحف (المرتل من mp3quran، والمركز السعودي)، والزائر بيختار يسمع من أنهي واحدة
@@ -107,12 +112,14 @@ export default async function HomePage() {
       />
     </div>
     <div className="season-regular flex flex-col gap-12">
+      {/* ميزة جديدة: الإذاعة أول حاجة في الرئيسية */}
+      <RadioCard />
       <Hero
         latest={sections.find((s) => s.slug === "fard")?.latest[0] ?? recent[0] ?? null}
         imamate={imamate}
         stats={restStats}
       />
-      <TodayStrip dailyPool={dailyPool} dailyPinned={dailyPinned} />
+      <TodayStrip dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} />
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />
       <FridayCard slots={imamate} />

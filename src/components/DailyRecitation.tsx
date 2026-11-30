@@ -4,7 +4,7 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
 import type { Recording } from "@/types";
-import { pickForDate } from "@/lib/dailyPick";
+import { dailyFor, type DailyPeriod } from "@/lib/dailyPick";
 import { makkahToday } from "@/lib/imamate";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
@@ -13,14 +13,14 @@ import { PauseIcon, PlayIcon } from "./icons";
 /**
  * تلاوة اليوم: بتتحسب في المتصفح بتاريخ مكة، عشان تتغير مع اليوم حتى لو الصفحة متخزنة من امبارح.
  */
-export function DailyRecitation({ pool, pinned }: { pool: Recording[]; pinned: Record<string, Recording> }) {
+export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; pinned: Record<string, Recording>; periods?: DailyPeriod<Recording>[] }) {
   const { t, recTitle, recSubtitle, en } = useL();
   const [today, setToday] = useState<string | null>(null);
   const { current, isPlaying, playQueue } = usePlayer();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => setToday(makkahToday(new Date())), []);
-  const r = today ? pinned[today] ?? pickForDate(today, pool) : undefined;
+  const r = today ? dailyFor(today, { pinned, periods, pool })?.item : undefined;
   if (!r) return null;
 
   const href = `/${r.category}/${r.id}`;

@@ -4,7 +4,7 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
 import type { Recording } from "@/types";
-import { pickForDate } from "@/lib/dailyPick";
+import { dailyFor, type DailyPeriod } from "@/lib/dailyPick";
 import { makkahToday } from "@/lib/imamate";
 import { isPlayable } from "@/lib/labels";
 import { useKhatma } from "@/lib/useKhatma";
@@ -23,7 +23,16 @@ const playBtn =
  * «النهارده» تحت الهيرو: تلاوة اليوم، وكمّل من حيث وقفت، والختمة.
  * بيحل محل HomeStrip القديم (الإمامة القادمة اتنقلت جوه الهيرو).
  */
-export function TodayStrip({ dailyPool, dailyPinned }: { dailyPool: Recording[]; dailyPinned: Record<string, Recording> }) {
+export function TodayStrip({
+  dailyPool,
+  dailyPinned,
+  dailyPeriods,
+}: {
+  dailyPool: Recording[];
+  dailyPinned: Record<string, Recording>;
+  /** فترات تلاوة اليوم من لوحة التحكم */
+  dailyPeriods?: DailyPeriod<Recording>[];
+}) {
   const { t } = useL();
   return (
     <section aria-labelledby="today-title" className="flex flex-col gap-5">
@@ -31,7 +40,7 @@ export function TodayStrip({ dailyPool, dailyPinned }: { dailyPool: Recording[];
         {t("النهارده")}
       </h2>
       <div className="grid gap-4 md:grid-cols-3 md:gap-6">
-        <DailyCard pool={dailyPool} pinned={dailyPinned} />
+        <DailyCard pool={dailyPool} pinned={dailyPinned} periods={dailyPeriods} />
         <ContinueCard />
         <KhatmaCard />
       </div>
@@ -39,13 +48,13 @@ export function TodayStrip({ dailyPool, dailyPinned }: { dailyPool: Recording[];
   );
 }
 
-function DailyCard({ pool, pinned }: { pool: Recording[]; pinned: Record<string, Recording> }) {
+function DailyCard({ pool, pinned, periods }: { pool: Recording[]; pinned: Record<string, Recording>; periods?: DailyPeriod<Recording>[] }) {
   const { t, recTitle, recSubtitle, formatDuration } = useL();
   const { current, isPlaying, playQueue, toggle } = usePlayer();
   // بتاريخ مكة في المتصفح، عشان تتغير مع اليوم حتى لو الصفحة متخزنة من امبارح
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(makkahToday(new Date())), []);
-  const r = today ? pinned[today] ?? pickForDate(today, pool) : undefined;
+  const r = today ? dailyFor(today, { pinned, periods, pool })?.item : undefined;
 
   if (!r) {
     return (
