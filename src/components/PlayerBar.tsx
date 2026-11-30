@@ -231,8 +231,10 @@ export function PlayerBar() {
           <button type="button" onClick={p.toggleMute} aria-label={p.muted ? t("تشغيل الصوت") : t("كتم الصوت")} aria-pressed={p.muted} className={iconBtn}>
             <VolumeIcon muted={p.muted || p.volume === 0} className="h-5 w-5" />
           </button>
+          {/* dir=ltr زي شريط التقدّم: من غيره المتصفح بيقلب اتجاه الدايرة في الصفحة العربي، والجزء الملوّن بيفضل من الشمال فبيبانوا مش متطابقين */}
           <input
             type="range"
+            dir="ltr"
             min={0}
             max={1}
             step={0.05}
