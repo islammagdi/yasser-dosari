@@ -701,6 +701,7 @@ function cleanClip(input: ClipInput): ClipInput | string {
 function refreshClips() {
   revalidateTag(CLIPS_TAG);
   revalidatePath("/clips");
+  revalidatePath("/video-sitemap.xml");
   revalidatePath("/");
   revalidatePath("/admin/clips");
 }
