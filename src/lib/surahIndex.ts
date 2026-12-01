@@ -77,3 +77,6 @@ export function buildSurahIndex(items: Recording[]): Map<number, Recording[]> {
   }
   return index;
 }
+
+/** تسجيل دعاء (قنوت، دعاء ختم…): الآيات اللي فيه اقتباسات في الدعاء، مش سورة اتقرت */
+export const DUA_TITLE = /دعاء|الدعاء|قنوت|القنوت/;

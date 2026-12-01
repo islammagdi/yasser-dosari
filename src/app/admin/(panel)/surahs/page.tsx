@@ -1,6 +1,6 @@
 import { fromEntry, loadCatalog } from "@/lib/admin/catalog";
 import { adminManifest } from "@/lib/admin/manifest";
-import { surahsMentioned } from "@/lib/surahIndex";
+import { DUA_TITLE, surahsMentioned } from "@/lib/surahIndex";
 import { toArabicDigits } from "@/lib/format";
 import { SurahDetect, type TodoItem } from "./client";
 
@@ -19,8 +19,14 @@ export default async function SurahDetectPage() {
   const items = catalog?.items ?? {};
   const todo: TodoItem[] = [];
   let noAudio = 0;
+  let duas = 0;
   for (const [id, e] of Object.entries(items)) {
     if (e.hidden || !NEEDS_SURAH.has(e.category)) continue;
+    // الأدعية مش تلاوة سورة: السكريبت كان بيلاقي فيها آيات الدعاء ويفتكرها سور
+    if (DUA_TITLE.test(e.title ?? "") && !/سورة|سوره/.test(e.title ?? "")) {
+      if (!e.surahs?.length) duas++;
+      continue;
+    }
     if (e.surahs?.length || surahsMentioned(fromEntry(id, e)).length) continue;
     const file = manifest[id]?.file;
     if (!file || !AUDIO_BASE) {
@@ -47,6 +53,7 @@ export default async function SurahDetectPage() {
       <p className="rounded-2xl border border-line bg-raised p-4 text-sm leading-7">
         فيه <strong>{toArabicDigits(todo.length)}</strong> تلاوة ظاهرة مش مربوطة بسورة وليها ملف صوت.
         {noAudio > 0 && ` و${toArabicDigits(noAudio)} تانيين لسه فيديو يوتيوب من غير صوت، ودول السكريبت مش بيقدر يسمعهم.`}
+        {duas > 0 && ` و${toArabicDigits(duas)} تسجيل دعاء مش داخلين في القايمة، لأن الدعاء مش تلاوة سورة.`}
       </p>
       <SurahDetect todo={todo} />
     </div>

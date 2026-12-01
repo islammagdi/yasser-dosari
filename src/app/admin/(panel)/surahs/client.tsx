@@ -3,14 +3,31 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { surahName } from "@/lib/quran";
+import { DUA_TITLE } from "@/lib/surahIndex";
 import { toArabicDigits } from "@/lib/format";
 import { saveDetectedSurahs } from "../../actions";
 
 export type TodoItem = { id: string; title: string; href: string; url: string; duration: number };
 
 type Conf = "high" | "medium" | "low";
-type Found = { surah: number; from: number; to: number; hits: number; windows: number; conf: Conf };
-type Result = { id: string; title?: string; surahs: Found[]; status: "ok" | "nothing" | "error"; error?: string };
+type Found = { surah: number; from: number; to: number; hits: number; windows: number; conf: Conf; quote?: boolean };
+type Result = { id: string; title?: string; surahs: Found[]; status: "ok" | "nothing" | "error"; error?: string; dua?: boolean };
+
+/**
+ * الدعاء فيه آيات كتير («ربنا آتنا في الدنيا حسنة»، «ربنا لا تزغ قلوبنا»…) فالسكريبت بيلاقيها في المصحف.
+ * الفرق إن السورة اللي بتتقري بتمشي آيات ورا بعض، والاقتباس آية أو اتنين في جزء واحد بس من التسجيل.
+ */
+function review(r: Result, title: string): Result {
+  const dua = DUA_TITLE.test(title);
+  return {
+    ...r,
+    dua,
+    surahs: (r.surahs ?? []).map((s) => {
+      const quote = s.to - s.from < 2 && s.windows <= 1;
+      return { ...s, quote, conf: dua || quote ? "low" : s.conf };
+    }),
+  };
+}
 
 const CONF: Record<Conf, { label: string; cls: string }> = {
   high: { label: "أكيدة", cls: "bg-accent/15 text-accent" },
@@ -25,7 +42,7 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
   const [fileError, setFileError] = useState("");
   /** السور المختارة لكل تلاوة: id → أرقام السور */
   const [picked, setPicked] = useState<Record<string, number[]>>({});
-  const [filter, setFilter] = useState<"all" | "review" | "nothing">("all");
+  const [filter, setFilter] = useState<"all" | "review" | "nothing" | "dua">("all");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -48,7 +65,7 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
       const data = JSON.parse(await file.text());
       const list: Result[] = Array.isArray(data?.items) ? data.items : [];
       // اللي اتربط خلاص من رفعة قبل كده مش في القايمة تاني
-      const rows = list.filter((r) => r && typeof r.id === "string" && byId.has(r.id));
+      const rows = list.filter((r) => r && typeof r.id === "string" && byId.has(r.id)).map((r) => review(r, byId.get(r.id)!.title));
       if (!rows.length) throw new Error("الملف مفيهوش نتايج لتلاوات لسه مش مربوطة");
       setResults(rows);
       // الاختيار الأولي: السور الأكيدة والغالبًا، والمش أكيدة تختارها بإيدك
@@ -71,11 +88,12 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
       sure: r.filter((x) => x.surahs?.length && x.surahs.every((s) => s.conf === "high")).length,
       review: r.filter((x) => x.surahs?.some((s) => s.conf !== "high")).length,
       nothing: r.filter((x) => !x.surahs?.length).length,
+      dua: r.filter((x) => x.dua).length,
     };
   }, [results]);
 
   const shown = (results ?? []).filter((r) =>
-    filter === "nothing" ? !r.surahs?.length : filter === "review" ? r.surahs?.some((s) => s.conf !== "high") : true,
+    filter === "nothing" ? !r.surahs?.length : filter === "dua" ? r.dua : filter === "review" ? r.surahs?.some((s) => s.conf !== "high") : true,
   );
   const toSave = Object.entries(picked).filter(([, s]) => s.length);
 
@@ -144,6 +162,11 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
             <Tab on={filter === "nothing"} onClick={() => setFilter("nothing")}>
               ما اتعرفش عليها ({toArabicDigits(stats.nothing)})
             </Tab>
+            {stats.dua > 0 && (
+              <Tab on={filter === "dua"} onClick={() => setFilter("dua")}>
+                أدعية ({toArabicDigits(stats.dua)})
+              </Tab>
+            )}
             <span className="text-muted">أكيدة كلها: {toArabicDigits(stats.sure)}</span>
           </div>
 
@@ -159,6 +182,9 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
                     </a>
                     <audio controls preload="none" src={t.url} className="h-9 max-w-full" />
                   </div>
+                  {r.dua && r.surahs?.length > 0 && (
+                    <p className="text-sm text-gold-soft">ده تسجيل دعاء: الآيات دي غالبًا اقتباسات في الدعاء، فمش متختارة. اختار سورة بس لو فعلًا اتقرت في التسجيل.</p>
+                  )}
                   {r.surahs?.length ? (
                     <div className="flex flex-wrap gap-2">
                       {r.surahs.map((s) => {
@@ -176,7 +202,7 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
                             <span className="text-muted">
                               آيات {toArabicDigits(s.from)}–{toArabicDigits(s.to)} تقريبًا
                             </span>
-                            <span className={`rounded-full px-2 py-0.5 text-xs ${CONF[s.conf].cls}`}>{CONF[s.conf].label}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-xs ${CONF[s.conf].cls}`}>{s.quote && !r.dua ? "اقتباس غالبًا" : CONF[s.conf].label}</span>
                           </button>
                         );
                       })}
@@ -195,7 +221,7 @@ export function SurahDetect({ todo }: { todo: TodoItem[] }) {
             <button type="button" onClick={save} disabled={pending || !toSave.length} className={`${btn} bg-accent text-accent-ink`}>
               {pending ? "بيتحفظ…" : `احفظ المختار (${toArabicDigits(toSave.length)} تلاوة)`}
             </button>
-            <span className="text-sm text-muted">السور اللي «مش أكيدة» مش متختارة. اسمع التلاوة واختارها بإيدك لو صح.</span>
+            <span className="text-sm text-muted">السور اللي «مش أكيدة» أو «اقتباس غالبًا» أو جوه تسجيلات الأدعية مش متختارة. اسمع التلاوة واختارها بإيدك لو صح.</span>
           </div>
         </section>
       )}
