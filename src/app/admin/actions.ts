@@ -676,39 +676,25 @@ export async function prepareClip(
 export interface ClipInput {
   title: string;
   description?: string;
-  /** فاضي لو المقطع من إنتاجك */
-  sourceUrl?: string;
-  sourceName?: string;
   recordingId?: string;
-  surah?: number;
-  ayahFrom?: number;
-  ayahTo?: number;
+  /** التصنيف: نص حر، والقايمة في الفورم بتقترح اللي اتكتب قبل كده */
+  tag?: string;
 }
+
+/** حقول قديمة اتشالت من المقاطع (المصدر والآيات): بتتمسح من المقطع أول ما يتعدّل */
+const OLD_CLIP_FIELDS = ["sourceUrl", "sourceName", "surah", "ayahFrom", "ayahTo"] as const;
 
 function cleanClip(input: ClipInput): ClipInput | string {
   const title = input.title.trim();
   if (!title) return "اكتب عنوان المقطع";
-  // المصدر اختياري (المقطع ممكن يكون من إنتاجك)، بس لو اتكتب لازم يبقى رابط صحيح
-  let sourceUrl: string | undefined = input.sourceUrl?.trim() || undefined;
-  if (sourceUrl) {
-    try {
-      sourceUrl = new URL(sourceUrl).toString();
-    } catch {
-      return "رابط المقطع الأصلي مش صحيح";
-    }
-  }
-  const n = (v?: number) => (v && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
-  const surah = n(input.surah);
-  if (surah && surah > 114) return "رقم السورة لازم يبقى من ١ لـ ١١٤";
+  // مسافات زيادة بتتشال عشان «تلاوة  عراقية» و«تلاوة عراقية» يبقوا تصنيف واحد
+  const tag = input.tag?.replace(/\s+/g, " ").trim() || undefined;
+  if (tag && tag.length > 30) return "التصنيف طويل، خليه أقل من ٣٠ حرف";
   return {
     title,
     description: input.description?.trim() || undefined,
-    sourceUrl,
-    sourceName: input.sourceName?.trim() || undefined,
     recordingId: input.recordingId?.trim() || undefined,
-    surah,
-    ayahFrom: surah ? n(input.ayahFrom) : undefined,
-    ayahTo: surah ? n(input.ayahTo) ?? n(input.ayahFrom) : undefined,
+    tag,
   };
 }
 
@@ -767,6 +753,7 @@ export async function updateClip(id: string, patch: Partial<ClipInput> & { hidde
       const meta = cleanClip({ ...cur, ...patch } as ClipInput);
       if (typeof meta === "string") return { ok: false, message: meta };
       next = { ...next, ...meta };
+      for (const k of OLD_CLIP_FIELDS) delete (next as unknown as Record<string, unknown>)[k];
     }
     list[i] = next;
     await putJson(CLIPS_KEY, list);

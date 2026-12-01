@@ -5,7 +5,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import type { Clip } from "@/lib/clips";
 import { ask } from "@/lib/confirm";
 import { toArabicDigits } from "@/lib/format";
-import { surahName } from "@/lib/quran";
 import { deleteClip, updateClip, type ActionResult, type ClipInput } from "../../actions";
 import { MetaFields, type Rec } from "./ClipForms";
 import { lockScroll } from "@/lib/scrollLock";
@@ -22,10 +21,12 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 
-function ayahLabel(c: Clip) {
-  if (!c.surah) return "";
-  const range = c.ayahFrom ? (c.ayahTo && c.ayahTo !== c.ayahFrom ? `${toArabicDigits(c.ayahFrom)}–${toArabicDigits(c.ayahTo)}` : toArabicDigits(c.ayahFrom)) : "";
-  return `${surahName(c.surah)}${range ? ` ${range}` : ""}`;
+function TagPill({ tag }: { tag?: string }) {
+  return tag ? (
+    <span className="inline-flex max-w-full items-center truncate rounded-full border border-gold/40 px-2.5 py-0.5 text-xs font-semibold text-gold-soft">{tag}</span>
+  ) : (
+    <span className="text-muted">—</span>
+  );
 }
 
 function Poster({ url, className }: { url?: string; className: string }) {
@@ -52,10 +53,12 @@ function StatusPill({ hidden }: { hidden?: boolean }) {
 }
 
 /** جدول المقاطع المرفوعة: بحث وفلتر، والتعديل في نافذة */
-export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recordings: Rec[] }) {
+export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; recordings: Rec[]; tags: string[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  /** "" = كل التصنيفات، "-" = من غير تصنيف */
+  const [tagFilter, setTagFilter] = useState("");
   const [editing, setEditing] = useState<ClipItem | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<ActionResult | null>(null);
@@ -78,10 +81,11 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
       if (filter === "visible" && c.hidden) return false;
       if (filter === "hidden" && !c.hidden) return false;
       if (filter === "unlinked" && c.recordingId) return false;
-      if (q && !`${c.title} ${c.description ?? ""} ${c.sourceName ?? ""}`.includes(q)) return false;
+      if (tagFilter === "-" ? c.tag : tagFilter && c.tag !== tagFilter) return false;
+      if (q && !`${c.title} ${c.description ?? ""} ${c.tag ?? ""}`.includes(q)) return false;
       return true;
     });
-  }, [clips, query, filter]);
+  }, [clips, query, filter, tagFilter]);
 
   const run = (id: string, fn: () => Promise<ActionResult>) => {
     setBusyId(id);
@@ -137,6 +141,20 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
           aria-label="بحث في المقاطع"
           className="min-h-11 w-full rounded-full border border-line-strong bg-ink px-4 text-text sm:w-72"
         />
+        <select
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+          aria-label="فلتر بالتصنيف"
+          className="min-h-11 rounded-full border border-line-strong bg-ink px-4 text-sm text-text"
+        >
+          <option value="">كل التصنيفات</option>
+          {tags.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+          <option value="-">من غير تصنيف</option>
+        </select>
         <div role="tablist" aria-label="فلتر المقاطع" className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
@@ -171,7 +189,7 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
               <thead className="bg-fg/5 text-xs text-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3 text-start font-medium">المقطع</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">الآيات</th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">التصنيف</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">التسجيل الكامل</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">التاريخ</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">الحالة</th>
@@ -188,11 +206,13 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
                         <Poster url={c.posterUrl} className="aspect-[9/16] w-11 shrink-0" />
                         <div className="flex min-w-0 max-w-sm flex-col gap-0.5">
                           <span className="truncate font-semibold">{c.title}</span>
-                          {(c.sourceName || c.description) && <span className="truncate text-xs text-muted">{c.sourceName || c.description}</span>}
+                          {c.description && <span className="truncate text-xs text-muted">{c.description}</span>}
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-muted">{ayahLabel(c) || "—"}</td>
+                    <td className="max-w-[10rem] px-4 py-3">
+                      <TagPill tag={c.tag} />
+                    </td>
                     <td className="max-w-[14rem] px-4 py-3">
                       {c.recordingId ? <span className="line-clamp-2 text-text">{recTitle.get(c.recordingId) ?? c.recordingId}</span> : <span className="text-muted">مش مربوط</span>}
                     </td>
@@ -217,7 +237,7 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <StatusPill hidden={c.hidden} />
                     <span>{date(c.createdAt)}</span>
-                    {ayahLabel(c) && <span>· {ayahLabel(c)}</span>}
+                    {c.tag && <TagPill tag={c.tag} />}
                   </div>
                   <span className="truncate text-xs text-muted">{c.recordingId ? `مربوط: ${recTitle.get(c.recordingId) ?? c.recordingId}` : "مش مربوط بتسجيل"}</span>
                   <div className="mt-auto">{actions(c)}</div>
@@ -232,6 +252,7 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
         <EditClipDialog
           clip={editing}
           recordings={recordings}
+          tags={tags}
           onClose={() => setEditing(null)}
           onSaved={(r) => {
             setMsg(r);
@@ -247,12 +268,8 @@ export function ClipsTable({ clips, recordings }: { clips: ClipItem[]; recording
 const pick = (c: Clip): ClipInput => ({
   title: c.title,
   description: c.description,
-  sourceUrl: c.sourceUrl,
-  sourceName: c.sourceName,
   recordingId: c.recordingId,
-  surah: c.surah,
-  ayahFrom: c.ayahFrom,
-  ayahTo: c.ayahTo,
+  tag: c.tag,
 });
 
 /**
@@ -260,7 +277,19 @@ const pick = (c: Clip): ClipInput => ({
  * الضغط برا النافذة مش بيقفلها، علشان التعديلات متضيعش بضغطة غلط.
  * بتتقفل من «إلغاء» أو ✕ أو Escape، ولو فيه تعديلات مش محفوظة بتسأل الأول.
  */
-function EditClipDialog({ clip, recordings, onClose, onSaved }: { clip: ClipItem; recordings: Rec[]; onClose: () => void; onSaved: (r: ActionResult) => void }) {
+function EditClipDialog({
+  clip,
+  recordings,
+  tags,
+  onClose,
+  onSaved,
+}: {
+  clip: ClipItem;
+  recordings: Rec[];
+  tags: string[];
+  onClose: () => void;
+  onSaved: (r: ActionResult) => void;
+}) {
   const initial = useMemo(() => pick(clip), [clip]);
   const [meta, setMeta] = useState<ClipInput>(initial);
   const [pending, start] = useTransition();
@@ -336,7 +365,7 @@ function EditClipDialog({ clip, recordings, onClose, onSaved }: { clip: ClipItem
             <span className="text-center text-xs text-muted">اترفع {date(clip.createdAt)}</span>
           </div>
           <div className="min-w-0 flex-1">
-            <MetaFields v={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} recordings={recordings} disabled={pending} />
+            <MetaFields v={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} recordings={recordings} tags={tags} disabled={pending} />
           </div>
         </div>
 

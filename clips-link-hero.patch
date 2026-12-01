@@ -1,0 +1,148 @@
+From ce308e3cf140032de7f2430a8dfe4427a178440b Mon Sep 17 00:00:00 2001
+From: Eslam Magdy <imagdi.swe@gmail.com>
+Date: Mon, 30 Nov 2026 21:12:04 +0200
+Subject: [PATCH] clips: copy-link button, clearer auto-next label/icon; EN
+ desktop hero portrait mirrored; imamate day header in one row
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TxT17uzML1MibqaaT8gsnw
+---
+ src/app/globals.css           | 14 +++++---------
+ src/components/ClipsFeed.tsx  | 29 +++++++++++++++++++++++++----
+ src/components/ImamateLog.tsx | 17 ++++++++++-------
+ src/lib/i18n/en.ts            |  7 ++++---
+ 4 files changed, 44 insertions(+), 23 deletions(-)
+
+diff --git a/src/app/globals.css b/src/app/globals.css
+index 1c47690..958e138 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -171,16 +171,12 @@
+         linear-gradient(to bottom, #000 55%, transparent 94%);
+       mask-composite: intersect;
+     }
+-    /* الإنجليزي: الصورة على اليمين، فبتسيح ناحية الشمال (ناحية النص) */
++    /*
++     * الإنجليزي: الصورة على اليمين، فبنعكسها عشان الشيخ يبص ناحية الشمال (ناحية النص) زي العربي.
++     * القناع بيتعكس مع الصورة، فبنسيب نفس قناع العربي وهو اللي بيطلع سايح ناحية النص.
++     */
+     [dir="ltr"] .hero-portrait {
+-      -webkit-mask-image:
+-        radial-gradient(ellipse 72% 80% at 55% 36%, #000 42%, transparent 100%),
+-        linear-gradient(to left, #000 40%, transparent 96%),
+-        linear-gradient(to bottom, #000 55%, transparent 94%);
+-      mask-image:
+-        radial-gradient(ellipse 72% 80% at 55% 36%, #000 42%, transparent 100%),
+-        linear-gradient(to left, #000 40%, transparent 96%),
+-        linear-gradient(to bottom, #000 55%, transparent 94%);
++      transform: scaleX(-1);
+     }
+   }
+   /* الأسهم اللي بتشاور "لقدّام": في العربي للشمال، وفي الإنجليزي بتتقلب لليمين */
+diff --git a/src/components/ClipsFeed.tsx b/src/components/ClipsFeed.tsx
+index e959d44..c92dbb1 100644
+--- a/src/components/ClipsFeed.tsx
++++ b/src/components/ClipsFeed.tsx
+@@ -428,6 +428,16 @@ function ClipSlide({
+     }
+   };
+ 
++  const copyLink = async () => {
++    try {
++      await navigator.clipboard.writeText(pageUrl());
++      flash(t("اتنسخ الرابط"));
++      track({ type: "clip_share", id: clip.id });
++    } catch {
++      flash(t("تعذّر النسخ"));
++    }
++  };
++
+   /** بيفتح قايمة المشاركة بالملف. لازم يتنادى من ضغطة مباشرة (مفيش await قبله) */
+   const shareFile = async (file: File) => {
+     await navigator.share({ files: [file], title: clip.title, text: `${clip.title}\n${pageUrl()}` });
+@@ -578,7 +588,7 @@ function ClipSlide({
+       )}
+ 
+       {/* الأزرار على اليمين */}
+-      <div className="absolute bottom-[calc(9rem+var(--tabbar))] right-3 z-10 flex flex-col items-center gap-4">
++      <div className="absolute bottom-[calc(9rem+var(--tabbar))] right-3 z-10 flex flex-col items-center gap-3">
+         <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={act}>
+           <span className={actIcon}>
+             <HeartIcon filled={saved} className={`h-6 w-6 ${saved ? "text-[#E5636B]" : ""}`} />
+@@ -619,13 +629,24 @@ function ClipSlide({
+           
+           {t("تحميل")}
+         </button>
+-        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("التالي تلقائي")} className={act}>
++        <button type="button" onClick={copyLink} aria-label={t("نسخ الرابط")} className={act}>
++          <span className={actIcon}>
++            <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
++              <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6" />
++              <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4" />
++            </svg>
++          </span>
++          {t("الرابط")}
++        </button>
++        {/* لما المقطع يخلص: يعيد نفسه (العادي) أو ينقل للي بعده */}
++        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("انقل للمقطع اللي بعده لوحده")} className={act}>
+           <span className={`${actIcon} ${autoNext ? "!bg-[#CDAA62] text-[#1A1408]" : ""}`}>
+             <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+-              <path d="M12 4v13m0 0-4.5-4.5M12 17l4.5-4.5M6 20h12" />
++              <path d="M6 5.5v13l9-6.5z" fill="currentColor" stroke="none" />
++              <path d="M18 5v14" />
+             </svg>
+           </span>
+-          {autoNext ? t("تلقائي ✓") : t("تلقائي")}
++          {t("التالي لوحده")}
+         </button>
+       </div>
+ 
+diff --git a/src/components/ImamateLog.tsx b/src/components/ImamateLog.tsx
+index 1acf86c..7c675d7 100644
+--- a/src/components/ImamateLog.tsx
++++ b/src/components/ImamateLog.tsx
+@@ -183,13 +183,16 @@ export function ImamateLog({ recordings }: { recordings: Recording[] }) {
+ 
+         {/* صلوات اليوم المختار */}
+         <div className="flex flex-col rounded-[26px] border border-line bg-raised p-5 shadow-soft sm:p-7">
+-          <p className="text-sm font-semibold text-gold">
+-            {dayWeekday !== null && `${t(WEEKDAY_NAMES[dayWeekday])} `}
+-            {toArabicDigits(day)} {hijriMonthName(m)} {toArabicDigits(y)}  {t("هـ")}
+-          </p>
+-          <p className="mb-2 font-display text-3xl font-bold">
+-            {list.length === 1 ? t("صلاة واحدة في اليوم ده") : list.length === 2 ? t("صلاتين في اليوم ده") : t("{n} صلوات في اليوم ده", { n: toArabicDigits(list.length) })}
+-          </p>
++          {/* عدد الصلوات والتاريخ في صف واحد (بينزلوا تحت بعض لو المساحة ضيقة) */}
++          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
++            <p className="font-display text-3xl font-bold">
++              {list.length === 1 ? t("صلاة واحدة في اليوم ده") : list.length === 2 ? t("صلاتين في اليوم ده") : t("{n} صلوات في اليوم ده", { n: toArabicDigits(list.length) })}
++            </p>
++            <p className="text-sm font-semibold text-gold">
++              {dayWeekday !== null && `${t(WEEKDAY_NAMES[dayWeekday])} `}
++              {toArabicDigits(day)} {hijriMonthName(m)} {toArabicDigits(y)}  {t("هـ")}
++            </p>
++          </div>
+           <ul>
+             {list.map((r, i) => {
+               const isCurrent = p.current?.id === r.id;
+diff --git a/src/lib/i18n/en.ts b/src/lib/i18n/en.ts
+index e1b31a2..bff3dff 100644
+--- a/src/lib/i18n/en.ts
++++ b/src/lib/i18n/en.ts
+@@ -521,9 +521,10 @@ export const EN: Record<string, string> = {
+   "العودة إلى الرئيسية": "Back to home",
+   "تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة.": "Sheikh Yasser Al-Dosari’s recitations from the Grand Mosque as they happen, the full Mushaf in his voice, a daily wird and his imamate schedule.",
+   "تلاوات الشيخ ياسر الدوسري": "Sheikh Yasser Al-Dosari Recitations",
+-  "التالي تلقائي": "Auto-play next",
+-  "تلقائي": "Auto",
+-  "تلقائي ✓": "Auto ✓",
++  "التالي لوحده": "Auto next",
++  "انقل للمقطع اللي بعده لوحده": "Go to the next clip automatically",
++  "الرابط": "Link",
++  "تعذّر النسخ": "Couldn’t copy",
+   "التقدّم في المقطع": "Clip progress",
+   "تلاوات الشيخ ياسر الدوسري من المسجد الحرام": "Sheikh Yasser Al-Dosari Recitations from the Grand Mosque",
+   "الشيخ ياسر الدوسري، إمام وخطيب المسجد الحرام": "Sheikh Yasser Al-Dosari, Imam and Khatib of the Grand Mosque",
+-- 
+2.43.0
+
