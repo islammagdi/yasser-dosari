@@ -16,11 +16,10 @@ export interface FeedClip {
   description?: string;
   video: string;
   poster?: string;
-  sourceUrl?: string;
-  sourceLabel?: string;
+  /** التصنيف (بادج فوق العنوان)، والضغط عليه بيفلتر المقتطفات */
+  tag?: string;
   /** التسجيل الكامل اللي المقطع منه */
   full?: { href: string; title: string };
-  ayah?: { text: string; ref: string; href: string };
 }
 
 /** اسم الموقع المكتوب على المقطع: الدومين من غير www */
@@ -104,10 +103,22 @@ function markSeen(id: string) {
   }
 }
 
-/** «التالي تلقائي»: المقطع لما يخلص ينقل للي بعده بدل ما يعيد نفسه */
+/**
+ * طريقة التشغيل لما المقطع يخلص (زرار واحد بيلف بين التلاتة، فمفيش تعارض):
+ * auto = ينقل للي بعده، repeat = يعيد نفسه، once = يقف.
+ */
+export type PlayMode = "auto" | "repeat" | "once";
+const MODE_KEY = "yd-clips-mode";
+/** المفتاح القديم: اللي كان مفعّل «التالي لوحده» يفضل على التلقائي */
 const AUTONEXT_KEY = "yd-clips-autonext";
+const NEXT_MODE: Record<PlayMode, PlayMode> = { auto: "repeat", repeat: "once", once: "auto" };
 
-export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; startId?: string }) {
+function fmtTime(sec: number) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; startId?: string; tag?: string }) {
   const { t } = useL();
   /**
    * الترتيب العشوائي بيتعمل هنا في المتصفح، مع كل فتحة للتاب.
@@ -132,22 +143,25 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
   useEffect(() => setActiveReady(false), [active]);
   const [muted, setMuted] = useState(true);
   const player = usePlayer();
-  const [autoNext, setAutoNext] = useState(false);
+  const [mode, setMode] = useState<PlayMode>("repeat");
   useEffect(() => {
     try {
-      setAutoNext(localStorage.getItem(AUTONEXT_KEY) === "1");
+      const saved = localStorage.getItem(MODE_KEY);
+      if (saved === "auto" || saved === "repeat" || saved === "once") setMode(saved);
+      else if (localStorage.getItem(AUTONEXT_KEY) === "1") setMode("auto");
     } catch {
       /* تجاهل */
     }
   }, []);
-  const toggleAutoNext = useCallback(() => {
-    setAutoNext((on) => {
+  const cycleMode = useCallback(() => {
+    setMode((m) => {
+      const next = NEXT_MODE[m];
       try {
-        localStorage.setItem(AUTONEXT_KEY, on ? "0" : "1");
+        localStorage.setItem(MODE_KEY, next);
       } catch {
         /* تجاهل */
       }
-      return !on;
+      return next;
     });
   }, []);
 
@@ -231,20 +245,35 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
   }
 
   return (
-    <div className="fixed inset-0 z-[45] bg-black text-white">
-      {/* شريط فوق: رجوع واسم القسم */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-8 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-        <Link href="/" aria-label={t("رجوع للرئيسية")} className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/30 backdrop-blur">
+    <div className="fixed inset-0 z-[45] bg-[#0E1F19] font-sans text-[#F6F1E6]">
+      {/* شريط فوق: رجوع واسم القسم وكتم الصوت */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-[#0A1612]/60 to-transparent px-4 pb-8 pt-[calc(0.875rem+env(safe-area-inset-top))]">
+        <Link href="/" aria-label={t("رجوع للرئيسية")} className="clip-glass pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full">
           <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M9 6l6 6-6 6" />
           </svg>
         </Link>
-        <span className="font-display text-2xl font-bold">{t("مقتطفات")}</span>
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-[17px] font-semibold leading-6">{t("مقتطفات")}</span>
+          {/* لما المقاطع متفلترة بتصنيف: اسمه، والضغط عليه بيرجّع كل المقاطع */}
+          {tag && (
+            <Link
+              href="/clips"
+              aria-label={t("عرض كل المقاطع بدل «{x}»", { x: tag })}
+              className="clip-glass pointer-events-auto flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E7CD94]"
+            >
+              {tag}
+              <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </Link>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setMuted((m) => !m)}
           aria-label={muted ? t("تشغيل الصوت") : t("كتم الصوت")}
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/30 backdrop-blur"
+          className="clip-glass pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full"
         >
           <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
@@ -267,8 +296,8 @@ export function ClipsFeed({ clips: source, startId }: { clips: FeedClip[]; start
             muted={muted}
             onUnmute={() => setMuted(false)}
             onPlaySound={pausePlayer}
-            autoNext={autoNext}
-            onToggleAutoNext={toggleAutoNext}
+            mode={mode}
+            onCycleMode={cycleMode}
             onEnded={() => go(i + 1)}
           />
         ))}
@@ -287,8 +316,8 @@ function ClipSlide({
   muted,
   onUnmute,
   onPlaySound,
-  autoNext,
-  onToggleAutoNext,
+  mode,
+  onCycleMode,
   onEnded,
 }: {
   clip: FeedClip;
@@ -300,8 +329,8 @@ function ClipSlide({
   muted: boolean;
   onUnmute: () => void;
   onPlaySound: () => void;
-  autoNext: boolean;
-  onToggleAutoNext: () => void;
+  mode: PlayMode;
+  onCycleMode: () => void;
   onEnded: () => void;
 }) {
   const { t, en } = useL();
@@ -527,8 +556,16 @@ function ClipSlide({
     }
   };
 
-  const act = "flex flex-col items-center gap-1 text-[11px] font-semibold drop-shadow";
-  const actIcon = "flex h-12 w-12 items-center justify-center rounded-full bg-black/35 backdrop-blur transition-colors hover:bg-black/55";
+  const act = "flex flex-col items-center gap-1 text-[11px] font-medium leading-[14px] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
+  const actIcon = "clip-glass flex h-12 w-12 items-center justify-center rounded-full transition-colors";
+  const modeInfo: Record<PlayMode, { label: string; aria: string }> = {
+    auto: { label: t("تلقائي"), aria: t("التشغيل التلقائي مفعّل: اضغط للتكرار") },
+    repeat: { label: t("تكرار"), aria: t("تكرار المقطع مفعّل: اضغط للإيقاف بعد المقطع") },
+    once: { label: t("مقطع واحد"), aria: t("بيقف بعد المقطع: اضغط للتشغيل التلقائي") },
+  };
+  const spinner = (
+    <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+  );
 
   return (
     <section data-index={index} aria-label={clip.title} className="relative flex h-[100dvh] snap-start snap-always items-center justify-center overflow-hidden">
@@ -537,7 +574,7 @@ function ClipSlide({
         src={near ? videoSrc : undefined}
         poster={mediaUrl(clip.poster)}
         muted={muted}
-        loop={!autoNext}
+        loop={mode === "repeat"}
         playsInline
         preload={near ? preload : "none"}
         onWaiting={() => active && setBuffering(true)}
@@ -546,7 +583,7 @@ function ClipSlide({
         onPause={() => active && setPaused(true)}
         onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
         onTimeUpdate={(e) => active && setTime(e.currentTarget.currentTime)}
-        onEnded={() => active && autoNext && onEnded()}
+        onEnded={() => active && mode === "auto" && onEnded()}
         onError={(e) => {
           // الدومين الأساسي مش واصل: كل المقاطع تتحوّل للاحتياطي
           const src = e.currentTarget.currentSrc || e.currentTarget.src;
@@ -564,7 +601,7 @@ function ClipSlide({
         <button
           type="button"
           onClick={onTap}
-          className="absolute left-1/2 top-1/2 z-10 touch-manipulation -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/45 px-5 py-3 text-sm font-semibold backdrop-blur"
+          className="clip-glass absolute left-1/2 top-1/2 z-10 touch-manipulation -translate-x-1/2 -translate-y-1/2 rounded-full px-5 py-3 text-sm font-semibold"
         >
           {muted ? t("اضغط لتشغيل الصوت 🔊") : t("▶ تشغيل")}
         </button>
@@ -576,134 +613,143 @@ function ClipSlide({
         <button
           type="button"
           onClick={shareReady}
-          className="absolute inset-x-6 top-1/2 z-30 mx-auto max-w-xs -translate-y-1/2 rounded-2xl bg-[#CDAA62] px-5 py-4 text-center text-base font-bold text-[#1A1408] shadow-xl"
+          className="absolute inset-x-6 top-1/2 z-30 mx-auto max-w-xs -translate-y-1/2 rounded-2xl bg-[#E7CD94] px-5 py-4 text-center text-base font-bold text-[#1A1408] shadow-xl"
         >
           {ready === "file" ? t("الفيديو جاهز، اضغط للمشاركة على الحالة") : t("اضغط لمشاركة رابط المقطع")}
         </button>
       )}
       {heart && (
         <span key={heart.key} aria-hidden className="clip-heart pointer-events-none absolute z-20" style={{ left: heart.x, top: heart.y }}>
-          <HeartIcon filled className="h-24 w-24 text-[#E5636B] drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]" />
+          <HeartIcon filled className="h-24 w-24 text-[#E7CD94] drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]" />
         </span>
       )}
 
-      {/* الأزرار على اليمين */}
-      <div className="absolute bottom-[calc(9rem+var(--tabbar))] right-3 z-10 flex flex-col items-center gap-3">
-        <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={act}>
-          <span className={actIcon}>
-            <HeartIcon filled={saved} className={`h-6 w-6 ${saved ? "text-[#E5636B]" : ""}`} />
-          </span>
-          {saved ? t("محفوظ") : t("حفظ")}
-        </button>
-        <button type="button" onClick={share} disabled={!!busy} aria-label={t("مشاركة")} className={act}>
-          <span className={actIcon}>
-            {busy === "share" ? (
-              pct !== null && pct >= 0 ? (
-                <span className="text-xs font-bold tabular-nums">{pct}%</span>
-              ) : (
-                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              )
-            ) : (
-              <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6" />
-              </svg>
-            )}
-          </span>
-          
-          {t("حالة")}
-        </button>
-        <button type="button" onClick={download} disabled={!!busy} aria-label={t("تحميل")} className={act}>
-          <span className={actIcon}>
-            {busy === "download" ? (
-              pct !== null && pct >= 0 ? (
-                <span className="text-xs font-bold tabular-nums">{pct}%</span>
-              ) : (
-                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              )
-            ) : (
-              <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
-              </svg>
-            )}
-          </span>
-          
-          {t("تحميل")}
-        </button>
-        <button type="button" onClick={copyLink} aria-label={t("نسخ الرابط")} className={act}>
-          <span className={actIcon}>
-            <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6" />
-              <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4" />
-            </svg>
-          </span>
-          {t("الرابط")}
-        </button>
-        {/* لما المقطع يخلص: يعيد نفسه (العادي) أو ينقل للي بعده */}
-        <button type="button" onClick={onToggleAutoNext} aria-pressed={autoNext} aria-label={t("انقل للمقطع اللي بعده لوحده")} className={act}>
-          <span className={`${actIcon} ${autoNext ? "!bg-[#CDAA62] text-[#1A1408]" : ""}`}>
-            <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 5.5v13l9-6.5z" fill="currentColor" stroke="none" />
-              <path d="M18 5v14" />
-            </svg>
-          </span>
-          {t("التالي لوحده")}
-        </button>
-      </div>
+      {/* الجزء اللي تحت: الأزرار على اليمين فوق الكلام، والكلام واخد العرض كله */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#0A1612]/[.97] via-[#0A1612]/80 to-transparent pb-[calc(0.5rem+var(--tabbar))] pt-24">
+        <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4">
+          <div className="pointer-events-auto flex flex-col items-center gap-3.5 self-start">
+            <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={act}>
+              <span className={`${actIcon} ${saved ? "!border-[#E7CD94]/60 !bg-[#E7CD94]/20" : ""}`}>
+                <HeartIcon filled={saved} className={`h-[22px] w-[22px] ${saved ? "text-[#E7CD94]" : ""}`} />
+              </span>
+              {t("المفضلة")}
+            </button>
+            <button type="button" onClick={share} disabled={!!busy} aria-label={t("مشاركة على حالة واتساب")} className={act}>
+              <span className={actIcon}>
+                {busy === "share" ? (
+                  pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
+                ) : (
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" />
+                    <path d="M9 8.6c0 3.5 2.9 6.4 6.4 6.4l1-1.6-2-1-1 .9c-1-.5-2-1.5-2.6-2.6l.9-1-1-2z" />
+                  </svg>
+                )}
+              </span>
+              {t("حالة واتساب")}
+            </button>
+            <button type="button" onClick={download} disabled={!!busy} aria-label={t("تحميل")} className={act}>
+              <span className={actIcon}>
+                {busy === "download" ? (
+                  pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
+                ) : (
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" />
+                  </svg>
+                )}
+              </span>
+              {t("تحميل")}
+            </button>
+            <button type="button" onClick={copyLink} aria-label={t("نسخ الرابط")} className={act}>
+              <span className={actIcon}>
+                <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+                  <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+                </svg>
+              </span>
+              {t("الرابط")}
+            </button>
+            {/* طريقة التشغيل: زرار واحد بيلف بين تلقائي ← تكرار ← مقطع واحد */}
+            <button type="button" onClick={onCycleMode} aria-label={modeInfo[mode].aria} className={act}>
+              <span className={`${actIcon} ${mode !== "once" ? "!border-[#E7CD94]/55 !bg-[#E7CD94]/20 text-[#E7CD94]" : ""}`}>
+                <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  {mode === "auto" ? (
+                    <>
+                      <path d="M5 5.5v13l9-6.5z" />
+                      <path d="M18 5.5v13" />
+                    </>
+                  ) : mode === "repeat" ? (
+                    <>
+                      <path d="M17 3l3 3-3 3" />
+                      <path d="M4 12V9a3 3 0 0 1 3-3h13" />
+                      <path d="M7 21l-3-3 3-3" />
+                      <path d="M20 12v3a3 3 0 0 1-3 3H4" />
+                    </>
+                  ) : (
+                    <path d="M7 4.5v15l12-7.5z" />
+                  )}
+                </svg>
+              </span>
+              {modeInfo[mode].label}
+            </button>
+          </div>
 
-      {/* الكلام تحت */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 bg-gradient-to-t from-black/85 via-black/50 to-transparent pb-[calc(1.25rem+var(--tabbar))] pl-4 pr-20 pt-16">
-        {clip.ayah && (
-          <Link href={clip.ayah.href} className="block rounded-2xl bg-black/30 px-3 py-2 backdrop-blur-sm">
-            <span dir="rtl" lang="ar" className="line-clamp-3 font-quran text-xl leading-[2.1]">{clip.ayah.text}</span>
-            <span className="text-xs text-[#E7CD94]">{clip.ayah.ref}</span>
-          </Link>
-        )}
-        <h2 className="font-display text-2xl font-bold leading-snug">{clip.title}</h2>
-        {clip.description && <p className="line-clamp-2 text-sm text-white/80">{clip.description}</p>}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div className="pointer-events-auto flex flex-col items-start gap-2.5">
+            {clip.tag && (
+              <Link
+                href={`/clips?tag=${encodeURIComponent(clip.tag)}&c=${clip.id}`}
+                aria-label={t("كل مقاطع «{x}»", { x: clip.tag })}
+                className="flex min-h-7 items-center rounded-full border border-[#E7CD94]/45 px-2.5 text-[11px] font-semibold leading-[14px] text-[#E7CD94] transition-colors hover:bg-[#E7CD94]/15"
+              >
+                {clip.tag}
+              </Link>
+            )}
+            <div className="flex gap-2.5">
+              <span aria-hidden className="w-[3px] flex-none rounded-full bg-[#E7CD94]" />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h2 className="text-xl font-semibold leading-[30px] [text-wrap:balance]">{clip.title}</h2>
+                {clip.description && <p className="line-clamp-2 text-[13px] leading-5 text-[#F6F1E6]/75">{clip.description}</p>}
+              </div>
+            </div>
+          </div>
+
           {clip.full && (
-            <Link href={clip.full.href} className="flex min-h-10 items-center gap-2 rounded-full bg-[#CDAA62] px-4 font-semibold text-[#1A1408]">
-              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+            <Link href={clip.full.href} className="clip-glass pointer-events-auto flex h-11 items-center gap-2.5 rounded-[14px] px-3 text-[13px] font-semibold">
+              <span className="flex-1">{t("استمع للمقطع الكامل")}</span>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m15 6-6 6 6 6" />
               </svg>
-              
-              {t("اسمعه كامل")}
             </Link>
           )}
-          {/* المصدر: رابط لو موجود، اسم بس لو اتكتب من غير رابط، ولا حاجة لو المقطع من إنتاج الموقع */}
-          {clip.sourceUrl ? (
-            <a href={clip.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-white/75 underline-offset-4 hover:underline">
-              
-              {t("المصدر:")} {clip.sourceLabel ?? t("المقطع الأصلي")} ↗
-            </a>
-          ) : clip.sourceLabel ? (
-            <span className="text-white/75">{t("المصدر:")} {clip.sourceLabel}</span>
-          ) : null}
-        </div>
-        {note && <p className="text-sm text-[#E7CD94]">{note}</p>}
-        <span className="sr-only">{SITE}</span>
-      </div>
+          {note && <p className="text-sm text-[#E7CD94]">{note}</p>}
+          <span className="sr-only">{SITE}</span>
 
-      {/* شريط التقدّم: رفيع تحت المقطع، وتقدر تسحبه تقدّم أو ترجع */}
-      {active && dur > 0 && (
-        <input
-          type="range"
-          dir="ltr"
-          min={0}
-          max={dur}
-          step={0.1}
-          value={Math.min(time, dur)}
-          onChange={(e) => {
-            const el = v.current;
-            const to = Number(e.target.value);
-            setTime(to);
-            if (el) el.currentTime = to;
-          }}
-          aria-label={t("التقدّم في المقطع")}
-          className="clip-progress absolute inset-x-0 bottom-[var(--tabbar)] z-20 w-full"
-          style={{ "--pct": `${(Math.min(time, dur) / dur) * 100}%` } as React.CSSProperties}
-        />
-      )}
+          {/* شريط التقدّم: الوقت على الجنبين، وتقدر تسحبه تقدّم أو ترجع */}
+          <div dir="ltr" className="pointer-events-auto flex h-6 items-center gap-2.5 text-[11px] tabular-nums text-[#F6F1E6]/75">
+            <span>{fmtTime(active ? time : 0)}</span>
+            {active && dur > 0 ? (
+              <input
+                type="range"
+                min={0}
+                max={dur}
+                step={0.1}
+                value={Math.min(time, dur)}
+                onChange={(e) => {
+                  const el = v.current;
+                  const to = Number(e.target.value);
+                  setTime(to);
+                  if (el) el.currentTime = to;
+                }}
+                aria-label={t("التقدّم في المقطع")}
+                className="clip-progress flex-1"
+                style={{ "--pct": `${(Math.min(time, dur) / dur) * 100}%` } as React.CSSProperties}
+              />
+            ) : (
+              <span className="h-[3px] flex-1 rounded-full bg-white/20" />
+            )}
+            <span>{dur ? fmtTime(dur) : "–:––"}</span>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

@@ -9,14 +9,10 @@ export interface Clip {
   description?: string;
   videoKey: string;
   posterKey?: string;
-  /** رابط المقطع الأصلي (حقوق المصدر). مش موجود لو المقطع من إنتاج الموقع */
-  sourceUrl?: string;
-  sourceName?: string;
   /** التسجيل الكامل اللي المقطع مقتطع منه (تلاوة أو درس أو خطبة) */
   recordingId?: string;
-  surah?: number;
-  ayahFrom?: number;
-  ayahTo?: number;
+  /** التصنيف اللي بيظهر كبادج فوق العنوان (الأدمن بيكتبه)، والضغط عليه بيفلتر المقتطفات */
+  tag?: string;
   createdAt: string;
   hidden?: boolean;
 }
@@ -44,13 +40,9 @@ export async function loadClips(): Promise<Clip[]> {
 
 export const clipFileUrl = (key?: string) => (key && AUDIO_BASE ? `${AUDIO_BASE}/${key}` : undefined);
 
-/** اسم المصدر للعرض: اللي اتكتب، أو الدومين من الرابط */
-export function sourceLabel(c: Pick<Clip, "sourceName" | "sourceUrl">): string | undefined {
-  if (c.sourceName?.trim()) return c.sourceName.trim();
-  if (!c.sourceUrl) return undefined;
-  try {
-    return new URL(c.sourceUrl).hostname.replace(/^www\./, "");
-  } catch {
-    return undefined;
-  }
+/** كل التصنيفات المستخدمة (من غير تكرار)، الأكتر استخدامًا الأول */
+export function clipTags(clips: Pick<Clip, "tag">[]): string[] {
+  const count = new Map<string, number>();
+  for (const c of clips) if (c.tag) count.set(c.tag, (count.get(c.tag) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ar")).map(([t]) => t);
 }

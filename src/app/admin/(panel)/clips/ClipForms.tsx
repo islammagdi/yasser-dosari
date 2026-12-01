@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "@/lib/clips";
-import { SURAH_NAMES } from "@/lib/quran";
 import { prepareClip, saveClip, type ActionResult, type ClipInput } from "../../actions";
 import { faststart } from "@/lib/faststart";
 
@@ -69,31 +68,72 @@ function recordingIdFromLink(text: string): string | undefined {
 }
 
 /** خانات بيانات المقطع: مشتركة بين الرفع والتعديل */
-export function MetaFields({ v, set, recordings, disabled }: { v: ClipInput; set: (p: Partial<ClipInput>) => void; recordings: Rec[]; disabled?: boolean }) {
+export function MetaFields({
+  v,
+  set,
+  recordings,
+  tags,
+  disabled,
+}: {
+  v: ClipInput;
+  set: (p: Partial<ClipInput>) => void;
+  recordings: Rec[];
+  /** التصنيفات اللي اتكتبت قبل كده: بتظهر اقتراحات */
+  tags: string[];
+  disabled?: boolean;
+}) {
   const recTitle = recordings.find((r) => r.id === v.recordingId)?.title ?? "";
   const [recQuery, setRecQuery] = useState(recTitle);
   useEffect(() => setRecQuery(recTitle), [recTitle]);
   const listId = useRef(`recs-${Math.random().toString(36).slice(2)}`).current;
+  const tagListId = useRef(`tags-${Math.random().toString(36).slice(2)}`).current;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className={`${label} sm:col-span-2`}>
+    <div className="grid gap-3">
+      <label className={label}>
         العنوان
-        <input value={v.title} onChange={(e) => set({ title: e.target.value })} disabled={disabled} className={field} placeholder="مثلًا: ﴿فبأي آلاء ربكما تكذبان﴾ من صلاة العشاء" />
+        <input value={v.title} onChange={(e) => set({ title: e.target.value })} disabled={disabled} className={field} placeholder="مثلًا: وما تدري نفس بأي أرض تموت" />
       </label>
-      <label className={`${label} sm:col-span-2`}>
+      <label className={label}>
         وصف قصير (اختياري)
-        <input value={v.description ?? ""} onChange={(e) => set({ description: e.target.value })} disabled={disabled} className={field} />
+        <input value={v.description ?? ""} onChange={(e) => set({ description: e.target.value })} disabled={disabled} className={field} placeholder="مثلًا: تلاوة عراقية بخاتمة أبوية" />
       </label>
+      <div className="flex flex-col gap-1.5">
+        <label className={label}>
+          التصنيف (اختياري: بيظهر فوق العنوان، والضغط عليه بيعرض كل المقاطع اللي زيه)
+          <input
+            list={tagListId}
+            value={v.tag ?? ""}
+            maxLength={30}
+            onChange={(e) => set({ tag: e.target.value || undefined })}
+            disabled={disabled}
+            className={field}
+            placeholder="اختار من اللي قبل كده أو اكتب تصنيف جديد"
+          />
+        </label>
+        <datalist id={tagListId}>
+          {tags.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="تصنيفات مستخدمة">
+            {tags.slice(0, 12).map((t) => (
+              <button
+                key={t}
+                type="button"
+                disabled={disabled}
+                aria-pressed={v.tag === t}
+                onClick={() => set({ tag: v.tag === t ? undefined : t })}
+                className={`min-h-8 rounded-full px-3 text-xs transition-colors ${v.tag === t ? "bg-gold/20 font-semibold text-gold-soft" : "border border-line text-muted hover:text-text"}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <label className={label}>
-        رابط المقطع الأصلي (فاضي لو المقطع من عندك)
-        <input dir="ltr" value={v.sourceUrl ?? ""} onChange={(e) => set({ sourceUrl: e.target.value })} disabled={disabled} className={field} placeholder="https://t.me/…" />
-      </label>
-      <label className={label}>
-        اسم المصدر (اختياري)
-        <input value={v.sourceName ?? ""} onChange={(e) => set({ sourceName: e.target.value })} disabled={disabled} className={field} placeholder="مثلًا: قناة تلاوات ياسر الدوسري" />
-      </label>
-      <label className={`${label} sm:col-span-2`}>
         التسجيل الكامل اللي المقطع منه (اختياري: تلاوة أو درس أو خطبة)
         <input
           list={listId}
@@ -140,35 +180,14 @@ export function MetaFields({ v, set, recordings, disabled }: { v: ClipInput; set
           </span>
         )}
       </label>
-      <div className="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-2 sm:col-span-2">
-        <label className={label}>
-          الآيات (اختياري): السورة
-          <select value={v.surah ?? ""} onChange={(e) => set({ surah: e.target.value ? Number(e.target.value) : undefined })} disabled={disabled} className={field}>
-            <option value="">—</option>
-            {SURAH_NAMES.map((n, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1}. {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={label}>
-          من آية
-          <input type="number" inputMode="numeric" value={v.ayahFrom ?? ""} onChange={(e) => set({ ayahFrom: e.target.value ? Number(e.target.value) : undefined })} disabled={disabled || !v.surah} className={field} />
-        </label>
-        <label className={label}>
-          لآية
-          <input type="number" inputMode="numeric" value={v.ayahTo ?? ""} onChange={(e) => set({ ayahTo: e.target.value ? Number(e.target.value) : undefined })} disabled={disabled || !v.surah} className={field} />
-        </label>
-      </div>
     </div>
   );
 }
 
-const EMPTY: ClipInput = { title: "", sourceUrl: "" };
+const EMPTY: ClipInput = { title: "" };
 
 /** فورم رفع مقطع جديد */
-export function ClipForm({ recordings }: { recordings: Rec[] }) {
+export function ClipForm({ recordings, tags }: { recordings: Rec[]; tags: string[] }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -238,7 +257,7 @@ export function ClipForm({ recordings }: { recordings: Rec[] }) {
           }}
         />
         <div className="min-w-[16rem] flex-1">
-          <MetaFields v={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} recordings={recordings} disabled={busy} />
+          <MetaFields v={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} recordings={recordings} tags={tags} disabled={busy} />
         </div>
       </div>
 

@@ -1,0 +1,357 @@
+From 7e48ddaea2a4d944f893ec2067540eb8970bd9cb Mon Sep 17 00:00:00 2001
+From: Eslam Magdy <imagdi.swe@gmail.com>
+Date: Mon, 30 Nov 2026 22:26:18 +0200
+Subject: [PATCH] =?UTF-8?q?player:=20sync=20across=20tabs=20=E2=80=94=20on?=
+ =?UTF-8?q?e=20tab=20plays=20at=20a=20time,=20every=20tab=20shows=20it=20a?=
+ =?UTF-8?q?nd=20can=20control=20it?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TxT17uzML1MibqaaT8gsnw
+---
+ src/components/PlayerBar.tsx      |   4 +-
+ src/components/PlayerProvider.tsx |  55 +++++++-
+ src/lib/i18n/en.ts                |   1 +
+ src/lib/playerSync.ts             | 221 ++++++++++++++++++++++++++++++
+ 4 files changed, 275 insertions(+), 6 deletions(-)
+ create mode 100644 src/lib/playerSync.ts
+
+diff --git a/src/components/PlayerBar.tsx b/src/components/PlayerBar.tsx
+index ba1abe1..7f97711 100644
+--- a/src/components/PlayerBar.tsx
++++ b/src/components/PlayerBar.tsx
+@@ -103,7 +103,9 @@ export function PlayerBar() {
+             ) : (
+               <span className="truncate text-[15px] font-semibold">{recTitle(p.current)}</span>
+             )}
+-            <span className={`truncate text-xs ${p.error || act.note ? "text-gold-soft" : "text-muted"}`}>{p.error ?? (act.note || (p.radio ? `${t("الإذاعة")} · ${section}` : section))}</span>
++            <span className={`truncate text-xs ${p.error || act.note || p.elsewhere ? "text-gold-soft" : "text-muted"}`}>
++              {p.error ?? (act.note || (p.elsewhere ? t("شغّالة في تاب تاني") : p.radio ? `${t("الإذاعة")} · ${section}` : section))}
++            </span>
+           </span>
+           <button
+             type="button"
+diff --git a/src/components/PlayerProvider.tsx b/src/components/PlayerProvider.tsx
+index a26eb4a..fca7b05 100644
+--- a/src/components/PlayerProvider.tsx
++++ b/src/components/PlayerProvider.tsx
+@@ -8,6 +8,7 @@ import { markSurahListened } from "@/lib/useKhatma";
+ import { getProgressTime, saveProgress } from "@/lib/useProgress";
+ import { playbackUrl } from "@/lib/offline";
+ import { mediaFailed, mediaUrl, onPrimary, toFallback } from "@/lib/media";
++import { usePlayerSync } from "@/lib/playerSync";
+ import { track } from "@/lib/stats/track";
+ import { markRadioSeen } from "@/lib/useRadioSeen";
+ const STORAGE_KEY = "yd-player-v1";
+@@ -55,6 +56,8 @@ interface PlayerContextValue {
+   radio: string | null;
+   /** تشغيل الإذاعة: تلاوات عشوائية من المجموعة دي ورا بعض من غير توقف */
+   startRadio: (pool: Recording[], channel: string) => void;
++  /** التلاوة اللي ظاهرة شغالة في تاب تاني من الموقع، والتحكم هنا بيتبعت لها */
++  elsewhere: boolean;
+ }
+ 
+ /** خلط عشوائي (Fisher–Yates) */
+@@ -720,11 +723,53 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
+     return () => window.clearInterval(t);
+   }, [current?.audioUrl, current?.youtubeId, current?.id, recover]);
+ 
+-  const value = useMemo<PlayerContextValue>(() => ({
+-    current, queue, isPlaying, isLoading, currentTime, duration, rate, error,
+-    playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
+-    volume, muted, setVolume, toggleMute, sleep, setSleepTimer, radio, startRadio,
+-  }), [radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
++  // ---- التابات التانية ----
++  const { remote, send } = usePlayerSync({
++    local: { current, queue, index, isPlaying, duration, rate, radio },
++    actions: { toggle, next, prev, seek, skip, playFromQueue, removeFromQueue, moveInQueue, setRate },
++    getTime: () => media()?.time() ?? currentTime,
++    pauseLocal: () => {
++      const m = media();
++      if (m && !m.paused()) {
++        wantPlayRef.current = false;
++        m.pause();
++      }
++    },
++  });
++
++  const value = useMemo<PlayerContextValue>(() => {
++    const base: PlayerContextValue = {
++      current, queue, isPlaying, isLoading, currentTime, duration, rate, error,
++      playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
++      volume, muted, setVolume, toggleMute, sleep, setSleepTimer, radio, startRadio, elsewhere: false,
++    };
++    if (!remote) return base;
++    // فيه تاب تاني هو اللي شغّال: نعرض اللي فيه، وأزرار التحكم بتتبعت له.
++    // التشغيل من برّه (playQueue/startRadio) بيفضل هنا: بيبدأ التشغيل في التاب ده والتاني يقف
++    return {
++      ...base,
++      elsewhere: true,
++      current: remote.rec,
++      queue: remote.queue,
++      queueIndex: remote.index,
++      isPlaying: remote.isPlaying,
++      isLoading: false,
++      error: null,
++      currentTime: remote.time,
++      duration: remote.duration,
++      rate: remote.rate,
++      radio: remote.radio,
++      toggle: () => send({ cmd: "toggle" }),
++      next: () => send({ cmd: "next" }),
++      prev: () => send({ cmd: "prev" }),
++      seek: (s) => send({ cmd: "seek", arg: s }),
++      skip: (d) => send({ cmd: "skip", arg: d }),
++      playFromQueue: (i) => send({ cmd: "playFromQueue", arg: i }),
++      removeFromQueue: (i) => send({ cmd: "removeFromQueue", arg: i }),
++      moveInQueue: (a, b) => send({ cmd: "moveInQueue", arg: [a, b] }),
++      setRate: (r) => send({ cmd: "setRate", arg: r }),
++    };
++  }, [remote, send, radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
+ 
+   return (
+     <PlayerContext.Provider value={value}>
+diff --git a/src/lib/i18n/en.ts b/src/lib/i18n/en.ts
+index bff3dff..e6e88a2 100644
+--- a/src/lib/i18n/en.ts
++++ b/src/lib/i18n/en.ts
+@@ -522,6 +522,7 @@ export const EN: Record<string, string> = {
+   "تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة.": "Sheikh Yasser Al-Dosari’s recitations from the Grand Mosque as they happen, the full Mushaf in his voice, a daily wird and his imamate schedule.",
+   "تلاوات الشيخ ياسر الدوسري": "Sheikh Yasser Al-Dosari Recitations",
+   "التالي لوحده": "Auto next",
++  "شغّالة في تاب تاني": "Playing in another tab",
+   "انقل للمقطع اللي بعده لوحده": "Go to the next clip automatically",
+   "الرابط": "Link",
+   "تعذّر النسخ": "Couldn’t copy",
+diff --git a/src/lib/playerSync.ts b/src/lib/playerSync.ts
+new file mode 100644
+index 0000000..74be1dd
+--- /dev/null
++++ b/src/lib/playerSync.ts
+@@ -0,0 +1,221 @@
++"use client";
++
++import { useCallback, useEffect, useRef, useState } from "react";
++import type { Recording } from "@/types";
++
++/**
++ * مزامنة المشغّل بين تابات الموقع المفتوحة في نفس المتصفح (BroadcastChannel، من غير سيرفر).
++ *
++ * - تلاوة واحدة بس في المرة: أول ما تاب يشغّل، بيبعت «claim» وأي تاب تاني شغال بيقف.
++ * - التاب اللي شغّل آخر حاجة هو «القائد»: بيبعت حالته (التلاوة، الوقت، القايمة) كل ثانية وهو شغال،
++ *   وكل ٤ ثواني وهو واقف، عشان باقي التابات توريها في المشغّل بتاعها.
++ * - أي تاب تاني يقدر يتحكم (تشغيل/إيقاف، التالي، التقديم…): بيبعت أمر، والقائد هو اللي بينفّذ.
++ * - التاب اللي بيتقفل بيقول «bye»، ولو اتقفل فجأة الباقيين بيلاحظوا إن الحالة وقفت ييجي.
++ *
++ * التابات لازم تكون على نفس الدومين (المتصفح بيعزل كل دومين لوحده).
++ */
++
++const CHANNEL = "yd-player-v1";
++/** القائد ساكت المدة دي: نعتبره اتقفل */
++const STALE_MS = 10_000;
++
++export type RemoteState = {
++  from: string;
++  rec: Recording;
++  queue: Recording[];
++  index: number;
++  isPlaying: boolean;
++  time: number;
++  duration: number;
++  rate: number;
++  radio: string | null;
++  /** إمتى وصلت (للتأكد إن القائد لسه موجود) */
++  at: number;
++};
++
++type Cmd =
++  | { cmd: "toggle" | "next" | "prev" }
++  | { cmd: "seek" | "skip" | "playFromQueue" | "removeFromQueue" | "setRate"; arg: number }
++  | { cmd: "moveInQueue"; arg: [number, number] };
++
++type Msg =
++  | { t: "hello"; from: string }
++  | { t: "claim"; from: string }
++  | { t: "bye"; from: string }
++  | ({ t: "state" } & Omit<RemoteState, "at">)
++  | ({ t: "cmd"; from: string; to: string } & Cmd);
++
++export type SyncActions = {
++  toggle: () => void;
++  next: () => void;
++  prev: () => void;
++  seek: (s: number) => void;
++  skip: (d: number) => void;
++  playFromQueue: (i: number) => void;
++  removeFromQueue: (i: number) => void;
++  moveInQueue: (from: number, to: number) => void;
++  setRate: (r: number) => void;
++};
++
++export type SyncLocal = {
++  current: Recording | null;
++  queue: Recording[];
++  index: number;
++  isPlaying: boolean;
++  duration: number;
++  rate: number;
++  radio: string | null;
++};
++
++export function usePlayerSync({
++  local,
++  actions,
++  getTime,
++  pauseLocal,
++}: {
++  local: SyncLocal;
++  actions: SyncActions;
++  /** الوقت الحالي من الصوت نفسه (الـ state مبيتحدّثش والتاب مستخبي) */
++  getTime: () => number;
++  /** وقف التشغيل هنا من غير ما نلمس القايمة */
++  pauseLocal: () => void;
++}) {
++  const [remote, setRemote] = useState<RemoteState | null>(null);
++  const tab = useRef("");
++  const chan = useRef<BroadcastChannel | null>(null);
++  const leader = useRef(false);
++
++  // أحدث نسخة من كل حاجة، عشان مستقبِل الرسايل (بيتعمل مرة واحدة) يشوفها
++  const localRef = useRef(local);
++  localRef.current = local;
++  const actionsRef = useRef(actions);
++  actionsRef.current = actions;
++  const getTimeRef = useRef(getTime);
++  getTimeRef.current = getTime;
++  const pauseRef = useRef(pauseLocal);
++  pauseRef.current = pauseLocal;
++
++  const post = useCallback((m: Msg) => {
++    try {
++      chan.current?.postMessage(m);
++    } catch {
++      /* تاب بيتقفل */
++    }
++  }, []);
++
++  const postState = useCallback(() => {
++    const l = localRef.current;
++    if (!leader.current || !l.current) return;
++    post({
++      t: "state",
++      from: tab.current,
++      rec: l.current,
++      queue: l.queue,
++      index: l.index,
++      isPlaying: l.isPlaying,
++      time: getTimeRef.current(),
++      duration: l.duration,
++      rate: l.rate,
++      radio: l.radio,
++    });
++  }, [post]);
++
++  // القناة: بتتفتح مرة واحدة
++  useEffect(() => {
++    if (typeof BroadcastChannel === "undefined") return;
++    tab.current = Math.random().toString(36).slice(2);
++    const c = new BroadcastChannel(CHANNEL);
++    chan.current = c;
++    c.onmessage = (e: MessageEvent<Msg>) => {
++      const m = e.data;
++      if (!m || m.from === tab.current) return;
++      switch (m.t) {
++        case "hello":
++          postState();
++          break;
++        case "claim":
++          // تاب تاني بدأ يشغّل: نقف هنا ونبقى متفرجين
++          leader.current = false;
++          if (localRef.current.isPlaying) pauseRef.current();
++          break;
++        case "state": {
++          // إحنا شغالين بنفسنا: مش هنعرض تاب تاني
++          if (localRef.current.isPlaying && leader.current) break;
++          const { t: _t, ...rest } = m;
++          void _t;
++          setRemote({ ...rest, at: Date.now() });
++          break;
++        }
++        case "bye":
++          setRemote((r) => (r?.from === m.from ? null : r));
++          break;
++        case "cmd": {
++          if (m.to !== tab.current) break;
++          const a = actionsRef.current;
++          if (m.cmd === "toggle") a.toggle();
++          else if (m.cmd === "next") a.next();
++          else if (m.cmd === "prev") a.prev();
++          else if (m.cmd === "seek") a.seek(m.arg);
++          else if (m.cmd === "skip") a.skip(m.arg);
++          else if (m.cmd === "playFromQueue") a.playFromQueue(m.arg);
++          else if (m.cmd === "removeFromQueue") a.removeFromQueue(m.arg);
++          else if (m.cmd === "setRate") a.setRate(m.arg);
++          else if (m.cmd === "moveInQueue") a.moveInQueue(m.arg[0], m.arg[1]);
++          // الرد بسرعة بالحالة الجديدة (بعد ما الـ state يتحدّث)
++          window.setTimeout(postState, 150);
++          break;
++        }
++      }
++    };
++    // تاب جديد: نسأل لو فيه حاجة شغالة
++    post({ t: "hello", from: tab.current });
++    const bye = () => {
++      if (leader.current) post({ t: "bye", from: tab.current });
++    };
++    window.addEventListener("pagehide", bye);
++    return () => {
++      bye();
++      window.removeEventListener("pagehide", bye);
++      c.close();
++      chan.current = null;
++    };
++  }, [post, postState]);
++
++  // التشغيل بدأ هنا: إحنا القائد، وأي تاب تاني يقف
++  useEffect(() => {
++    if (!local.isPlaying) return;
++    if (!leader.current) {
++      leader.current = true;
++      post({ t: "claim", from: tab.current });
++    }
++    setRemote(null);
++  }, [local.isPlaying, post]);
++
++  // القائد بيبعت حالته: فورًا مع أي تغيير، وبعدها كل ثانية وهو شغال (كل ٤ وهو واقف)
++  const { current: cur, queue: q, index: idx, isPlaying: playing, duration: dur, rate: rt, radio: rd } = local;
++  useEffect(() => {
++    if (!leader.current || !cur) return;
++    postState();
++    const id = window.setInterval(postState, playing ? 1000 : 4000);
++    return () => window.clearInterval(id);
++  }, [cur, q, idx, playing, dur, rt, rd, postState]);
++
++  // المتفرج: لو القائد سكت فترة، نعتبره اتقفل
++  useEffect(() => {
++    if (!remote) return;
++    const id = window.setInterval(() => {
++      setRemote((r) => (r && Date.now() - r.at > STALE_MS ? null : r));
++    }, 3000);
++    return () => window.clearInterval(id);
++  }, [remote]);
++
++  const send = useCallback(
++    (c: Cmd) => {
++      if (!remote) return;
++      post({ t: "cmd", from: tab.current, to: remote.from, ...c } as Msg);
++    },
++    [remote, post],
++  );
++
++  return { remote, send };
++}
+-- 
+2.43.0
+
