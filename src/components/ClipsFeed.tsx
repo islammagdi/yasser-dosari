@@ -706,7 +706,7 @@ function ClipSlide({
             <div className="flex gap-2.5">
               <span aria-hidden className="w-[3px] flex-none rounded-full bg-[#E7CD94]" />
               <div className="flex min-w-0 flex-col gap-0.5">
-                <h2 className="text-xl font-semibold leading-[30px] [text-wrap:balance]">{clip.title}</h2>
+                <h2 className="text-lg font-semibold leading-7 [text-wrap:pretty]">{clip.title}</h2>
                 {clip.description && <p className="line-clamp-2 text-[13px] leading-5 text-[#F6F1E6]/75">{clip.description}</p>}
               </div>
             </div>

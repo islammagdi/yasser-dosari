@@ -1,0 +1,97 @@
+diff --git a/src/app/admin/actions.ts b/src/app/admin/actions.ts
+index 1137601..df93853 100644
+--- a/src/app/admin/actions.ts
++++ b/src/app/admin/actions.ts
+@@ -701,6 +701,7 @@ function cleanClip(input: ClipInput): ClipInput | string {
+ function refreshClips() {
+   revalidateTag(CLIPS_TAG);
+   revalidatePath("/clips");
++  revalidatePath("/video-sitemap.xml");
+   revalidatePath("/");
+   revalidatePath("/admin/clips");
+ }
+diff --git a/src/app/robots.ts b/src/app/robots.ts
+index aa462a8..221a2a0 100644
+--- a/src/app/robots.ts
++++ b/src/app/robots.ts
+@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/site";
+ export default function robots(): MetadataRoute.Robots {
+   return {
+     rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin"] },
+-    sitemap: `${siteUrl}/sitemap.xml`,
++    sitemap: [`${siteUrl}/sitemap.xml`, `${siteUrl}/video-sitemap.xml`],
+     host: siteUrl,
+   };
+ }
+\ No newline at end of file
+diff --git a/src/app/video-sitemap.xml/route.ts b/src/app/video-sitemap.xml/route.ts
+new file mode 100644
+index 0000000..5f7d24f
+--- /dev/null
++++ b/src/app/video-sitemap.xml/route.ts
+@@ -0,0 +1,52 @@
++import { clipFileUrl, loadClips } from "@/lib/clips";
++import { siteUrl } from "@/lib/site";
++
++/**
++ * خريطة الفيديوهات لجوجل: كل مقطع من «مقتطفات» بصفحته (/clips?c=…) وصورته وملفه،
++ * عشان المقاطع تظهر في تبويب الفيديوهات في البحث.
++ * الـ sitemap العادية في Next 14 مبتدعمش الفيديو، فدي معمولة XML بإيدينا.
++ * بتتحدّث كل ساعة، وفورًا مع أي رفع أو تعديل مقطع (refreshClips في actions).
++ */
++export const revalidate = 3600;
++
++const esc = (s: string) =>
++  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
++
++export async function GET() {
++  const clips = await loadClips();
++
++  const urls = clips.flatMap((c) => {
++    const video = clipFileUrl(c.videoKey);
++    const thumb = clipFileUrl(c.posterKey);
++    // جوجل بيرفض الفيديو من غير صورة مصغّرة
++    if (!video || !thumb) return [];
++    const title = c.title.slice(0, 100);
++    const description = (c.description || `مقتطف للشيخ ياسر الدوسري: ${c.title}`).slice(0, 2048);
++    return [
++      `  <url>
++    <loc>${esc(`${siteUrl}/clips?c=${encodeURIComponent(c.id)}`)}</loc>
++    <video:video>
++      <video:thumbnail_loc>${esc(thumb)}</video:thumbnail_loc>
++      <video:title>${esc(title)}</video:title>
++      <video:description>${esc(description)}</video:description>
++      <video:content_loc>${esc(video)}</video:content_loc>
++      <video:publication_date>${esc(c.createdAt)}</video:publication_date>
++      <video:family_friendly>yes</video:family_friendly>${c.tag ? `\n      <video:tag>${esc(c.tag)}</video:tag>` : ""}
++    </video:video>
++  </url>`,
++    ];
++  });
++
++  const xml = `<?xml version="1.0" encoding="UTF-8"?>
++<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
++${urls.join("\n")}
++</urlset>
++`;
++
++  return new Response(xml, {
++    headers: {
++      "Content-Type": "application/xml; charset=utf-8",
++      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
++    },
++  });
++}
+diff --git a/src/components/ClipsFeed.tsx b/src/components/ClipsFeed.tsx
+index 851ae11..244ee7c 100644
+--- a/src/components/ClipsFeed.tsx
++++ b/src/components/ClipsFeed.tsx
+@@ -706,7 +706,7 @@ function ClipSlide({
+             <div className="flex gap-2.5">
+               <span aria-hidden className="w-[3px] flex-none rounded-full bg-[#E7CD94]" />
+               <div className="flex min-w-0 flex-col gap-0.5">
+-                <h2 className="text-xl font-semibold leading-[30px] [text-wrap:balance]">{clip.title}</h2>
++                <h2 className="text-lg font-semibold leading-7 [text-wrap:pretty]">{clip.title}</h2>
+                 {clip.description && <p className="line-clamp-2 text-[13px] leading-5 text-[#F6F1E6]/75">{clip.description}</p>}
+               </div>
+             </div>
