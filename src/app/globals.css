@@ -148,6 +148,16 @@
       radial-gradient(700px 520px at 5% 55%, rgb(30 74 60 / 0.4), transparent 70%),
       radial-gradient(640px 420px at 75% 105%, rgb(205 170 98 / 0.12), transparent 70%);
   }
+  /* رمضان: تدرّج هادي بين الأخضر الكاتم ودرجة أفتح، ببقع زمردي ناعمة يمين وشمال بالتبادل */
+  :root[data-season="ramadan"] .ambient {
+    background-color: #0D1512;
+    background-image:
+      radial-gradient(1100px 800px at 88% 0%, rgb(36 92 72 / 0.55), transparent 62%),
+      radial-gradient(900px 800px at 6% 38%, rgb(30 74 60 / 0.38), transparent 60%),
+      radial-gradient(1000px 800px at 92% 72%, rgb(30 74 60 / 0.32), transparent 62%),
+      radial-gradient(900px 700px at 10% 105%, rgb(36 92 72 / 0.34), transparent 60%),
+      linear-gradient(180deg, #0F1D18 0%, #0D1512 35%, #0E1A15 70%, #0D1512 100%);
+  }
   /*
    * خلفية المشغّل الكبير بلون غلاف التلاوة: اللون فوق وبيسيح لحد لون الصفحة تحت.
    * الفاتح: اللون فاتح جدًا (الكلام غامق يفضل واضح)، الغامق: اللون غامق (الكلام الفاتح يفضل واضح).
@@ -361,6 +371,10 @@
 .eq-bar { transform-origin: center bottom; animation: eq 0.9s ease-in-out infinite alternate; }
 .eq-bar:nth-child(2) { animation-delay: -0.3s; }
 .eq-bar:nth-child(3) { animation-delay: -0.6s; }
+/* فوانيس هيرو رمضان: تأرجح بطيء من نقطة التعليق */
+@keyframes lantern-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.lantern-sway { transform-origin: 50% 0; animation: lantern-sway 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lantern-sway { animation: none; } }
 @keyframes eq { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
 
 /* حركة الدخول — في الـ hero بس */

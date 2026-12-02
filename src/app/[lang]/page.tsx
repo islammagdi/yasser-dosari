@@ -103,7 +103,7 @@ export default async function HomePage() {
     <>
     {/*
       رئيسيتين في نفس الصفحة، وواحدة بس بتظهر حسب data-season (globals.css):
-      رمضان الأول عشان رابط «ختمتي» (/#khatma) يلاقي كارت الختمة اللي في رمضان.
+      رمضان الأول عشان رابط «ختمتي» (/#khatma) يلاقي بانر الختمة اللي في رمضان.
     */}
     <div className="season-ramadan">
       <RamadanHome
@@ -111,7 +111,7 @@ export default async function HomePage() {
         imamate={imamate}
         clips={clipCards}
         stats={restStats}
-        khatma={<WirdCard items={wirdItems} />}
+        wirdItems={wirdItems}
       />
     </div>
     <div className="season-regular flex flex-col gap-12">

@@ -6,7 +6,6 @@ import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
 import { CATEGORIES } from "@/lib/categories";
 import { useSeason } from "@/lib/useSeason";
-import { hijriOf } from "@/lib/imamate";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
@@ -17,11 +16,12 @@ import { CategoryIcon, PlaylistIcon, SearchIcon } from "./icons";
  * - ديسكتوب (من ١٢٨٠px): شريط عايم في النص، شفاف فوق blur، على قد محتواه.
  *   «التلاوات» بتفتح قايمة صغيرة بالأقسام الخمسة (نفس لوحة التابات في الموبايل).
  * - موبايل وتابلت: اللوجو والبحث واللغة والوضع. التنقل كله في MobileTabBar.
- * - في رمضان: شارة «رمضان ١٤٤٨»، والروابط بتبقى: الليالي، مقاطع رمضان، ختمتي، جدول التراويح، وباقي الأقسام.
+ * - في رمضان: الروابط بتبقى: الليالي، مقاطع رمضان، ختمتي، جدول التراويح، الإذاعة، وباقي الأقسام.
+ *   («رمضان ١٤٤٨» نفسها بقت جوه قوس الهيرو.)
  *   وزرار الفاتح/الغامق بيختفي (الموقع ليلي طول الشهر).
  */
 export function SiteHeader() {
-  const { t, toArabicDigits } = useL();
+  const { t } = useL();
   const pathname = usePathname();
   const season = useSeason();
   const ramadan = season === "ramadan";
@@ -45,13 +45,13 @@ export function SiteHeader() {
     { href: "/clips", label: "مقاطع رمضان", active: pathname === "/clips" },
     { href: "/#khatma", label: "ختمتي", active: false },
     { href: "/imamate", label: "جدول التراويح", active: under("/imamate") },
+    { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
   ];
   const categoryItems = CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.title, icon: <CategoryIcon category={c.slug} className="h-4 w-4" /> }));
   const restItems = [
     ...categoryItems,
     { href: "/quran", label: "المصحف", icon: null },
     { href: "/surah", label: "السور", icon: null },
-    { href: "/radio", label: "الإذاعة", icon: null },
   ];
 
   const pill = (active: boolean) =>
@@ -62,12 +62,6 @@ export function SiteHeader() {
     "relative flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-line bg-raised px-2.5 text-text transition-colors duration-300 ease-out hover:border-line-strong active:scale-[0.98]";
 
 
-  const year = ramadan ? hijriOf(new Date(Date.now() + 9 * 3_600_000)).y : null;
-  const ramadanBadge = year ? (
-    <span className="whitespace-nowrap rounded-full bg-gold/15 px-2.5 py-1 caption-3 text-gold-soft">
-      {t("رمضان")} {toArabicDigits(year)}
-    </span>
-  ) : null;
 
   return (
     <header className="pointer-events-none sticky top-0 z-30 px-3 pt-3 xl:px-6 xl:pt-4">
@@ -76,7 +70,6 @@ export function SiteHeader() {
         <Link href="/" className="flex shrink-0 items-center">
           <Logo label={t("الشيخ ياسر الدوسري")} className="h-9 w-[144px]" />
         </Link>
-        {ramadanBadge}
         <nav aria-label={t("الأقسام")} className="flex items-center gap-1">
           {ramadan ? (
             <>
@@ -85,7 +78,7 @@ export function SiteHeader() {
                   {t(n.label)}
                 </Link>
               ))}
-              <NavMenu label="باقي الأقسام" items={restItems} active={onCategory || under("/quran") || under("/surah") || pathname === "/radio"} pill={pill} />
+              <NavMenu label="باقي الأقسام" items={restItems} active={onCategory || under("/quran") || under("/surah")} pill={pill} />
             </>
           ) : (
             <>
@@ -128,7 +121,6 @@ export function SiteHeader() {
           <Logo label={t("الشيخ ياسر الدوسري")} className="w-[128px] sm:w-[160px]" />
         </Link>
         <div className="flex items-center gap-1.5">
-          {ramadanBadge}
           <Link
             href="/search"
             aria-label={t("البحث")}

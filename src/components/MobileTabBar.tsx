@@ -51,12 +51,12 @@ export function MobileTabBar() {
   type Tab = { key: string; label: string; icon: React.ReactNode; href?: string; sheet?: Sheet; active: boolean };
   const tabs: Tab[] = ramadan
     ? [
-        // رمضان: الليالي (الرئيسية بوضع رمضان)، المقاطع، ختمتي، المصحف، والمزيد فيه الأقسام كلها والإذاعة
+        // رمضان: الليالي (الرئيسية بوضع رمضان)، المقاطع، ختمتي، الإذاعة، والمزيد فيه الأقسام كلها والمصحف
         { key: "nights", label: "الليالي", icon: <MoonIcon />, href: "/", active: pathname === "/" && !sheet },
         { key: "clips", label: "المقاطع", icon: <ReelIcon />, href: "/clips", active: onClips && !sheet },
         { key: "khatma", label: "ختمتي", icon: <KhatmaIcon />, href: "/#khatma", active: false },
-        { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") && !sheet },
-        { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || ((onMore || onCategory || under("/radio")) && !sheet) },
+        { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") && !sheet },
+        { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || ((onMore || onCategory || under("/quran")) && !sheet) },
       ]
     : [
         { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" && !sheet },
@@ -177,11 +177,11 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
             </>
           )}
           <ul className="mx-auto flex max-w-xl flex-col gap-1">
-            {/* في رمضان الإذاعة مش في الشريط، فبتبقى هنا */}
+            {/* في رمضان المصحف مش في الشريط (مكانه الإذاعة)، فبيبقى هنا */}
             {ramadan && (
               <li>
-                <Link href="/radio" onClick={onClose} aria-current={under("/radio") ? "page" : undefined} className={row(under("/radio"))}>
-                  {t("الإذاعة")}
+                <Link href="/quran" onClick={onClose} aria-current={under("/quran") ? "page" : undefined} className={row(under("/quran"))}>
+                  {t("المصحف")}
                 </Link>
               </li>
             )}
