@@ -126,13 +126,13 @@ export default async function HomePage() {
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />
       <FridayCard slots={imamate} />
+      <HomePlaylists />
       <ClipOfDay clips={clipCards} />
       <WirdCard items={wirdItems} dismissible />
       <SurahMap stats={stats} />
       <ImamateLog recordings={logRecordings} />
       <RamadanCard slots={imamate} recordings={taraweeh} />
       <HomeCollections collections={collections} />
-      <HomePlaylists />
       {/* القسم اللي لسه مفيهوش تسجيلات (زي التلاوات النادرة في الأول) مبيظهرش كتاب */}
       <HomeBrowser sections={sections.filter((s) => s.total > 0)} />
       <InstallCard />

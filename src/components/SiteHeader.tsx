@@ -5,13 +5,12 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
 import { CATEGORIES } from "@/lib/categories";
-import { useFavorites } from "@/lib/useFavorites";
 import { useSeason } from "@/lib/useSeason";
 import { hijriOf } from "@/lib/imamate";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
-import { CategoryIcon, HeartIcon, SearchIcon } from "./icons";
+import { CategoryIcon, PlaylistIcon, SearchIcon } from "./icons";
 
 /**
  * الهيدر الجديد (الريديزاين):
@@ -24,14 +23,13 @@ import { CategoryIcon, HeartIcon, SearchIcon } from "./icons";
 export function SiteHeader() {
   const { t, toArabicDigits } = useL();
   const pathname = usePathname();
-  const { ids } = useFavorites();
   const season = useSeason();
   const ramadan = season === "ramadan";
 
   const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   const onCategory = CATEGORIES.some((c) => under(`/${c.slug}`));
+  const onPlaylists = pathname === "/favorites" || pathname === "/playlists" || pathname.startsWith("/playlists/");
   const onSearch = pathname === "/search";
-  const onFavorites = pathname === "/favorites";
 
   // النسخة العادية: الرئيسية، والتلاوات (قايمة بالأقسام)، وباقي الصفحات
   const links = [
@@ -63,12 +61,6 @@ export function SiteHeader() {
   const tool =
     "relative flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-line bg-raised px-2.5 text-text transition-colors duration-300 ease-out hover:border-line-strong active:scale-[0.98]";
 
-  const favBadge =
-    ids.length > 0 ? (
-      <span className="absolute -end-1 -top-1 min-w-5 rounded-full bg-accent px-1.5 text-center caption-3 leading-5 text-accent-ink">
-        {toArabicDigits(ids.length)}
-      </span>
-    ) : null;
 
   const year = ramadan ? hijriOf(new Date(Date.now() + 9 * 3_600_000)).y : null;
   const ramadanBadge = year ? (
@@ -113,14 +105,15 @@ export function SiteHeader() {
           <Link href="/search" aria-label={t("البحث")} aria-current={onSearch ? "page" : undefined} className={`${tool} ${onSearch ? "text-gold" : ""}`}>
             <SearchIcon className="h-5 w-5" />
           </Link>
+          {/* قوائم التشغيل (والمفضلة جواها): على الموبايل موجودة في «المزيد»، وعلى الديسكتوب هنا */}
           <Link
-            href="/favorites"
-            aria-label={`${t("المفضلة")}${ids.length ? ` (${toArabicDigits(ids.length)})` : ""}`}
-            aria-current={onFavorites ? "page" : undefined}
-            className={`${tool} ${onFavorites ? "text-[#E5636B]" : ""}`}
+            href="/playlists"
+            aria-label={t("قوائم التشغيل")}
+            title={t("قوائم التشغيل")}
+            aria-current={onPlaylists ? "page" : undefined}
+            className={`${tool} ${onPlaylists ? "text-gold" : ""}`}
           >
-            <HeartIcon filled={onFavorites} className="h-5 w-5" />
-            {favBadge}
+            <PlaylistIcon className="h-5 w-5" />
           </Link>
           <LangSwitch className={`${tool} gap-1 px-3 caption-3`}>
             <TranslateIcon className="h-5 w-5" />
