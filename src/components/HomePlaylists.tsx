@@ -4,22 +4,27 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { isPlayable } from "@/lib/labels";
 import { usePlaylists } from "@/lib/usePlaylists";
+import { useFavorites } from "@/lib/useFavorites";
 import { usePlayer } from "./PlayerProvider";
 import { PauseIcon, PlayIcon } from "./icons";
+import { PlaylistCover } from "./PlaylistCover";
+import { listTotalLabel } from "@/lib/playlistCover";
 
-/** نفس ألوان كروت المجموعات، بالتناوب */
-const TONES = ["from-[#1E4A3C] to-[#0F2A21]", "from-[#6B4A1A] to-[#3A2810]", "from-[#24384A] to-[#121D28]", "from-[#4A1E2C] to-[#26101A]"];
 
 /**
- * قوايم الزائر في الرئيسية: نفس شكل «مجموعات للاستماع»، بس دي قوايمه هو (محفوظة على جهازه).
- * مبتظهرش غير لو عنده قايمة فيها تلاوات.
+ * قوايم الزائر في الرئيسية (فوق المقتطفات عشان تبان): كل قايمة بكوفر ثابت ليها، وبتفتح صفحتها.
+ * قوايمه هو (محفوظة على جهازه).
+ * مبتظهرش غير لو عنده مفضلة أو قايمة فيها تلاوات.
  */
 export function HomePlaylists() {
-  const { t, recitationsLabel } = useL();
+  const lp = useL();
+  const { t } = lp;
   const pl = usePlaylists();
+  const fav = useFavorites();
+  const favCount = fav.ids.filter((x) => !x.startsWith("clip-")).length;
   const p = usePlayer();
   const lists = pl.lists.filter((l) => l.items.length > 0);
-  if (!pl.ready || lists.length === 0) return null;
+  if (!pl.ready || !fav.ready || (lists.length === 0 && favCount === 0)) return null;
 
   return (
     <section aria-labelledby="my-playlists-title" className="flex flex-col gap-6">
@@ -29,7 +34,7 @@ export function HomePlaylists() {
             
             {t("قوايمك")}
           </h2>
-          <p className="text-muted">{t("القوايم اللي عملتها، محفوظة على جهازك.")}</p>
+          <p className="text-muted">{t("مفضلتك والقوايم اللي عملتها، محفوظة على جهازك.")}</p>
         </div>
         <Link
           href="/playlists"
@@ -41,36 +46,37 @@ export function HomePlaylists() {
       </div>
 
       <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-        {lists.map((l, i) => {
+        {/* المفضلة الأول (لو فيها تلاوات) */}
+        {favCount > 0 && (
+          <li className="relative w-[70%] shrink-0 snap-start sm:w-auto">
+            <PlaylistCover id="favorites" name={t("المفضلة")} favorites className="h-[220px] rounded-[28px] transition-transform hover:-translate-y-0.5" nameClassName="text-5xl lg:text-[3.4rem]">
+              <span className="text-[13px] text-[#F1EEE6]/75">{lp.recitationsLabel(favCount)}</span>
+            </PlaylistCover>
+            <Link href="/favorites" aria-label={t("المفضلة")} className="absolute inset-0 rounded-[28px]" />
+          </li>
+        )}
+        {lists.map((l) => {
           const playable = l.items.filter(isPlayable);
           const inThis = !!p.current && l.items.some((r) => r.id === p.current!.id);
           const playingNow = inThis && p.isPlaying;
           return (
-            <li
-              key={l.id}
-              className={`relative isolate flex h-[220px] w-[70%] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[28px] bg-gradient-to-b p-6 text-[#F1EEE6] sm:w-auto ${TONES[i % TONES.length]}`}
-            >
-              <span aria-hidden className="pattern-stars absolute inset-0 -z-10 opacity-[0.16]" />
-              <div className="flex items-end gap-3">
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <Link
-                    href={`/playlists#pl-${l.id}`}
-                    className="line-clamp-2 font-display text-2xl font-bold leading-snug after:absolute after:inset-0 hover:text-[#E7CD94]"
+            <li key={l.id} className="relative w-[70%] shrink-0 snap-start sm:w-auto">
+              <PlaylistCover id={l.id} name={l.name} className="h-[220px] rounded-[28px] transition-transform hover:-translate-y-0.5" nameClassName="text-5xl lg:text-[3.4rem]">
+                <div className="flex items-end justify-between gap-3">
+                  <span className="text-[13px] text-[#F1EEE6]/75">{listTotalLabel(l.items, lp)}</span>
+                  <button
+                    type="button"
+                    onClick={() => (inThis ? p.toggle() : p.playQueue(playable, 0))}
+                    disabled={!playable.length}
+                    aria-label={t(playingNow ? "إيقاف قايمة {name}" : "تشغيل قايمة {name}", { name: l.name })}
+                    className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 backdrop-blur transition-colors hover:bg-white/25 disabled:opacity-40"
                   >
-                    {l.name}
-                  </Link>
-                  <span className="text-[13px] text-[#F1EEE6]/75">{recitationsLabel(l.items.length)}</span>
+                    {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => (inThis ? p.toggle() : p.playQueue(playable, 0))}
-                  disabled={!playable.length}
-                  aria-label={t(playingNow ? "إيقاف قايمة {name}" : "تشغيل قايمة {name}", { name: l.name })}
-                  className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 backdrop-blur transition-colors hover:bg-white/25 disabled:opacity-40"
-                >
-                  {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
-                </button>
-              </div>
+              </PlaylistCover>
+              {/* الكارت كله بيفتح صفحة القايمة، وزرار التشغيل فوقه */}
+              <Link href={`/playlists/${l.id}`} aria-label={l.name} className="absolute inset-0 rounded-[28px]" />
             </li>
           );
         })}

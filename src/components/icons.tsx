@@ -131,3 +131,12 @@ export const MosqueIcon = ({ className }: P) => (
     <path d="M3.5 21V10l1-2 1 2v11M18.5 21V10l1-2 1 2v11" />
   </svg>
 );
+
+/** قوائم التشغيل: سطور + نوتة */
+export const PlaylistIcon = ({ className }: P) => (
+  <svg {...base} className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 6h11M4 11h11M4 16h7" />
+    <circle cx="17" cy="17" r="2.5" />
+    <path d="M19.5 17V8.5l2 .8" />
+  </svg>
+);

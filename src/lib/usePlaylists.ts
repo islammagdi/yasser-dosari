@@ -89,5 +89,31 @@ export function usePlaylists() {
     [],
   );
 
-  return { lists, ready, create, rename, remove, toggleItem, removeItem, move };
+  /**
+   * حفظ قايمة مشتركة عند الزائر. بتاخد نفس الـ ID بتاع القايمة الأصلية لو مش مستخدم
+   * (عشان الكوفر يفضل بنفس اللون)، وبترجّع ID القايمة الجديدة
+   */
+  const importList = useCallback((name: string, items: Recording[], preferId?: string) => {
+    const taken = new Set(read().map((p) => p.id));
+    const id = preferId && !taken.has(preferId) ? preferId : Math.random().toString(36).slice(2, 10);
+    update((l) => [...l, { id, name: name.trim() || "قائمة جديدة", items, createdAt: new Date().toISOString() }]);
+    return id;
+  }, []);
+
+  /** نقل تسجيل من مكان لمكان (السحب والإفلات) */
+  const reorder = useCallback(
+    (id: string, from: number, to: number) =>
+      update((l) =>
+        l.map((p) => {
+          if (p.id !== id || from === to || from < 0 || to < 0 || from >= p.items.length || to >= p.items.length) return p;
+          const items = [...p.items];
+          const [it] = items.splice(from, 1);
+          items.splice(to, 0, it);
+          return { ...p, items };
+        }),
+      ),
+    [],
+  );
+
+  return { lists, ready, create, importList, rename, remove, toggleItem, removeItem, move, reorder };
 }

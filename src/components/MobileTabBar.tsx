@@ -7,10 +7,9 @@ import { useEffect, useId, useState } from "react";
 import { CATEGORIES } from "@/lib/categories";
 import { lockScroll } from "@/lib/scrollLock";
 import { FEEDBACK_URL, feedbackHref } from "@/lib/site";
-import { useFavorites } from "@/lib/useFavorites";
 import { useRadioSeen } from "@/lib/useRadioSeen";
 import { usePlayer } from "./PlayerProvider";
-import { CategoryIcon, HeartIcon } from "./icons";
+import { CategoryIcon } from "./icons";
 
 /**
  * شريط التابات تحت (موبايل وتابلت، أقل من ١٢٨٠px) زي التطبيقات:
@@ -115,9 +114,8 @@ export function MobileTabBar() {
 }
 
 function TabSheet({ kind, onClose }: { kind: "recitations" | "more"; onClose: () => void }) {
-  const { t, toArabicDigits } = useL();
+  const { t } = useL();
   const pathname = usePathname();
-  const { ids } = useFavorites();
   const titleId = useId();
   const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   const row = (active: boolean) =>
@@ -168,17 +166,8 @@ function TabSheet({ kind, onClose }: { kind: "recitations" | "more"; onClose: ()
               </Link>
             </li>
             <li>
-              <Link href="/favorites" onClick={onClose} aria-current={under("/favorites") ? "page" : undefined} className={`${row(under("/favorites"))} justify-between`}>
-                <span className="flex items-center gap-3">
-                  
-                  {t("المفضلة")}
-                  <HeartIcon filled className="h-4 w-4 text-[#E5636B]" />
-                </span>
-                {ids.length > 0 && <span className="rounded-full bg-accent px-2 text-xs font-bold leading-5 text-accent-ink">{toArabicDigits(ids.length)}</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/playlists" onClick={onClose} aria-current={under("/playlists") ? "page" : undefined} className={row(under("/playlists"))}>
+              {/* المفضلة بقت جوه قوائم التشغيل */}
+              <Link href="/playlists" onClick={onClose} aria-current={under("/playlists") || under("/favorites") ? "page" : undefined} className={row(under("/playlists") || under("/favorites"))}>
                 
                 {t("قوائم التشغيل")}
               </Link>

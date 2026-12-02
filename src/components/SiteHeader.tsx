@@ -4,22 +4,20 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
 import { CATEGORIES } from "@/lib/categories";
-import { useFavorites } from "@/lib/useFavorites";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
-import { HeartIcon, SearchIcon } from "./icons";
+import { PlaylistIcon, SearchIcon } from "./icons";
 
 /**
  * ديسكتوب (من ١٢٨٠px، تصميم Figma «Ind Header»): اللوجو والأقسام على اليمين، والأدوات على الشمال
  * موبايل وتابلت: اللوجو، والبحث، والثيم بس. التنقل كله في شريط التابات اللي تحت (MobileTabBar)
  */
 export function SiteHeader() {
-  const { t, toArabicDigits } = useL();
+  const { t } = useL();
   
   const pathname = usePathname();
-  const { ids } = useFavorites();
-  const onFavorites = pathname === "/favorites";
+  const onPlaylists = pathname === "/favorites" || pathname === "/playlists" || pathname.startsWith("/playlists/");
   const onQuran = pathname === "/quran" || pathname.startsWith("/quran/");
   const onClips = pathname === "/clips";
   const onSurah = pathname === "/surah" || pathname.startsWith("/surah/");
@@ -39,12 +37,6 @@ export function SiteHeader() {
   ];
   const deskAction = "relative flex h-[72px] shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-text transition-colors hover:bg-fg/5";
 
-  const favBadge =
-    ids.length > 0 ? (
-      <span className="absolute end-0 top-3 min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] font-bold leading-5 text-accent-ink xl:end-0.5 xl:top-4">
-        {toArabicDigits(ids.length)}
-      </span>
-    ) : null;
 
   return (
     <header className="glass sticky top-0 z-30 border-b border-gold/25">
@@ -83,14 +75,15 @@ export function SiteHeader() {
           <Link href="/search" aria-label={t("البحث")} aria-current={onSearch ? "page" : undefined} className={`${deskAction} ${onSearch ? "text-gold" : ""}`}>
             <SearchIcon className="h-6 w-6" />
           </Link>
+          {/* قوائم التشغيل (والمفضلة جواها): على الموبايل موجودة في «المزيد»، وعلى الديسكتوب هنا */}
           <Link
-            href="/favorites"
-            aria-label={`${t("المفضلة")}${ids.length ? ` (${toArabicDigits(ids.length)})` : ""}`}
-            aria-current={onFavorites ? "page" : undefined}
-            className={`${deskAction} ${onFavorites ? "text-[#E5636B]" : ""}`}
+            href="/playlists"
+            aria-label={t("قوائم التشغيل")}
+            title={t("قوائم التشغيل")}
+            aria-current={onPlaylists ? "page" : undefined}
+            className={`${deskAction} ${onPlaylists ? "text-gold" : ""}`}
           >
-            <HeartIcon filled={onFavorites} className="h-6 w-6" />
-            {favBadge}
+            <PlaylistIcon className="h-6 w-6" />
           </Link>
           <ThemeToggle className={deskAction} />
         </div>

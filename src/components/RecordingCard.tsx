@@ -121,20 +121,21 @@ export function RecordingCard({
           onClick={onPlay}
           disabled={unavailable}
           aria-label={playLabel}
-          className={`pointer-events-auto absolute bottom-2 end-2 h-12 w-12 items-center justify-center rounded-full shadow-float transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`pointer-events-auto absolute bottom-2 end-2 h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full shadow-float transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
             row ? "hidden sm:flex" : "flex"
           } ${isCurrent ? "bg-accent text-accent-ink" : "bg-ink/80 text-text hover:bg-accent hover:text-accent-ink"}`}
         >
           {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
         </button>
 
+        {/* القلب: على الموبايل جنب زرار التشغيل تحت (الكارت قصير فكانوا بيدخلوا في بعض)، ومن sm فوق */}
         {onToggleFavorite && (
           <button
             type="button"
             onClick={onToggleFavorite}
             aria-pressed={favorite}
             aria-label={`${favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}: ${recTitle(recording)}`}
-            className={`pointer-events-auto absolute end-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-ink/75 transition-colors hover:bg-ink ${
+            className={`pointer-events-auto absolute bottom-2 end-[3.25rem] h-9 w-9 items-center justify-center rounded-full bg-ink/75 sm:bottom-auto sm:end-2 sm:top-2 sm:h-10 sm:w-10 transition-colors hover:bg-ink ${
               row ? "hidden sm:flex" : "flex"
             } ${favorite ? "text-[#E5636B]" : "text-text/80 hover:text-text"}`}
           >
