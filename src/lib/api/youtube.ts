@@ -194,6 +194,7 @@ function toRecording(item: YtItem, playlistTitle: string, cls: { category: Categ
       subtitle: description || undefined,
       hijriYear: year,
       night: nightFrom(t),
+      ...(/تهجد|قيام الليل/.test(t) && { nightPrayer: "tahajjud" as const }),
     };
   }
   if (cls.category === "rare") {

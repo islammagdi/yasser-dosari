@@ -30,8 +30,12 @@ export interface ImamateSlot {
   backup?: boolean;
 }
 
-/** أجزاء صلاة الليل زي جدول الحرم: التسليمات الأولى، والثانية، والأخيرة مع الوتر */
-export type NightPart = "first" | "second" | "last";
+/**
+ * أجزاء صلاة الليل زي جدول الحرم. الليلة بتتقسم على إمامين أو ٣:
+ * - إمامين: first (٤ ركعات) ثم last (٦ ركعات، ومعاها الوتر إلا تراويح العشر الأواخر)
+ * - ٣ أئمة: first (٤) ثم second (٤) ثم witr (التسليمة الأخيرة مع الوتر: ٣)
+ */
+export type NightPart = "first" | "second" | "last" | "witr";
 
 /** ليلة من جدول رمضان: الشيخ بيؤم جزء من التراويح أو التهجد في ليلة معيّنة */
 export interface RamadanNight {
@@ -105,6 +109,9 @@ export interface Recording {
   hijriDay?: number;
   /** للتراويح: رقم الليلة من 1 لـ 30 */
   night?: number;
+  /** للتراويح: التسجيل تراويح ولا تهجد، وأنهي جزء صلّاه الشيخ (لصفحة الليلة) */
+  nightPrayer?: "taraweeh" | "tahajjud";
+  nightPart?: NightPart;
   /** للمصحف: رقم السورة من 1 لـ 114 */
   surah?: number;
 }

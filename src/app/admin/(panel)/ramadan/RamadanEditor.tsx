@@ -5,18 +5,19 @@ import type { NightPart, RamadanNight } from "@/types";
 import { hijriOf } from "@/lib/imamate";
 import { saveRamadanYear, type ActionResult } from "../../actions";
 import { ask } from "@/lib/confirm";
-import { NIGHT_PART_LABELS } from "@/lib/imamate";
+import { NIGHT_PART_RAKAT, NIGHT_PARTS } from "@/lib/imamate";
+import { toArabicDigits } from "@/lib/format";
 
 type Col = { prayer: RamadanNight["prayer"]; part: NightPart; label: string };
-// نفس ترتيب جدول الحرم: كل صلاة ٣ أجزاء
-const COLS: Col[] = [
-  { prayer: "taraweeh", part: "first", label: `تراويح: ${NIGHT_PART_LABELS.first}` },
-  { prayer: "taraweeh", part: "second", label: `تراويح: ${NIGHT_PART_LABELS.second}` },
-  { prayer: "taraweeh", part: "last", label: `تراويح: ${NIGHT_PART_LABELS.last}` },
-  { prayer: "tahajjud", part: "first", label: `تهجد: ${NIGHT_PART_LABELS.first}` },
-  { prayer: "tahajjud", part: "second", label: `تهجد: ${NIGHT_PART_LABELS.second}` },
-  { prayer: "tahajjud", part: "last", label: `تهجد: ${NIGHT_PART_LABELS.last}` },
-];
+// نفس ترتيب جدول الحرم. «الأخيرة» = ليلة بإمامين، «الشفع والوتر» = ليلة بثلاثة أئمة
+const SHORT: Record<NightPart, string> = { first: "الأولى", second: "الثانية", last: "الأخيرة", witr: "الشفع والوتر" };
+const COLS: Col[] = (["taraweeh", "tahajjud"] as const).flatMap((prayer) =>
+  NIGHT_PARTS.map((part) => ({
+    prayer,
+    part,
+    label: `${prayer === "taraweeh" ? "تراويح" : "تهجد"}: ${SHORT[part]} (${toArabicDigits(NIGHT_PART_RAKAT[part])})`,
+  })),
+);
 const key = (night: number, c: Pick<Col, "prayer" | "part">) => `${night}-${c.prayer}-${c.part}`;
 
 export function RamadanEditor({ initial }: { initial: RamadanNight[] }) {
@@ -125,7 +126,7 @@ export function RamadanEditor({ initial }: { initial: RamadanNight[] }) {
 
       {/* الجدول */}
       <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead>
             <tr className="bg-fg/5">
               <th className="p-3 text-start">الليلة</th>

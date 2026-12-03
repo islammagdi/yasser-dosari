@@ -166,6 +166,10 @@ export interface EntryPatch {
   hidden?: boolean;
   /** السور بإيدك؛ مصفوفة فاضية = نرجع نقرا من الوصف */
   surahs?: number[];
+  /** للتراويح: رقم الليلة، والصلاة والجزء (null = من جدول رمضان) */
+  night?: number | null;
+  nightPrayer?: string | null;
+  nightPart?: string | null;
 }
 
 /** تعديل تسجيل موجود في الكتالوج */
@@ -203,6 +207,14 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
       }),
     };
     if (e.surahs && !e.surahs.length) delete e.surahs;
+    if (patch.night !== undefined) {
+      const n = num(patch.night);
+      e.night = n && n >= 1 && n <= 30 ? n : undefined;
+    }
+    if (patch.nightPrayer !== undefined)
+      e.nightPrayer = patch.nightPrayer === "taraweeh" || patch.nightPrayer === "tahajjud" ? patch.nightPrayer : undefined;
+    if (patch.nightPart !== undefined)
+      e.nightPart = ["first", "second", "last", "witr"].includes(patch.nightPart ?? "") ? (patch.nightPart as CatalogEntry["nightPart"]) : undefined;
     items[videoId] = e;
     await saveCatalog(items);
     refreshCatalog();
@@ -507,6 +519,10 @@ export async function registerUpload(input: {
   hijriDay?: number;
   hijriMonth?: number;
   hijriYear?: number;
+  /** للتراويح: رقم الليلة والصلاة والجزء */
+  night?: number;
+  nightPrayer?: string;
+  nightPart?: string;
 }): Promise<ActionResult> {
   try {
     await assertAdmin();
@@ -533,10 +549,14 @@ export async function registerUpload(input: {
       if (!r.ok) return { ok: false, message: `اترفع، بس التصنيف فشل: ${r.message}. صنّفه من صفحة التسجيلات.` };
       // الوصف والتاريخ اللي اتكتبوا بإيدك بيغلبوا على اللي اتقرا من العنوان
       const hasDate = input.hijriYear || input.hijriMonth || input.hijriDay;
-      if (input.subtitle?.trim() || hasDate) {
+      const hasNight = input.night || input.nightPrayer || input.nightPart;
+      if (input.subtitle?.trim() || hasDate || hasNight) {
         const u = await updateEntry(id, {
           ...(input.subtitle?.trim() && { subtitle: input.subtitle }),
           ...(hasDate && { hijriYear: input.hijriYear ?? null, hijriMonth: input.hijriMonth ?? null, hijriDay: input.hijriDay ?? null }),
+          ...(input.night && { night: input.night }),
+          ...(input.nightPrayer && { nightPrayer: input.nightPrayer }),
+          ...(input.nightPart && { nightPart: input.nightPart }),
         });
         if (!u.ok) return { ok: false, message: `اترفع واتصنّف، بس الوصف أو التاريخ محفظوش: ${u.message}` };
       }
@@ -810,5 +830,23 @@ export async function deleteReportAction(key: string): Promise<ActionResult> {
     return { ok: true, message: "اتمسح البلاغ." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "حصلت مشكلة." };
+  }
+}
+
+// ---------- وضع رمضان ----------
+
+/** تلقائي بالتقويم، أو رمضان/عادي لكل الناس. بيحدّث كل صفحات الموقع */
+export async function saveSeason(mode: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const { SEASON_MODES } = await import("@/lib/season");
+    const { saveSeasonMode, SEASON_TAG } = await import("@/lib/admin/seasonStore");
+    if (!SEASON_MODES.includes(mode as never)) return { ok: false, message: "اختيار غير معروف" };
+    await saveSeasonMode(mode as (typeof SEASON_MODES)[number]);
+    revalidateTag(SEASON_TAG);
+    revalidatePath("/", "layout");
+    return { ok: true, message: "تم الحفظ، والموقع هيتحدّث خلال دقيقة." };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
 }

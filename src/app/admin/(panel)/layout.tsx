@@ -24,6 +24,7 @@ const NAV = [
   { href: "/admin/backups", label: "النسخ الاحتياطية" },
   { href: "/admin/imamate", label: "جدول الإمامة" },
   { href: "/admin/ramadan", label: "جدول رمضان" },
+  { href: "/admin/season", label: "وضع رمضان" },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {

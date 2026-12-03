@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import type { ImamateSlot, Recording } from "@/types";
-import { hijriOf, NIGHT_PART_LABELS } from "@/lib/imamate";
+import { hijriOf, isNowLive, nightPartLabel } from "@/lib/imamate";
+import { MAKKAH_LIVE_URL } from "@/lib/site";
 import { isPlayable } from "@/lib/labels";
 import { usePlayer } from "./PlayerProvider";
 import { PauseIcon, PlayIcon } from "./icons";
@@ -181,7 +182,7 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
             {pastYears.map(([y, ns], i) => (
               <li key={y} className="w-[156px] shrink-0 snap-start sm:w-auto">
                 <Link
-                  href="/taraweeh"
+                  href={`/nights/${y}/${Math.max(...ns.keys())}`}
                   className="relative isolate flex h-[230px] flex-col items-center overflow-hidden rounded-b-[20px] rounded-t-[78px] px-3.5 pb-4 pt-3 text-center text-[#F1EEE6] transition-transform duration-300 ease-out hover:-translate-y-0.5 sm:h-80 sm:rounded-b-[28px] sm:rounded-t-[160px] sm:px-6 sm:pb-6 sm:pt-5"
                   style={{ background: `radial-gradient(90% 60% at 50% 0%, rgb(231 205 148 / 0.18), transparent 70%), linear-gradient(180deg, ${PAST_TONES[i % PAST_TONES.length]})` }}
                 >
@@ -292,9 +293,17 @@ function RamadanHero({
   // جدول الليلة: صلوات الشيخ في ليلة رمضان دي (تراويح أو تهجد)
   const tonightSlots = imamate.filter((s) => s.ramadanYear === year && s.ramadanNight === tonight);
   const scheduleOut = imamate.some((s) => s.ramadanYear === year);
-  const first = tonightSlots.find((s) => s.start);
-  const at = first?.start ? Date.parse(`${first.date}T${first.start}:00+03:00`) : null;
-  const left = now && at ? at - now.getTime() : null;
+  // الجزء اللي الشيخ بيصليه دلوقتي، وإلا أول جزء لسه ما بدأش (للعدّاد)
+  const liveSlot = now ? tonightSlots.find((s) => isNowLive(s, now)) : undefined;
+  const startOf = (s: ImamateSlot) => (s.start ? Date.parse(`${s.date}T${s.start}:00+03:00`) : null);
+  const first = now ? tonightSlots.find((s) => (startOf(s) ?? 0) > now.getTime()) : tonightSlots.find((s) => s.start);
+  const at = first ? startOf(first) : null;
+  const left = now && at && !liveSlot ? at - now.getTime() : null;
+  const slotLabel = (s: ImamateSlot) => `${prayerTitle(s.prayer)}${s.part ? `: ${t(nightPartLabel(s.prayer as "taraweeh" | "tahajjud", s.part, s.ramadanNight))}` : ""}`;
+  const clock = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return `${toArabicDigits(h % 12 || 12)}:${toArabicDigits(m).padStart(2, t("٠"))} ${h < 12 ? t("ص") : t("م")}`;
+  };
   const parts =
     left !== null && left > 0 && left < 24 * 3600_000
       ? [Math.floor(left / 3600_000), Math.floor((left % 3600_000) / 60_000), Math.floor((left % 60_000) / 1000)]
@@ -353,7 +362,10 @@ function RamadanHero({
             </button>
             <div className="flex min-w-0 flex-col">
               <span className="caption-3 text-gold">{t("آخر ليلة نزلت")}</span>
-              <Link href={`/${latest.category}/${latest.id}`} className="truncate title-3 font-semibold hover:text-gold-soft">
+              <Link
+                href={latest.night && latest.hijriYear ? `/nights/${latest.hijriYear}/${latest.night}` : `/${latest.category}/${latest.id}`}
+                className="truncate title-3 font-semibold hover:text-gold-soft"
+              >
                 {recTitle(latest)}
               </Link>
               {latest.durationSec ? <span className="caption-5 text-muted">{formatDuration(latest.durationSec)}</span> : null}
@@ -366,7 +378,7 @@ function RamadanHero({
   );
 
   return (
-    <section aria-labelledby="ramadan-hero-title" className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_560px] lg:gap-14 lg:pt-14">
+    <section aria-labelledby="ramadan-hero-title" className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_560px] lg:gap-14 lg:pt-0">
       {/* النص (على الموبايل: العنوان والوصف فوق القوس، والأزرار تحته) */}
       {/* على الديسكتوب: العمود ده متشال لفوق (مش في نص القوس) عشان «آخر ليلة نزلت» تبان من غير سكرول */}
       <div className="flex max-w-[500px] flex-col gap-4 lg:gap-0 lg:self-start lg:pt-16">
@@ -376,7 +388,8 @@ function RamadanHero({
       </div>
 
       {/* القوس */}
-      <div className="relative h-[400px] lg:h-[640px]">
+      {/* القوس على الديسكتوب: ارتفاعه على قد الشاشة (من غير الهيدر والمشغّل) عشان يبان كله من غير سكرول، بين ٤٨٠ و٦٢٠ */}
+      <div className="relative h-[400px] lg:h-[clamp(480px,calc(100svh-290px),620px)]">
         <RamadanArch />
         <Lanterns />
 
@@ -393,14 +406,30 @@ function RamadanHero({
           <div className="flex flex-col gap-2.5 rounded-[20px] border border-gold-soft/25 bg-ink/60 p-3.5 backdrop-blur-xl lg:gap-3.5 lg:rounded-3xl lg:p-5" aria-live="polite">
             <div className="flex items-center justify-between">
               <span className="caption-3 text-gold">{t("الليلة")}</span>
-              {tonightSlots.length > 0 && (
-                <span className="flex items-center gap-1.5 caption-4 text-gold-soft">
-                  <span aria-hidden className="h-2 w-2 rounded-full bg-gold-soft shadow-[0_0_0_4px_rgb(231_205_148/0.2)]" />
-                  {t("الشيخ في الجدول")}
+              {liveSlot ? (
+                <span className="flex items-center gap-1.5 caption-4 font-semibold text-gold-soft">
+                  <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-[#E5636B] shadow-[0_0_0_4px_rgb(229_99_107/0.25)]" />
+                  {t("الشيخ بيصلّي دلوقتي")}
                 </span>
+              ) : (
+                tonightSlots.length > 0 && (
+                  <span className="flex items-center gap-1.5 caption-4 text-gold-soft">
+                    <span aria-hidden className="h-2 w-2 rounded-full bg-gold-soft shadow-[0_0_0_4px_rgb(231_205_148/0.2)]" />
+                    {t("الشيخ في الجدول")}
+                  </span>
+                )
               )}
             </div>
-            {parts ? (
+            <p className="title-3 font-semibold">
+              {liveSlot
+                ? slotLabel(liveSlot)
+                : tonightSlots.length > 0
+                  ? tonightSlots.map(slotLabel).join(t("، "))
+                  : scheduleOut
+                    ? t("الشيخ مش في جدول الليلة")
+                    : t("جدول رمضان لسه متعلنش")}
+            </p>
+            {parts && (
               <div className="grid grid-cols-3 gap-1.5 text-center lg:gap-2">
                 {parts.map((v, i) => (
                   <div key={i} className="rounded-xl border border-gold-soft/10 bg-ink/50 py-2 lg:rounded-2xl lg:py-2.5">
@@ -409,18 +438,19 @@ function RamadanHero({
                   </div>
                 ))}
               </div>
-            ) : (
-              <p className="title-3 font-semibold">
-                {tonightSlots.length > 0
-                  ? tonightSlots.map((s) => `${prayerTitle(s.prayer)}${s.part ? `: ${t(NIGHT_PART_LABELS[s.part])}` : ""}`).join(t("، "))
-                  : scheduleOut
-                    ? t("الشيخ مش في جدول الليلة")
-                    : t("جدول رمضان لسه متعلنش")}
-              </p>
             )}
             <div className="flex items-center justify-between gap-3">
-              <p className="caption-4 text-[#C9D3CC]">{parts ? t("على صلاة العشاء بتوقيت مكة، والتراويح بعدها.") : " "}</p>
-              <Link href="/imamate" className="shrink-0 button-sm text-gold hover:text-gold-soft">
+              {liveSlot && MAKKAH_LIVE_URL ? (
+                <a href={MAKKAH_LIVE_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center gap-2 rounded-full bg-gold px-4 button-sm text-gold-ink hover:bg-gold-soft">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#E5636B]" />
+                  {t("شاهد البث من الحرم")}
+                </a>
+              ) : (
+                <p className="caption-4 text-[#C9D3CC]">
+                  {parts && first?.start ? t("{x}، حوالي {time} بتوقيت مكة", { x: slotLabel(first), time: clock(first.start) }) : " "}
+                </p>
+              )}
+              <Link href="/imamate/ramadan" className="shrink-0 button-sm text-gold hover:text-gold-soft">
                 {t("جدول التراويح كامل")} ›
               </Link>
             </div>

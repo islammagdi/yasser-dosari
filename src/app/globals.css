@@ -428,6 +428,11 @@ html {
 :root[data-season="ramadan"] .season-regular {
   display: none;
 }
+/* العيد (data-eid): نفس شكل رمضان الليلي، بس الرئيسية بتعرض صفحة العيد بدل رمضان */
+:root:not([data-eid]) .season-eid,
+:root[data-eid] .season-no-eid {
+  display: none;
+}
 
 /* ================================================================
  * نظام التصميم الجديد (الريديزاين)

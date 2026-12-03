@@ -52,8 +52,8 @@ export function MobileTabBar() {
   const tabs: Tab[] = ramadan
     ? [
         // رمضان: الليالي (الرئيسية بوضع رمضان)، المقاطع، ختمتي، الإذاعة، والمزيد فيه الأقسام كلها والمصحف
-        { key: "nights", label: "الليالي", icon: <MoonIcon />, href: "/", active: pathname === "/" && !sheet },
-        { key: "clips", label: "المقاطع", icon: <ReelIcon />, href: "/clips", active: onClips && !sheet },
+        { key: "nights", label: "الليالي", icon: <MoonIcon />, href: "/nights", active: under("/nights") && !sheet },
+        { key: "clips", label: "المقاطع", icon: <ReelIcon />, href: "/clips/ramadan", active: under("/clips") && !sheet },
         { key: "khatma", label: "ختمتي", icon: <KhatmaIcon />, href: "/#khatma", active: false },
         { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") && !sheet },
         { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || ((onMore || onCategory || under("/quran")) && !sheet) },

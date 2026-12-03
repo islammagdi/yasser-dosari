@@ -8,7 +8,7 @@ import { RegisterSW } from "@/components/RegisterSW";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { themeInitScript } from "@/components/ThemeToggle";
-import { seasonInitScript } from "@/lib/season";
+import { seasonInitScript, type SeasonMode } from "@/lib/season";
 import { AdminShortcut } from "@/components/AdminShortcut";
 import { DomainMove } from "@/components/DomainMove";
 import { MediaGuard } from "@/components/MediaGuard";
@@ -29,7 +29,7 @@ const ruqaa = Aref_Ruqaa({ subsets: ["arabic"], weight: "700", display: "swap", 
  * هيكل الصفحة كله (html و body والهيدر والمشغّل والفوتر).
  * بيستخدمه app/[lang]/layout.tsx (الموقع بالعربي والإنجليزي) و app/admin/layout.tsx (اللوحة، عربي دايمًا).
  */
-export function SiteShell({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang; seasonMode?: SeasonMode; children: React.ReactNode }) {
   const { t } = makeL(lang);
   return (
     <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning className={`${amiri.variable} ${plex.variable} ${amiriQuran.variable} ${ruqaa.variable}`}>
@@ -38,7 +38,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
         {/* لازم يشتغل قبل أول رسم، عشان اللي اختار الغامق ميشوفش وميض فاتح */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {/* وضع رمضان: بعد سكريبت الوضع، عشان لون شريط المتصفح بتاع رمضان يكسب */}
-        <script dangerouslySetInnerHTML={{ __html: seasonInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: seasonInitScript(seasonMode) }} />
       </head>
       <body>
         <LangProvider lang={lang}>

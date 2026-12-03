@@ -1,5 +1,6 @@
 "use client";
 
+import { NIGHT_PART_LABELS, NIGHT_PART_RAKAT, NIGHT_PARTS } from "@/lib/imamate";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { notifyNewUploads, prepareUpload, registerUpload, type ActionResult } from "../../actions";
@@ -26,6 +27,10 @@ interface Row {
   day: string;
   month: string;
   year: string;
+  /** للتراويح: رقم الليلة والصلاة والجزء */
+  night: string;
+  nightPrayer: string;
+  nightPart: string;
   status: Status;
   progress: number;
   message?: string;
@@ -99,6 +104,9 @@ export function UploadForm() {
         day: "",
         month: "",
         year: "",
+        night: "",
+        nightPrayer: "",
+        nightPart: "",
         status: "ready" as Status,
         progress: 0,
       })),
@@ -127,6 +135,11 @@ export function UploadForm() {
       hijriDay: num(r.day),
       hijriMonth: num(r.month),
       hijriYear: num(r.year),
+      ...(r.section === "taraweeh" && {
+        night: num(r.night),
+        nightPrayer: r.nightPrayer || undefined,
+        nightPart: r.nightPart || undefined,
+      }),
     });
     return { ...res, id: slot.id };
   };
@@ -238,17 +251,51 @@ export function UploadForm() {
                   value={r.subtitle}
                   onChange={(e) => patch(r.key, { subtitle: e.target.value })}
                   disabled={!r.section || r.status === "uploading" || r.status === "done"}
-                  placeholder={r.section ? "الوصف، مثلًا: من سورة الرحمن" : "اختار القسم الأول عشان تكتب وصف وتاريخ"}
+                  placeholder={r.section === "taraweeh" ? "الوصف، مثلًا: يتجلى في بحر الإبداع من سورة يوسف" : r.section ? "الوصف، مثلًا: من سورة الرحمن" : "اختار القسم الأول عشان تكتب وصف وتاريخ"}
                   aria-label="الوصف"
                   className={`${field} disabled:opacity-50`}
                 />
-                <div className="flex gap-2" role="group" aria-label="التاريخ الهجري">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="التاريخ الهجري">
+                  {r.section === "taraweeh" && (
+                    <>
+                      <select
+                        value={r.nightPrayer}
+                        onChange={(e) => patch(r.key, { nightPrayer: e.target.value })}
+                        disabled={r.status === "uploading" || r.status === "done"}
+                        aria-label="الصلاة"
+                        className={field}
+                      >
+                        <option value="">الصلاة: من الجدول</option>
+                        <option value="taraweeh">التراويح</option>
+                        <option value="tahajjud">التهجد</option>
+                      </select>
+                      <select
+                        value={r.nightPart}
+                        onChange={(e) => patch(r.key, { nightPart: e.target.value })}
+                        disabled={r.status === "uploading" || r.status === "done"}
+                        aria-label="الجزء"
+                        className={field}
+                      >
+                        <option value="">الجزء: من الجدول</option>
+                        {NIGHT_PARTS.map((p) => (
+                          <option key={p} value={p}>
+                            {NIGHT_PART_LABELS[p]} ({NIGHT_PART_RAKAT[p]})
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                   {(
-                    [
-                      ["day", "اليوم", "w-20"],
-                      ["month", "الشهر", "w-20"],
-                      ["year", "السنة", "w-24"],
-                    ] as const
+                    (r.section === "taraweeh"
+                      ? [
+                          ["night", "الليلة", "w-20"],
+                          ["year", "السنة", "w-24"],
+                        ]
+                      : [
+                          ["day", "اليوم", "w-20"],
+                          ["month", "الشهر", "w-20"],
+                          ["year", "السنة", "w-24"],
+                        ]) as readonly (readonly ["day" | "month" | "year" | "night", string, string])[]
                   ).map(([k, label, w]) => (
                     <input
                       key={k}

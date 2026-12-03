@@ -1,5 +1,6 @@
 "use client";
 
+import { NIGHT_PART_LABELS, NIGHT_PART_RAKAT, NIGHT_PARTS } from "@/lib/imamate";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { CatalogEntry } from "@/lib/admin/catalog";
@@ -211,6 +212,9 @@ export function EntryRow({
   const [m, setM] = useState(entry.hijriMonth ?? "");
   const [d, setD] = useState(entry.hijriDay ?? "");
   const [surahs, setSurahs] = useState<number[]>(entry.surahs ?? []);
+  const [night, setNight] = useState(entry.night ?? "");
+  const [nightPrayer, setNightPrayer] = useState(entry.nightPrayer ?? "");
+  const [nightPart, setNightPart] = useState(entry.nightPart ?? "");
   const [hidden, setHidden] = useState(!!entry.hidden);
   const [pending, start] = useTransition();
   const [r, setR] = useState<ActionResult | null>(null);
@@ -276,6 +280,34 @@ export function EntryRow({
               <input type="number" value={y} onChange={(e) => setY(e.target.value)} className={`${field} w-28`} />
             </label>
           </div>
+          {section === "taraweeh" && (
+            <div className="flex flex-wrap gap-2">
+              <label className="flex flex-col gap-1">
+                الليلة
+                <input type="number" min={1} max={30} value={night} onChange={(e) => setNight(e.target.value)} className={`${field} w-20`} />
+              </label>
+              <label className="flex flex-col gap-1">
+                الصلاة
+                <select value={nightPrayer} onChange={(e) => setNightPrayer(e.target.value as typeof nightPrayer)} className={field}>
+                  <option value="">من جدول رمضان</option>
+                  <option value="taraweeh">التراويح</option>
+                  <option value="tahajjud">التهجد</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                الجزء
+                <select value={nightPart} onChange={(e) => setNightPart(e.target.value as typeof nightPart)} className={field}>
+                  <option value="">من جدول رمضان</option>
+                  {NIGHT_PARTS.map((p) => (
+                    <option key={p} value={p}>
+                      {NIGHT_PART_LABELS[p]} ({NIGHT_PART_RAKAT[p]})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="w-full text-xs text-muted">لو الشيخ صلّى جزء واحد في الليلة دي، سيبهم «من جدول رمضان» والموقع هيعرفهم لوحده.</p>
+            </div>
+          )}
           <SurahsPicker value={surahs} onChange={setSurahs} />
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} className="h-5 w-5 accent-[#CDAA62]" />
@@ -298,6 +330,11 @@ export function EntryRow({
                       hijriDay: toNum(d),
                       hidden,
                       surahs,
+                      ...(section === "taraweeh" && {
+                        night: toNum(night),
+                        nightPrayer: nightPrayer || null,
+                        nightPart: nightPart || null,
+                      }),
                     }),
                   ),
                 )

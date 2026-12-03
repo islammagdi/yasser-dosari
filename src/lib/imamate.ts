@@ -173,10 +173,20 @@ export function expandFridays(fridays: ImamateFriday[], times: PrayerTimes = {})
 
 export const NIGHT_PART_LABELS: Record<NightPart, string> = {
   first: "التسليمات الأولى",
-  second: "التسليمات الثانية",
+  second: "التسليمتان الثانية",
   last: "التسليمات الأخيرة مع الوتر",
+  witr: "التسليمة الأخيرة مع الوتر",
 };
-export const NIGHT_PARTS: NightPart[] = ["first", "second", "last"];
+export const NIGHT_PARTS: NightPart[] = ["first", "second", "last", "witr"];
+
+/** عدد ركعات كل جزء: إمامين ٤ + ٦، و٣ أئمة ٤ + ٤ + ٣ */
+export const NIGHT_PART_RAKAT: Record<NightPart, number> = { first: 4, second: 4, last: 6, witr: 3 };
+
+/** اسم الجزء في ليلة معيّنة: تراويح العشر الأواخر الوتر فيها بيتأجل للتهجد */
+export function nightPartLabel(prayer: "taraweeh" | "tahajjud", part: NightPart, night?: number): string {
+  if (part === "last" && prayer === "taraweeh" && night && night >= 21) return "التسليمات الأخيرة";
+  return NIGHT_PART_LABELS[part];
+}
 
 /**
  * مواعيد تقريبية لأجزاء صلوات الليل (بتوقيت مكة):
@@ -186,8 +196,8 @@ export const NIGHT_PARTS: NightPart[] = ["first", "second", "last"];
 function nightTiming(prayer: "taraweeh" | "tahajjud", part: NightPart, adhan: Partial<Record<ImamatePrayer, string>> = {}) {
   // [بداية، نهاية] بالدقايق من الأذان المرجعي لكل جزء
   const offsets: Record<"taraweeh" | "tahajjud", Record<NightPart, [number, number]>> = {
-    taraweeh: { first: [30, 70], second: [65, 105], last: [100, 145] },
-    tahajjud: { first: [-240, -185], second: [-190, -130], last: [-135, -60] },
+    taraweeh: { first: [30, 60], second: [55, 85], last: [55, 110], witr: [80, 110] },
+    tahajjud: { first: [-240, -200], second: [-205, -165], last: [-205, -120], witr: [-170, -120] },
   };
   const base = prayer === "taraweeh" ? adhan.isha : adhan.fajr;
   if (!base) return {};

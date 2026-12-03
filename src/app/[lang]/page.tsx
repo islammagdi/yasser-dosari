@@ -16,6 +16,7 @@ import { buildSurahIndex } from "@/lib/surahIndex";
 import { InstallCard } from "@/components/InstallCard";
 import { RamadanCard } from "@/components/RamadanCard";
 import { RamadanHome } from "@/components/RamadanHome";
+import { EidHome } from "@/components/EidHome";
 import { HomeBrowser, type HomeSection } from "@/components/HomeBrowser";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
@@ -95,7 +96,20 @@ export default async function HomePage() {
   const collections = homeCollections(allLists.flat(), surahIndex);
 
   // مقتطف اليوم: من آخر ٣٠ مقطع، والاختيار بيحصل في المتصفح بتاريخ مكة
-  const clipCards = (await loadClips()).slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
+  const allClips = await loadClips();
+  const clipCards = allClips.slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
+
+  // العيد: ملخص آخر رمضان عندنا تسجيلاته
+  const eidYear = Math.max(0, ...taraweeh.map((r) => r.hijriYear ?? 0));
+  const eidRecs = taraweeh.filter((r) => r.hijriYear === eidYear && r.night);
+  const eidIds = new Set(eidRecs.map((r) => r.id));
+  const eid = {
+    year: eidYear,
+    nights: new Set(eidRecs.map((r) => r.night)).size,
+    lastNight: eidRecs.length ? Math.max(...eidRecs.map((r) => r.night!)) : null,
+    hours: Math.round(eidRecs.reduce((s, r) => s + (r.durationSec ?? 0), 0) / 3600),
+    clips: allClips.filter((c) => c.recordingId && eidIds.has(c.recordingId)).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) })),
+  };
 
   const restStats = sections.filter((s) => s.total > 0 && s.slug !== "rare").map((s) => ({ slug: s.slug, title: s.title, total: s.total }));
 
@@ -106,13 +120,18 @@ export default async function HomePage() {
       رمضان الأول عشان رابط «ختمتي» (/#khatma) يلاقي بانر الختمة اللي في رمضان.
     */}
     <div className="season-ramadan">
-      <RamadanHome
-        taraweeh={taraweeh}
-        imamate={imamate}
-        clips={clipCards}
-        stats={restStats}
-        wirdItems={wirdItems}
-      />
+      <div className="season-eid">
+        <EidHome {...eid} />
+      </div>
+      <div className="season-no-eid">
+        <RamadanHome
+          taraweeh={taraweeh}
+          imamate={imamate}
+          clips={clipCards}
+          stats={restStats}
+          wirdItems={wirdItems}
+        />
+      </div>
     </div>
     <div className="season-regular flex flex-col gap-12">
       {/* ميزة جديدة: الإذاعة أول حاجة في الرئيسية */}

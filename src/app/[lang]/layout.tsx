@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
+import { loadSeasonMode } from "@/lib/admin/seasonStore";
 import { isLang, LANGS, makeL, type Lang } from "@/lib/i18n";
 // رابط الموقع الأساسي: مهم عشان صور المشاركة على واتساب تبقى روابط كاملة
 import { siteUrl } from "@/lib/site";
@@ -65,11 +66,13 @@ function siteJsonLd(lang: Lang) {
   };
 }
 
-export default function LangLayout({ children, params }: { children: React.ReactNode; params: { lang: string } }) {
+export default async function LangLayout({ children, params }: { children: React.ReactNode; params: { lang: string } }) {
   if (!isLang(params.lang)) notFound();
   const jsonLd = JSON.stringify(siteJsonLd(params.lang)).replace(/</g, "\\u003c");
+  // وضع رمضان من لوحة التحكم (تلقائي، أو رمضان/عادي لكل الناس)
+  const seasonMode = await loadSeasonMode();
   return (
-    <SiteShell lang={params.lang}>
+    <SiteShell lang={params.lang} seasonMode={seasonMode}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {children}
     </SiteShell>

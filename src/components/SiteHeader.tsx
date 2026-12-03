@@ -41,10 +41,10 @@ export function SiteHeader() {
   ];
   // رمضان: الانتباه كله للتراويح والمقاطع، وباقي الموقع في قايمة «باقي الأقسام»
   const ramadanLinks = [
-    { href: "/", label: "الليالي", active: pathname === "/" },
-    { href: "/clips", label: "مقاطع رمضان", active: pathname === "/clips" },
+    { href: "/nights", label: "الليالي", active: under("/nights") },
+    { href: "/clips/ramadan", label: "مقاطع رمضان", active: under("/clips") },
     { href: "/#khatma", label: "ختمتي", active: false },
-    { href: "/imamate", label: "جدول التراويح", active: under("/imamate") },
+    { href: "/imamate/ramadan", label: "جدول التراويح", active: under("/imamate") },
     { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
   ];
   const categoryItems = CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.title, icon: <CategoryIcon category={c.slug} className="h-4 w-4" /> }));
