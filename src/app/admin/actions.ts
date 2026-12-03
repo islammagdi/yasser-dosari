@@ -471,6 +471,64 @@ export async function sendPush(title: string, body: string, url: string, en?: { 
 
 // ---------- النسخ الاحتياطية ----------
 
+export interface BackupDiff {
+  /** هيتشال لو استرجعت (اتضاف بعد النسخة دي) */
+  removed: string[];
+  /** هيرجع لو استرجعت (اتشال بعد النسخة دي) */
+  restored: string[];
+  /** هيرجع لشكله القديم */
+  changed: string[];
+  /** عدد كل نوع قبل ما نقصّ القايمة */
+  counts: { removed: number; restored: number; changed: number };
+}
+
+/** الفرق بين نسخة احتياطية والشكل الحالي: إيه اللي هيتغير لو استرجعتها */
+export async function backupDiff(name: string, key: string): Promise<{ ok: true; diff: BackupDiff } | { ok: false; message: string }> {
+  try {
+    await assertAdmin();
+    if (!(name in BACKUP_FILES) || !key.startsWith(`admin/backups/${name}/`)) return { ok: false, message: "نسخة غير صحيحة" };
+    const { getFresh } = await import("@/lib/admin/r2");
+    const [old, cur] = await Promise.all([getFresh<Record<string, unknown>>(key), getFresh<Record<string, unknown>>(BACKUP_FILES[name as BackupName].key)]);
+    if (!old) return { ok: false, message: "النسخة مش موجودة" };
+
+    // كل ملف بيتحوّل لـ «مفتاح ← (اسم يتقري، المحتوى)» عشان نقارن
+    type Row = [string, { label: string; json: string }];
+    const rows = (doc: Record<string, unknown> | null): Map<string, { label: string; json: string }> => {
+      const out: Row[] = [];
+      if (!doc) return new Map();
+      if (name === "catalog") {
+        for (const [id, e] of Object.entries((doc.items ?? {}) as Record<string, CatalogEntry>)) {
+          const r = normalizeRecording(fromEntry(id, e));
+          out.push([id, { label: `${r.title || r.prayerLabel || id}${e.hidden ? " (مخفي)" : ""}`, json: JSON.stringify(e) }]);
+        }
+      } else if (name === "imamate") {
+        for (const w of (doc.weeks ?? []) as { from: string }[]) out.push([`w${w.from}`, { label: `فترة ${w.from}`, json: JSON.stringify(w) }]);
+        for (const f of (doc.fridays ?? []) as { date: string }[]) out.push([`f${f.date}`, { label: `جمعة ${f.date}`, json: JSON.stringify(f) }]);
+        for (const n of (doc.ramadan ?? []) as { year: number; night: number }[])
+          out.push([`r${n.year}-${n.night}`, { label: `ليلة ${n.night} رمضان ${n.year}`, json: JSON.stringify(n) }]);
+      } else {
+        for (const id of (doc.pool ?? []) as string[]) out.push([`p${id}`, { label: `في القائمة العامة: ${id}`, json: id }]);
+        for (const [d, id] of Object.entries((doc.pinned ?? {}) as Record<string, string>)) out.push([`d${d}`, { label: `مثبّتة يوم ${d}`, json: id }]);
+        for (const p of (doc.periods ?? []) as { id: string; from: string; to: string }[])
+          out.push([`f${p.id}`, { label: `فترة ${p.from} ← ${p.to}`, json: JSON.stringify(p) }]);
+      }
+      return new Map(out);
+    };
+    const a = rows(old);
+    const b = rows(cur);
+    const removed = [...b.keys()].filter((k) => !a.has(k)).map((k) => b.get(k)!.label);
+    const restored = [...a.keys()].filter((k) => !b.has(k)).map((k) => a.get(k)!.label);
+    const changed = [...a.keys()].filter((k) => b.has(k) && a.get(k)!.json !== b.get(k)!.json).map((k) => a.get(k)!.label);
+    const cut = (l: string[]) => l.slice(0, 25);
+    return {
+      ok: true,
+      diff: { removed: cut(removed), restored: cut(restored), changed: cut(changed), counts: { removed: removed.length, restored: restored.length, changed: changed.length } },
+    };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر قراءة النسخة" };
+  }
+}
+
 export async function restoreBackupAction(name: string, key: string): Promise<ActionResult> {
   try {
     await assertAdmin();

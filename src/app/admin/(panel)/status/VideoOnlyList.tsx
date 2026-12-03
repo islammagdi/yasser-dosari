@@ -30,17 +30,17 @@ export function VideoOnlyList({ items }: { items: VideoOnlyItem[] }) {
   };
 
   if (!items.length) {
-    return <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-muted">كل التسجيلات الظاهرة ليها ملف صوت ✓</p>;
+    return <p className="rounded-3xl border border-line bg-surface p-6 text-center text-sm text-muted">كل التسجيلات الظاهرة ليها ملف صوت ✓</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="القسم" className="min-h-10 rounded-xl border border-line-strong bg-ink px-3">
-          <option value="">كل الأقسام ({items.length})</option>
+        <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="القسم" className="min-h-10 rounded-full border border-line-strong bg-ink px-3">
+          <option value="">كل الأقسام ({items.length.toLocaleString("ar-EG")})</option>
           {groups.map((g) => (
             <option key={g} value={g}>
-              {g} ({items.filter((i) => i.group === g).length})
+              {g} ({items.filter((i) => i.group === g).length.toLocaleString("ar-EG")})
             </option>
           ))}
         </select>
@@ -60,25 +60,25 @@ export function VideoOnlyList({ items }: { items: VideoOnlyItem[] }) {
         {note && <span className="text-gold-soft">{note}</span>}
       </div>
 
-      <div className="max-h-[480px] overflow-auto rounded-2xl border border-line">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-raised text-xs text-muted">
+      <div className="max-h-[480px] overflow-auto rounded-3xl border border-line bg-surface px-2">
+        <table className="admin-table">
+          <thead className="sticky top-0 bg-surface">
             <tr>
-              <th className="px-3 py-2 text-start font-semibold">العنوان</th>
-              <th className="px-3 py-2 text-start font-semibold">القسم</th>
-              <th className="px-3 py-2 text-start font-semibold">ID</th>
+              <th>العنوان</th>
+              <th>القسم</th>
+              <th>ID</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((i) => (
-              <tr key={i.id} className="border-t border-line">
-                <td className="px-3 py-2">
+              <tr key={i.id}>
+                <td>
                   <a href={`https://www.youtube.com/watch?v=${i.id}`} target="_blank" rel="noopener noreferrer" className="hover:text-gold-soft hover:underline">
                     {i.title}
                   </a>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-muted">{i.group}</td>
-                <td className="px-3 py-2">
+                <td className="whitespace-nowrap text-muted">{i.group}</td>
+                <td>
                   <button type="button" onClick={() => copy(i.id, i.id)} className="font-mono text-xs text-muted hover:text-text" dir="ltr" title="نسخ">
                     {i.id}
                   </button>
