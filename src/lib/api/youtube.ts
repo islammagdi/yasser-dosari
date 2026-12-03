@@ -117,7 +117,8 @@ function prayersFrom(t: string): PrayerKey[] {
   return list;
 }
 
-function prayerLabel(list: PrayerKey[]): string {
+/** اسم الصلاة زي ما بيظهر: «صلاة العشاء» أو «صلاتا المغرب والعشاء». اللوحة بتستخدمه لما تغيّر الصلاة بإيدك */
+export function prayerLabel(list: PrayerKey[]): string {
   if (list.length === 0) return "فروض اليوم";
   const names = list.map((p) => PRAYER_NAMES[p]).join(" و");
   return list.length === 1 ? `صلاة ${names}` : list.length === 2 ? `صلاتا ${names}` : `صلوات ${names}`;

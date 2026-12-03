@@ -91,7 +91,7 @@ export default async function AdminHome({ searchParams }: { searchParams: { r?: 
               </Link>
             ))}
           </nav>
-          <Link href="/admin/upload" className={btnPri}>
+          <Link href="/admin/recordings?upload=1" className={btnPri}>
             + رفع تسجيل
           </Link>
         </div>
@@ -283,7 +283,7 @@ function Todo({ reports, toDownload, pending, noUpcoming }: { reports: number; t
   const items = [
     reports > 0 && { n: reports, title: reports === 1 ? "بلاغ جديد" : "بلاغات جديدة", sub: "مشاكل بلّغ عنها الزوار في تلاوات", href: "/admin/reports", go: "البلاغات", red: true },
     toDownload > 0 && { n: toDownload, title: "روابط مستنية التحميل", sub: "تلاوات حفظتها من فيسبوك أو يوتيوب", href: "/admin/downloads", go: "للتحميل" },
-    pending > 0 && { n: pending, title: pending === 1 ? "تسجيل مستني تصنيف" : "تسجيلات مستنية تصنيف", sub: "نزلت ولسه ملهاش قسم، فمش ظاهرة", href: "/admin/recordings", go: "التسجيلات" },
+    pending > 0 && { n: pending, title: pending === 1 ? "تسجيل مستني تصنيف" : "تسجيلات مستنية تصنيف", sub: "نزلت ولسه ملهاش قسم، فمش ظاهرة", href: "/admin/recordings?tab=pending", go: "التسجيلات" },
     noUpcoming && { n: "!", title: "جدول الإمامة خلص", sub: "مفيش مواعيد جاية. لو الجدول الجديد اتعلن ضيفه", href: "/admin/imamate", go: "جدول الإمامة" },
   ].filter(Boolean) as { n: number | string; title: string; sub: string; href: string; go: string; red?: boolean }[];
   return (
@@ -313,11 +313,11 @@ function Todo({ reports, toDownload, pending, noUpcoming }: { reports: number; t
 
 function Health({ lib }: { lib: LibrarySummary }) {
   const items = [
-    { n: lib.pending, label: "غير مصنّف", sub: "مستنية تحديد القسم", href: "/admin/recordings", color: "#E5636B" },
+    { n: lib.pending, label: "غير مصنّف", sub: "مستنية تحديد القسم", href: "/admin/recordings?tab=pending", color: "#E5636B" },
     { n: lib.videoOnly, label: "لسه فيديو بس", sub: "مفيش صوت على الموقع", href: "/admin/status#video-only", color: "#E6B98C" },
-    { n: lib.noCover, label: "من غير غلاف", sub: "بيظهر بالغلاف المولّد", href: "/admin/recordings?tab=all&cat=nocover", color: "#E6B98C" },
-    { n: lib.noSurah, label: "من غير سور", sub: "مش ظاهرة في صفحات السور", href: "/admin/recordings?tab=all&surah=none", color: "#B9C9EA" },
-    { n: lib.hidden, label: "مخفي", sub: "مش ظاهر للزوار", href: "/admin/recordings?tab=all&status=hidden", color: "#5E6E66" },
+    { n: lib.noCover, label: "من غير غلاف", sub: "بيظهر بالغلاف المولّد", href: "/admin/recordings?cat=nocover&status=visible", color: "#E6B98C" },
+    { n: lib.noSurah, label: "من غير سور", sub: "مش ظاهرة في صفحات السور", href: "/admin/recordings?surah=none&status=visible", color: "#B9C9EA" },
+    { n: lib.hidden, label: "مخفي", sub: "مش ظاهر للزوار", href: "/admin/recordings?status=hidden", color: "#5E6E66" },
   ];
   return (
     <section className={`${card} flex flex-col gap-3 p-5 sm:p-6`}>

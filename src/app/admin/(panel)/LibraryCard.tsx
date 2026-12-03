@@ -22,7 +22,7 @@ export function LibraryCard({ groups, total }: { groups: LibraryGroup[]; total: 
     <section className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">مكتبة التلاوات</h2>
-        <Link href="/admin/recordings?tab=all" className="text-xs font-semibold text-gold">
+        <Link href="/admin/recordings" className="text-xs font-semibold text-gold">
           افتح التسجيلات ›
         </Link>
       </div>

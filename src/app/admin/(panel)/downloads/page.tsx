@@ -1,63 +1,78 @@
-import Link from "next/link";
 import { toArabicDigits } from "@/lib/format";
 import { loadToDownload, type LinkSource } from "@/lib/admin/toDownload";
-import { AddLinkForm, CopyButton, RemoveButton } from "./controls";
+import { Empty, PageHeader, Tag, type Tone } from "../../ui";
+import { AddLinkButton, CopyButton, RemoveButton } from "./controls";
 
-const when = (iso: string) => new Date(iso).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => new Date(iso).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-const SOURCE: Record<LinkSource, string> = { facebook: "فيسبوك", youtube: "يوتيوب", other: "رابط" };
+const SOURCE: Record<LinkSource, [string, Tone]> = { facebook: ["فيسبوك", "blue"], youtube: ["يوتيوب", "red"], other: ["رابط", "grey"] };
+const act = "inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-[13px] font-semibold hover:border-gold/60";
 
 export default async function AdminDownloadsPage({ searchParams }: { searchParams: { url?: string; text?: string } }) {
   const items = await loadToDownload();
-  // لو الصفحة اتفتحت بـ ?url= (مثلًا من اختصار على الموبايل) الرابط بيتحط في الخانة على طول
+  // لو الصفحة اتفتحت بـ ?url= (مثلًا من اختصار على الموبايل) النافذة بتفتح والرابط في الخانة على طول
   const initial = searchParams.url || searchParams.text || "";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-4xl font-bold">للتحميل</h1>
-        <p className="max-w-2xl leading-7 text-muted">
-          لقيت تلاوة على فيسبوك أو يوتيوب وانت بره؟ الزق رابطها هنا من الموبايل. لما تفتح اللابتوب، حمّلها واعمل الكوفر وارفعها، وبعدين اضغط «اتحملت» علشان تتشال من القايمة.
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="للتحميل"
+        sub="لقيت تلاوة على فيسبوك أو يوتيوب وانت برا؟ ضيف رابطها من الموبايل. لما تفتح اللابتوب حمّلها وارفعها، ودوس «اتحملت» عشان تتشال من القايمة."
+      >
+        <AddLinkButton initial={initial} />
+      </PageHeader>
 
-      <AddLinkForm initial={initial} />
+      <p className="text-[13px] text-muted">{items.length ? `${toArabicDigits(items.length)} رابط مستني التحميل` : ""}</p>
 
-      <h2 className="font-display text-2xl font-bold">
-        {items.length === 0 ? "مفيش روابط مستنية" : `مستني التحميل (${toArabicDigits(items.length)})`}
-      </h2>
-
-      {items.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {items.map((x) => (
-            <li key={x.key} className="glass-card flex flex-col gap-3 rounded-3xl p-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-gold/15 px-3 py-1 font-semibold text-gold-soft">{SOURCE[x.source]}</span>
-                <span className="text-muted">{when(x.createdAt)}</span>
-              </div>
-              {x.note && <p className="font-semibold leading-7">{x.note}</p>}
-              <a href={x.url} target="_blank" rel="noopener noreferrer" dir="ltr" className="break-all text-start text-sm text-gold-soft underline-offset-4 hover:underline">
-                {x.url}
-              </a>
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={x.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-9 rounded-full border border-line-strong px-3 py-1.5 text-sm text-gold-soft hover:border-gold/50"
-                >
-                  افتح
-                </a>
-                <CopyButton url={x.url} />
-                <Link href="/admin/upload" className="min-h-9 rounded-full border border-line-strong px-3 py-1.5 text-sm text-gold-soft hover:border-gold/50">
-                  رفع تسجيل
-                </Link>
-                <RemoveButton itemKey={x.key} label="اتحملت ✓" primary />
-                <RemoveButton itemKey={x.key} label="مسح" />
-              </div>
-            </li>
-          ))}
-        </ul>
+      {items.length === 0 ? (
+        <Empty>مفيش روابط مستنية ✓</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-3xl border border-line bg-surface px-2">
+          <table className="admin-table min-w-[820px]">
+            <thead>
+              <tr>
+                <th>المصدر</th>
+                <th>الملاحظة</th>
+                <th>الرابط</th>
+                <th>اتضاف</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((x) => (
+                <tr key={x.key}>
+                  <td>
+                    <Tag tone={SOURCE[x.source][1]}>{SOURCE[x.source][0]}</Tag>
+                  </td>
+                  <td className="max-w-[260px]">
+                    <span className="block truncate" title={x.note}>
+                      {x.note || <span className="text-muted">—</span>}
+                    </span>
+                  </td>
+                  <td className="max-w-[300px]">
+                    <a href={x.url} target="_blank" rel="noopener noreferrer" dir="ltr" className="block truncate text-start text-[13px] text-[#C9D2CD] hover:text-gold-soft" title={x.url}>
+                      {x.url.replace(/^https?:\/\/(www\.)?/, "")}
+                    </a>
+                  </td>
+                  <td className="whitespace-nowrap text-[13px] text-muted">{when(x.createdAt)}</td>
+                  <td>
+                    <span className="flex items-center justify-end gap-1.5">
+                      <a href={x.url} target="_blank" rel="noopener noreferrer" className={act}>
+                        افتح ↗
+                      </a>
+                      <CopyButton url={x.url} />
+                      <a href="/admin/recordings?upload=1" className={act}>
+                        ارفعه
+                      </a>
+                      <RemoveButton itemKey={x.key} label="اتحملت ✓" primary />
+                      <RemoveButton itemKey={x.key} label="مسح" />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

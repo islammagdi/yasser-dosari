@@ -8,8 +8,9 @@ import { toArabicDigits } from "@/lib/format";
 import { deleteClip, updateClip, type ActionResult, type ClipInput } from "../../actions";
 import { MetaFields, type Rec } from "./ClipForms";
 import { lockScroll } from "@/lib/scrollLock";
+import { btnPri, btnSec, chip, input, Tag } from "../../ui";
 
-export type ClipItem = Clip & { posterUrl?: string; videoUrl?: string };
+export type ClipItem = Clip & { posterUrl?: string; videoUrl?: string; views?: number };
 
 type Filter = "all" | "visible" | "hidden" | "unlinked";
 const FILTERS: { value: Filter; label: string }[] = [
@@ -22,11 +23,7 @@ const FILTERS: { value: Filter; label: string }[] = [
 const date = (iso: string) => new Date(iso).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 
 function TagPill({ tag }: { tag?: string }) {
-  return tag ? (
-    <span className="inline-flex max-w-full items-center truncate rounded-full border border-gold/40 px-2.5 py-0.5 text-xs font-semibold text-gold-soft">{tag}</span>
-  ) : (
-    <span className="text-muted">—</span>
-  );
+  return tag ? <Tag tone="gold" className="max-w-full truncate">{tag}</Tag> : <span className="text-muted">—</span>;
 }
 
 function Poster({ url, className }: { url?: string; className: string }) {
@@ -39,17 +36,7 @@ function Poster({ url, className }: { url?: string; className: string }) {
 }
 
 function StatusPill({ hidden }: { hidden?: boolean }) {
-  return hidden ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-xs text-muted">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-muted" />
-      مخفي
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold-soft">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold" />
-      ظاهر
-    </span>
-  );
+  return hidden ? <Tag tone="grey">مخفي</Tag> : <Tag tone="green">ظاهر</Tag>;
 }
 
 /** جدول المقاطع المرفوعة: بحث وفلتر، والتعديل في نافذة */
@@ -106,7 +93,7 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
 
   const actions = (c: ClipItem) => (
     <div className="flex items-center justify-end gap-1">
-      <button type="button" onClick={() => setEditing(c)} className="min-h-10 rounded-full border border-line-strong px-4 text-sm font-semibold hover:border-gold/60">
+      <button type="button" onClick={() => setEditing(c)} className="min-h-9 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-gold/60">
         تعديل
       </button>
       <button type="button" disabled={busyId === c.id} onClick={() => toggle(c)} className={iconBtn} title={c.hidden ? "إظهار على الموقع" : "إخفاء من الموقع"} aria-label={c.hidden ? `إظهار ${c.title}` : `إخفاء ${c.title}`}>
@@ -139,13 +126,13 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
           onChange={(e) => setQuery(e.target.value)}
           placeholder="دوّر في العناوين"
           aria-label="بحث في المقاطع"
-          className="min-h-11 w-full rounded-full border border-line-strong bg-ink px-4 text-text sm:w-72"
+          className={`${input} rounded-full sm:w-72`}
         />
         <select
           value={tagFilter}
           onChange={(e) => setTagFilter(e.target.value)}
           aria-label="فلتر بالتصنيف"
-          className="min-h-11 rounded-full border border-line-strong bg-ink px-4 text-sm text-text"
+          className={`${input.replace("w-full", "")} rounded-full`}
         >
           <option value="">كل التصنيفات</option>
           {tags.map((t) => (
@@ -163,9 +150,7 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
               role="tab"
               aria-selected={filter === f.value}
               onClick={() => setFilter(f.value)}
-              className={`min-h-10 rounded-full px-4 text-sm transition-colors ${
-                filter === f.value ? "bg-gold/20 font-semibold text-gold-soft" : "border border-line text-muted hover:text-text"
-              }`}
+              className={chip(filter === f.value)}
             >
               {f.label} <span className="tabular-nums opacity-70">{toArabicDigits(counts[f.value])}</span>
             </button>
@@ -180,28 +165,29 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
       )}
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-muted">{clips.length ? "مفيش مقاطع بالفلتر ده." : "لسه مفيش مقاطع."}</p>
+        <p className="rounded-3xl border border-line bg-surface p-6 text-center text-sm text-muted">{clips.length ? "مفيش مقاطع بالفلتر ده." : "لسه مفيش مقاطع."}</p>
       ) : (
         <>
           {/* ديسكتوب: جدول */}
-          <div className="hidden overflow-hidden rounded-2xl border border-line md:block">
-            <table className="w-full text-sm">
-              <thead className="bg-fg/5 text-xs text-muted">
+          <div className="hidden overflow-hidden rounded-3xl border border-line bg-surface px-2 md:block">
+            <table className="admin-table">
+              <thead>
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">المقطع</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">التصنيف</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">التسجيل الكامل</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">التاريخ</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">الحالة</th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col">المقطع</th>
+                  <th scope="col">التصنيف</th>
+                  <th scope="col">مقتطع من</th>
+                  <th scope="col">المشاهدات</th>
+                  <th scope="col">اترفع</th>
+                  <th scope="col">الحالة</th>
+                  <th scope="col">
                     <span className="sr-only">إجراءات</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {shown.map((c) => (
-                  <tr key={c.id} className={`transition-colors hover:bg-fg/[0.03] ${c.hidden ? "opacity-70" : ""} ${busyId === c.id ? "animate-pulse" : ""}`}>
-                    <td className="px-4 py-3">
+                  <tr key={c.id} className={`${c.hidden ? "opacity-55" : ""} ${busyId === c.id ? "animate-pulse" : ""}`}>
+                    <td>
                       <div className="flex items-center gap-3">
                         <Poster url={c.posterUrl} className="aspect-[9/16] w-11 shrink-0" />
                         <div className="flex min-w-0 max-w-sm flex-col gap-0.5">
@@ -210,17 +196,18 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
                         </div>
                       </div>
                     </td>
-                    <td className="max-w-[10rem] px-4 py-3">
+                    <td className="max-w-[10rem]">
                       <TagPill tag={c.tag} />
                     </td>
-                    <td className="max-w-[14rem] px-4 py-3">
+                    <td className="max-w-[14rem]">
                       {c.recordingId ? <span className="line-clamp-2 text-text">{recTitle.get(c.recordingId) ?? c.recordingId}</span> : <span className="text-muted">مش مربوط</span>}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted">{date(c.createdAt)}</td>
-                    <td className="px-4 py-3">
+                    <td className="tabular-nums">{c.views !== undefined ? toArabicDigits(c.views) : "—"}</td>
+                    <td className="whitespace-nowrap text-[13px] text-muted">{date(c.createdAt)}</td>
+                    <td>
                       <StatusPill hidden={c.hidden} />
                     </td>
-                    <td className="px-4 py-3">{actions(c)}</td>
+                    <td>{actions(c)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -230,7 +217,7 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
           {/* موبايل: كروت */}
           <ul className="flex flex-col gap-2 md:hidden">
             {shown.map((c) => (
-              <li key={c.id} className={`flex gap-3 rounded-2xl border border-line p-3 ${c.hidden ? "opacity-70" : ""}`}>
+              <li key={c.id} className={`flex gap-3 rounded-2xl border border-line bg-surface p-3 ${c.hidden ? "opacity-70" : ""}`}>
                 <Poster url={c.posterUrl} className="aspect-[9/16] w-14 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="line-clamp-2 font-semibold">{c.title}</span>
@@ -335,16 +322,16 @@ function EditClipDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       {/* الخلفية: مفيش onClick، علشان الضغط برا ميقفلش */}
-      <div aria-hidden className="absolute inset-0 bg-[#000]/60" />
+      <div aria-hidden className="absolute inset-0 bg-[#050A08]/60 backdrop-blur-sm" />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-float sm:max-w-4xl sm:rounded-3xl"
+        className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line-strong bg-[#0F1A16] shadow-float sm:max-w-4xl sm:rounded-[28px]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 id={titleId} className="font-display text-2xl font-bold">
+          <h2 id={titleId} className="text-xl font-bold sm:text-[22px]">
             تعديل المقطع
           </h2>
           <button type="button" onClick={tryClose} aria-label="إغلاق" className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-fg/5 hover:text-text">
@@ -369,11 +356,11 @@ function EditClipDialog({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <button type="button" disabled={pending || !dirty} onClick={save} className="min-h-11 rounded-full bg-accent px-6 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50">
+        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-ink px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button type="button" disabled={pending || !dirty} onClick={save} className={btnPri}>
             {pending ? "جارٍ الحفظ…" : "حفظ التعديلات"}
           </button>
-          <button type="button" disabled={pending} onClick={tryClose} className="min-h-11 rounded-full border border-line-strong px-5 hover:border-gold/60">
+          <button type="button" disabled={pending} onClick={tryClose} className={btnSec}>
             إلغاء
           </button>
           {dirty && !error && <span className="text-sm text-muted">فيه تعديلات مش محفوظة</span>}

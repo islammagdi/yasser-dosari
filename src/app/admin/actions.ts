@@ -16,8 +16,8 @@ import { CATEGORIES } from "@/lib/categories";
 import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
 import { surahsMentioned } from "@/lib/surahIndex";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
-import { fetchFromPlaylists, recordingFromTitle } from "@/lib/api/youtube";
-import type { Category, LectureType } from "@/types";
+import { fetchFromPlaylists, prayerLabel, recordingFromTitle } from "@/lib/api/youtube";
+import type { Category, LectureType, Prayer } from "@/types";
 
 export type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -166,6 +166,52 @@ export interface EntryPatch {
   hidden?: boolean;
   /** السور بإيدك؛ مصفوفة فاضية = نرجع نقرا من الوصف */
   surahs?: number[];
+  /** للفروض: الصلاة أو الصلوات اللي في التسجيل (اسم الفرض بيتبني منها) */
+  prayers?: Prayer[];
+  /** للتراويح: رقم الليلة */
+  night?: number | null;
+}
+
+/** تعديل تسجيل موجود في الكتالوج */
+/** بيطبّق تعديل على سطر في الكتالوج (من غير حفظ) */
+function patchEntry(videoId: string, e: CatalogEntry, patch: EntryPatch): CatalogEntry {
+  // تغيير القسم: نعيد قراءة العنوان الأصلي بقواعد القسم الجديد (التاريخ والصلاة ورقم الليلة)
+  const cls = patch.section ? parseSection(patch.section) : null;
+  if (cls && (cls.category !== e.category || cls.lectureType !== e.lectureType)) {
+    const r = recordingFromTitle(videoId, e.searchText || e.title || videoId, e.addedAt, cls);
+    if (r) {
+      const rebuilt = toEntry(r)[1];
+      if (isCustomKey(videoId)) {
+        delete rebuilt.imageUrl;
+        rebuilt.addedAt = e.addedAt;
+      }
+      e = { ...rebuilt, durationSec: e.durationSec, hidden: e.hidden };
+    }
+  }
+  const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? undefined : v);
+  e = {
+    ...e,
+    ...(patch.title !== undefined && { title: patch.title.trim() }),
+    ...(patch.subtitle !== undefined && { subtitle: patch.subtitle.trim() || undefined }),
+    ...(patch.hijriYear !== undefined && { hijriYear: num(patch.hijriYear) }),
+    ...(patch.hijriMonth !== undefined && { hijriMonth: num(patch.hijriMonth) }),
+    ...(patch.hijriDay !== undefined && { hijriDay: num(patch.hijriDay) }),
+    ...(patch.hidden !== undefined && { hidden: patch.hidden || undefined }),
+    ...(patch.surahs !== undefined && {
+      surahs: [...new Set(patch.surahs.filter((n) => n >= 1 && n <= 114))].sort((a, b) => a - b),
+    }),
+  };
+  if (e.surahs && !e.surahs.length) delete e.surahs;
+  if (patch.prayers?.length && e.category === "fard") {
+    const order: Prayer[] = ["fajr", "maghrib", "isha"];
+    const list = order.filter((p) => patch.prayers!.includes(p));
+    e = { ...e, prayer: list[0], prayerLabel: prayerLabel(list) };
+  }
+  if (patch.night !== undefined && e.category === "taraweeh") {
+    const n = num(patch.night);
+    e = { ...e, night: n && n >= 1 && n <= 30 ? n : undefined };
+  }
+  return e;
 }
 
 /** تعديل تسجيل موجود في الكتالوج */
@@ -173,40 +219,42 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
   try {
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
-    let e: CatalogEntry | undefined = items[videoId];
+    const e: CatalogEntry | undefined = items[videoId];
     if (!e) return { ok: false, message: "التسجيل غير موجود في الكتالوج" };
-
-    // تغيير القسم: نعيد قراءة العنوان الأصلي بقواعد القسم الجديد (التاريخ والصلاة ورقم الليلة)
-    const cls = patch.section ? parseSection(patch.section) : null;
-    if (cls && (cls.category !== e.category || cls.lectureType !== e.lectureType)) {
-      const r = recordingFromTitle(videoId, e.searchText || e.title || videoId, e.addedAt, cls);
-      if (r) {
-        const rebuilt = toEntry(r)[1];
-        if (isCustomKey(videoId)) {
-          delete rebuilt.imageUrl;
-          rebuilt.addedAt = e.addedAt;
-        }
-        e = { ...rebuilt, durationSec: e.durationSec, hidden: e.hidden };
-      }
-    }
-    const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? undefined : v);
-    e = {
-      ...e,
-      ...(patch.title !== undefined && { title: patch.title.trim() }),
-      ...(patch.subtitle !== undefined && { subtitle: patch.subtitle.trim() || undefined }),
-      ...(patch.hijriYear !== undefined && { hijriYear: num(patch.hijriYear) }),
-      ...(patch.hijriMonth !== undefined && { hijriMonth: num(patch.hijriMonth) }),
-      ...(patch.hijriDay !== undefined && { hijriDay: num(patch.hijriDay) }),
-      ...(patch.hidden !== undefined && { hidden: patch.hidden || undefined }),
-      ...(patch.surahs !== undefined && {
-        surahs: [...new Set(patch.surahs.filter((n) => n >= 1 && n <= 114))].sort((a, b) => a - b),
-      }),
-    };
-    if (e.surahs && !e.surahs.length) delete e.surahs;
-    items[videoId] = e;
+    items[videoId] = patchEntry(videoId, e, patch);
     await saveCatalog(items);
     refreshCatalog();
     return { ok: true, message: "تم الحفظ" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * تصنيف تسجيل مستني (أو اترفع دلوقتي) وحفظ حقوله في خطوة واحدة (نسخة احتياطية واحدة بدل كذا).
+ * العنوان الأصلي بيتقري الأول (التاريخ والصلاة والليلة)، وبعدين الحقول اللي اتكتبت بإيدك بتغلب عليه.
+ */
+export async function classifyWith(videoId: string, patch: EntryPatch & { section: string }, sourceTitle?: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    if (items[videoId]) return updateEntry(videoId, patch);
+    const meta = (await adminManifest())[videoId];
+    const cls = parseSection(patch.section);
+    if (!cls) return { ok: false, message: "اختر القسم" };
+    const title = (sourceTitle || meta?.title || patch.title || "").trim() || videoId;
+    const r = recordingFromTitle(videoId, title, meta?.uploadedAt, cls);
+    if (!r) return { ok: false, message: "تعذّر قراءة العنوان" };
+    const [, entry] = toEntry(r);
+    if (isCustomKey(videoId)) {
+      // تسجيل خاص: من غير صورة يوتيوب، وتاريخ الإضافة = دلوقتي عشان يظهر كجديد
+      delete entry.imageUrl;
+      entry.addedAt = new Date().toISOString();
+    }
+    items[videoId] = patchEntry(videoId, { ...entry, durationSec: meta?.duration }, { ...patch, section: undefined });
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: patch.hidden ? "اتصنّف ومخفي" : "اتصنّف، وظاهر على الموقع" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }

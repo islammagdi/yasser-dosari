@@ -20,7 +20,6 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       title: "المحتوى",
       items: [
         { href: "/admin/recordings", label: "التسجيلات", badge: pending },
-        { href: "/admin/upload", label: "رفع تسجيل" },
         { href: "/admin/clips", label: "المقتطفات" },
         { href: "/admin/downloads", label: "للتحميل", badge: toDownload },
         { href: "/admin/surahs", label: "ربط السور" },
