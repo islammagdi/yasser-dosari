@@ -51,12 +51,20 @@ const load = cache(async (y: string, n: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await load(params.year, params.night);
   if (!data) return {};
-  const { t, toArabicDigits } = pageL(params);
-  const title = t("ليلة {n} رمضان {y} هـ", { n: toArabicDigits(data.night), y: toArabicDigits(data.year) });
-  return pageMeta(params, `/nights/${data.year}/${data.night}`, {
-    title,
-    description: t("تلاوات الشيخ ياسر الدوسري في ليلة {n} رمضان من المسجد الحرام", { n: toArabicDigits(data.night) }),
-  });
+  const { t, toArabicDigits, surahTitle, comma } = pageL(params);
+  const n = toArabicDigits(data.night);
+  const y = toArabicDigits(data.year);
+  // الناس بتدوّر «تراويح ياسر الدوسري ليلة ٢٧» و«تهجد ليلة ٢٧»: الكلمتين في العنوان
+  const title = t("تراويح وتهجد ياسر الدوسري ليلة {n} رمضان {y} هـ | بدون إعلانات", { n, y });
+  const surahs = [...new Set(data.recs.flatMap((r) => surahsMentioned(r)))].slice(0, 4).map((s) => surahTitle(s));
+  const description = [
+    t("تلاوات الشيخ ياسر الدوسري في ليلة {n} رمضان من المسجد الحرام", { n }),
+    surahs.length ? surahs.join(comma) : "",
+  ]
+    .filter(Boolean)
+    .join(t("، "));
+  const meta = pageMeta(params, `/nights/${data.year}/${data.night}`, { description });
+  return { ...meta, title: { absolute: title } };
 }
 
 export default async function NightPage({ params }: Props) {

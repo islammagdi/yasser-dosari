@@ -41,27 +41,61 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = pageL(params);
   const name = l.surahName(n);
   const { prayers } = split((await surahIndex()).get(n) ?? []);
-  const title = l.t("سورة {s} بصوت الشيخ ياسر الدوسري", { s: name });
+  // الكلمات اللي الناس بتدوّر بيها فعلًا (من Search Console): «سورة البقرة ياسر الدوسري مكتوبة» و«بدون اعلانات»
+  const title = l.t("سورة {s} بصوت ياسر الدوسري مكتوبة | استماع بدون إعلانات", { s: name });
   const description = prayers.length
-    ? l.t("استمع إلى سورة {s} كاملة بصوت الشيخ ياسر الدوسري، و{n} تلاوة منها في صلوات المسجد الحرام.", { s: name, n: l.toArabicDigits(prayers.length) })
-    : l.t("استمع إلى سورة {s} كاملة بصوت الشيخ ياسر الدوسري.", { s: name });
-  return pageMeta(params, `/surah/${n}`, {
-    title,
+    ? l.t("استمع إلى سورة {s} كاملة بصوت الشيخ ياسر الدوسري مع النص مكتوبًا آية بآية، و{n} تلاوة منها في صلوات المسجد الحرام. بدون إعلانات.", {
+        s: name,
+        n: l.toArabicDigits(prayers.length),
+      })
+    : l.t("استمع إلى سورة {s} كاملة بصوت الشيخ ياسر الدوسري مع النص مكتوبًا آية بآية. بدون إعلانات.", { s: name });
+  const meta = pageMeta(params, `/surah/${n}`, {
     description,
     // لازم الصورة هنا كمان: openGraph في الصفحة بيستبدل بتاع الـ layout كله
     openGraph: { title, description, url: `${siteUrl}${l.href(`/surah/${n}`)}`, images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
   });
+  // العنوان كامل من غير «| الشيخ ياسر الدوسري» اللي بيتضاف لباقي الصفحات (الاسم فيه أصلًا)
+  return { ...meta, title: { absolute: title } };
 }
 
 export default async function SurahPage({ params }: Props) {
   const n = parse(params.n);
   if (!n) notFound();
-  const { t, surahName, surahTitle, toArabicDigits } = pageL(params);
+  const { t, surahName, surahTitle, toArabicDigits, href } = pageL(params);
   const name = surahName(n);
   const { mushaf, prayers } = split((await surahIndex()).get(n) ?? []);
 
+  const url = `${siteUrl}${href(`/surah/${n}`)}`;
+  // بيانات منظّمة: الصفحة مجموعة تلاوات للسورة، ومسارها (الرئيسية ← السور ← السورة)
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: t("سورة {s} بصوت الشيخ ياسر الدوسري", { s: name }),
+        url,
+        inLanguage: params.lang === "en" ? "en" : "ar",
+        about: { "@type": "Thing", name: surahTitle(n) },
+        hasPart: [...mushaf, ...prayers].slice(0, 20).map((r) => ({
+          "@type": "AudioObject",
+          name: r.title,
+          url: `${siteUrl}${href(`/${r.category}/${encodeURIComponent(r.id)}`)}`,
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: t("الرئيسية"), item: `${siteUrl}${href("/")}` },
+          { "@type": "ListItem", position: 2, name: t("السور"), item: `${siteUrl}${href("/surah")}` },
+          { "@type": "ListItem", position: 3, name: surahTitle(n), item: url },
+        ],
+      },
+    ],
+  }).replace(/</g, "\\u003c");
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <div aria-hidden className="pattern-stars page-pattern" />
       <div className="flex flex-col gap-10">
         <header className="flex flex-col gap-3">
@@ -77,7 +111,7 @@ export default async function SurahPage({ params }: Props) {
               className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-[15px] font-semibold text-gold-soft transition-colors hover:border-gold/50"
             >
               
-              {t("اقرأ السورة")}
+              {t("اقرأ السورة مكتوبة")}
             </Link>
             {n > 1 && (
               <Link href={`/surah/${n - 1}`} className="inline-flex min-h-11 items-center rounded-full px-4 text-[15px] text-muted hover:text-text">
@@ -98,7 +132,7 @@ export default async function SurahPage({ params }: Props) {
           <section aria-labelledby="mushaf-title" className="flex flex-col gap-4">
             <h2 id="mushaf-title" className="px-1 font-display text-2xl font-bold text-gold-soft">
               
-              {t("التلاوة الكاملة من المصحف")}
+              {t("التلاوة الكاملة مع النص مكتوبًا")}
             </h2>
             <RecordingList items={mushaf} />
           </section>

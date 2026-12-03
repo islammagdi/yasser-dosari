@@ -11,11 +11,14 @@ import { RamadanSchedule, type ScheduleRow } from "@/components/RamadanSchedule"
 export const revalidate = 3600;
 
 export function generateMetadata({ params }: { params: LangParams }): Metadata {
-  const { t } = pageL(params);
-  return pageMeta(params, "/imamate/ramadan", {
-    title: t("جدول التراويح والتهجد"),
+  const { t, toArabicDigits } = pageL(params);
+  const h = hijriOf(new Date());
+  const year = toArabicDigits(h.m > 9 ? h.y + 1 : h.y);
+  const meta = pageMeta(params, "/imamate/ramadan", {
     description: t("الليالي اللي يؤم فيها الشيخ ياسر الدوسري التراويح والتهجد في المسجد الحرام، والجزء اللي هيصليه في كل ليلة."),
   });
+  // «جدول صلاة التراويح» + السنة: الكلمات اللي بتتدوّر قبل رمضان وفيه
+  return { ...meta, title: { absolute: t("جدول صلاة التراويح والتهجد {y} هـ | إمامة الشيخ ياسر الدوسري في الحرم", { y: year }) } };
 }
 
 export default async function RamadanSchedulePage() {
