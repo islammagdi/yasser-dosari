@@ -198,7 +198,7 @@ export default async function AdminStatusPage() {
         ))}
       </ul>
 
-      <section aria-labelledby="video-only-title" className="flex flex-col gap-3">
+      <section id="video-only" aria-labelledby="video-only-title" className="flex scroll-mt-20 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h2 id="video-only-title" className="font-display text-3xl font-bold">
             لسه فيديو {videoOnly.length > 0 && <span className="text-xl text-muted">({n(videoOnly.length)})</span>}

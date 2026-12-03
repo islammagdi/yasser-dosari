@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { SiteShell } from "@/components/SiteShell";
+import { fontVars } from "@/lib/fonts";
 import "../globals.css";
 
 // اللوحة متتعرضش في جوجل، وبالعربي دايمًا
@@ -8,12 +8,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#F4EEE1", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0D1512", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
+/**
+ * هيكل اللوحة: منفصل عن هيكل الموقع (مفيش هيدر ولا مشغّل ولا فوتر)، وغامق دايمًا بألوان تصميم رمضان.
+ */
 export default function AdminRoot({ children }: { children: React.ReactNode }) {
   return (
-    <SiteShell lang="ar">
-      <div className="flex flex-col gap-8">{children}</div>
-    </SiteShell>
+    <html lang="ar" dir="rtl" data-theme="dark" className={fontVars}>
+      <body>
+        <div aria-hidden className="ambient" />
+        {children}
+      </body>
+    </html>
   );
 }

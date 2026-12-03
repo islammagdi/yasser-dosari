@@ -19,7 +19,7 @@ function Submit() {
 export function LoginForm() {
   const [state, action] = useFormState(login, {});
   return (
-    <form action={action} className="glass-card flex flex-col gap-4 rounded-3xl p-6">
+    <form action={action} className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-6">
       <label className="flex flex-col gap-2 text-sm">
         كلمة المرور
         <input

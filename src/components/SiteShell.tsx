@@ -1,4 +1,3 @@
-import { Amiri, Amiri_Quran, Aref_Ruqaa, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -16,23 +15,16 @@ import { Analytics } from "@/components/Analytics";
 import { BackButton } from "@/components/BackButton";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf, makeL, type Lang } from "@/lib/i18n";
-
-// الخطوط بتتحمّل من موقعنا نفسه (next/font) بدل Google Fonts: مبتعطلش ظهور الصفحة، والنص بيظهر على طول
-// latin عشان النسخة الإنجليزي (IBM Plex و Amiri فيهم حروف لاتيني بنفس الروح)
-const amiri = Amiri({ subsets: ["arabic", "latin"], weight: ["400", "700"], display: "swap", variable: "--font-amiri" });
-const plex = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-plex" });
-// خطوط صفحات معيّنة: بتتحمّل بس في الصفحات اللي بتستخدمها
-const amiriQuran = Amiri_Quran({ subsets: ["arabic"], weight: "400", display: "swap", variable: "--font-amiri-quran", preload: false });
-const ruqaa = Aref_Ruqaa({ subsets: ["arabic"], weight: "700", display: "swap", variable: "--font-ruqaa", preload: false });
+import { fontVars } from "@/lib/fonts";
 
 /**
  * هيكل الصفحة كله (html و body والهيدر والمشغّل والفوتر).
- * بيستخدمه app/[lang]/layout.tsx (الموقع بالعربي والإنجليزي) و app/admin/layout.tsx (اللوحة، عربي دايمًا).
+ * بيستخدمه app/[lang]/layout.tsx (الموقع بالعربي والإنجليزي). اللوحة ليها هيكلها في app/admin/layout.tsx.
  */
 export function SiteShell({ lang, children }: { lang: Lang; children: React.ReactNode }) {
   const { t } = makeL(lang);
   return (
-    <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning className={`${amiri.variable} ${plex.variable} ${amiriQuran.variable} ${ruqaa.variable}`}>
+    <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning className={fontVars}>
       {/* eslint-disable-next-line @next/next/no-head-element -- ده الـ root layout (app router)، مش pages */}
       <head>
         {/* لازم يشتغل قبل أول رسم، عشان اللي اختار الغامق ميشوفش وميض فاتح */}
