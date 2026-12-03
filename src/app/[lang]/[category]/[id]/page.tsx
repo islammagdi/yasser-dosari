@@ -141,7 +141,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { recording: r, category } = data;
   const l = pageL(params);
   const description = describe(r, category, l);
-  const title = l.recTitle(r);
+  const title = seoTitle(r, l);
   // الرابط الأساسي من غير ?t= وغيره، عشان روابط "شارك من الدقيقة" متتحسبش صفحات مكررة
   return pageMeta(params, `/${r.category}/${encodeURIComponent(r.id)}`, {
     title,
@@ -152,9 +152,36 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-/** وصف الصفحة: السطر الوصفي + "الفروض بصوت الشيخ ياسر الدوسري" */
+/** السور اللي في التلاوة (أول اتنين)، لو اسمها مش في العنوان أصلًا */
+function surahsFor(r: Recording, l: L): string[] {
+  if (r.category === "mushaf") return [];
+  const title = l.recTitle(r);
+  return surahsMentioned(r)
+    .slice(0, 2)
+    .map((n) => l.surahTitle(n))
+    .filter((s) => !title.includes(s.replace(/^سورة |^Surah /, "")));
+}
+
+/**
+ * عنوان الصفحة في جوجل: اسم التلاوة + السورة، لأن الناس بتدوّر بالسورة:
+ * «صلاة العشاء، ١٤ جمادى الآخرة ١٤٤٨ هـ · سورة يوسف»
+ */
+function seoTitle(r: Recording, l: L): string {
+  const surahs = surahsFor(r, l);
+  return surahs.length ? `${l.recTitle(r)} · ${surahs.join(l.comma)}` : l.recTitle(r);
+}
+
+/** وصف الصفحة: السطر الوصفي + السور + "الفروض من المسجد الحرام بصوت الشيخ ياسر الدوسري" */
 function describe(r: Recording, category: CategoryInfo, l: L): string {
-  return [l.recSubtitle(r), l.t("{x} بصوت الشيخ ياسر الدوسري", { x: l.t(category.title) })].filter(Boolean).join(l.comma);
+  const surahs = surahsFor(r, l);
+  return [
+    l.recSubtitle(r),
+    surahs.length ? surahs.join(l.comma) : "",
+    l.t("{x} بصوت الشيخ ياسر الدوسري", { x: l.t(category.title) }),
+    l.t("استماع بدون إعلانات."),
+  ]
+    .filter(Boolean)
+    .join(l.comma);
 }
 
 export default async function RecordingPage({ params }: Props) {

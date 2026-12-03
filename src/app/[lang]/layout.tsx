@@ -20,6 +20,7 @@ export function generateMetadata({ params }: { params: { lang: string } }): Meta
     verification: { google: "v3IbwRUUCDYnfZeFGobAaK9OaY84KwW2vUGszuFRF2E" },
     title: { default: t("الشيخ ياسر الدوسري"), template: `%s | ${t("الشيخ ياسر الدوسري")}` },
     description: t("تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة."),
+    keywords: ["ياسر الدوسري", "الشيخ ياسر الدوسري", "تلاوات ياسر الدوسري", "ياسر الدوسري mp3", "تراويح ياسر الدوسري", "Yasser Al-Dosari"],
     applicationName: t("ياسر الدوسري"),
     appleWebApp: { capable: true, title: t("ياسر الدوسري"), statusBarStyle: "black-translucent" },
     manifest: lang === "en" ? "/manifest-en.webmanifest" : "/manifest.webmanifest",
@@ -56,7 +57,13 @@ function siteJsonLd(lang: Lang) {
     url: home,
     inLanguage: lang,
     description: t("تلاوات الشيخ ياسر الدوسري من المسجد الحرام أولًا بأول، والمصحف كاملًا بصوته، مع ورد يومي وجدول الإمامة."),
-    about: { "@type": "Person", name: t("الشيخ ياسر الدوسري"), jobTitle: t("إمام وخطيب المسجد الحرام") },
+    about: {
+      "@type": "Person",
+      name: t("الشيخ ياسر الدوسري"),
+      alternateName: ["ياسر الدوسري", "ياسر بن راشد الدوسري", "د. ياسر الدوسري", "Yasser Al-Dosari", "Yasser Al-Dossary", "Yasser Aldosari"],
+      jobTitle: t("إمام وخطيب المسجد الحرام"),
+      worksFor: { "@type": "Place", name: t("المسجد الحرام") },
+    },
     potentialAction: {
       "@type": "SearchAction",
       target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}${lang === "en" ? "/en" : ""}/search?q={search_term_string}` },

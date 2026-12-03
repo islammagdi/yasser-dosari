@@ -29,8 +29,8 @@ export function generateMetadata({ params }: Props): Metadata {
   const { t, surahTitle } = pageL(params);
   const title = surahTitle(n);
   return pageMeta(params, `/quran/${n}`, {
-    title,
-    description: t("اقرأ {x} بالرسم العثماني، واستمع لها بصوت الشيخ ياسر الدوسري.", { x: title }),
+    title: t("{x} مكتوبة بالرسم العثماني مع الصوت", { x: title }),
+    description: t("اقرأ {x} مكتوبة بالرسم العثماني، واستمع لها بصوت الشيخ ياسر الدوسري. بدون إعلانات.", { x: title }),
   });
 }
 
