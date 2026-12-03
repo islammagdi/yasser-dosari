@@ -88,6 +88,15 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
     <div className="flex flex-col gap-16 sm:gap-24">
       <RamadanHero year={year} tonight={tonight} preview={preview} latest={latest} imamate={imamate} now={now} />
 
+      {/* ---------- جملة كبيرة: بعد الهيرو على طول ---------- */}
+      <section className="py-2 text-center sm:py-6">
+        <p className="mx-auto max-w-[880px] heading-4 sm:heading-2 sm:leading-[1.4]">
+          {t("ثلاثون ليلة من المسجد الحرام،")}
+          <br />
+          <span className="text-fg/30">{t("كل ليلة محفوظة لتعود إليها بعد رمضان.")}</span>
+        </p>
+      </section>
+
       {/* ---------- بانر ختمة رمضان ---------- */}
       <RamadanKhatma items={wirdItems} year={year} tonight={tonight} />
 
@@ -204,15 +213,6 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
           </ul>
         </section>
       )}
-
-      {/* ---------- جملة كبيرة ---------- */}
-      <section className="py-6 text-center sm:py-12">
-        <p className="mx-auto max-w-[880px] heading-4 sm:heading-2 sm:leading-[1.4]">
-          {t("ثلاثون ليلة من المسجد الحرام،")}
-          <br />
-          <span className="text-fg/30">{t("كل ليلة محفوظة لتعود إليها بعد رمضان.")}</span>
-        </p>
-      </section>
 
       {/* ---------- باقي الموقع ---------- */}
       {stats.length > 0 && (
