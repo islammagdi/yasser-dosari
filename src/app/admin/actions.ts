@@ -15,6 +15,7 @@ import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
 import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
 import { surahsMentioned } from "@/lib/surahIndex";
+import { normalizeRecording } from "@/lib/labels";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
 import { fetchFromPlaylists, prayerLabel, recordingFromTitle } from "@/lib/api/youtube";
 import type { Category, LectureType, Prayer } from "@/types";
@@ -451,12 +452,14 @@ export async function removeDailyPeriod(periodId: string): Promise<ActionResult>
 
 // ---------- الإشعارات ----------
 
-export async function sendPush(title: string, body: string, url: string): Promise<ActionResult> {
+export async function sendPush(title: string, body: string, url: string, en?: { title: string; body: string }): Promise<ActionResult> {
   try {
     await assertAdmin();
     if (!title.trim() || !body.trim()) return { ok: false, message: "اكتب العنوان والنص" };
     const path = url.trim() ? (url.trim().startsWith("/") ? url.trim() : new URL(url.trim()).pathname) : "/";
-    const r = await broadcast("recitations", { title: title.trim(), body: body.trim(), url: path });
+    // الإنجليزي اختياري: لو ناقص، المشتركين الإنجليزي بيوصلهم العربي
+    const english = en?.title.trim() && en.body.trim() ? { title: en.title.trim(), body: en.body.trim() } : undefined;
+    const r = await broadcast("recitations", { title: title.trim(), body: body.trim(), url: path, en: english });
     return {
       ok: true,
       message: `تم الإرسال إلى ${r.sent} جهاز${r.removed ? `، وحذف ${r.removed} اشتراك منتهي` : ""}${r.failed ? `، وتعذّر ${r.failed}` : ""}.`,
@@ -686,11 +689,21 @@ export async function notifyNewUploads(ids: string[]): Promise<ActionResult> {
     const items = (await loadCatalog())?.items ?? {};
     const shown = ids.filter((id) => items[id] && !items[id].hidden);
     if (!shown.length) return { ok: true, message: "مفيش تسجيلات ظاهرة نبعت عنها" };
-    const first = items[shown[0]];
+    const first = normalizeRecording(fromEntry(shown[0], items[shown[0]]));
     const msg =
       shown.length === 1
-        ? { title: "تلاوة جديدة للشيخ ياسر الدوسري", body: first.title || first.prayerLabel || "", url: `/${first.category}/${shown[0]}` }
-        : { title: "تلاوات جديدة للشيخ ياسر الدوسري", body: `اتضافت ${shown.length.toLocaleString("ar-EG")} تلاوات جديدة`, url: "/" };
+        ? {
+            title: "تلاوة جديدة للشيخ ياسر الدوسري",
+            body: first.title || first.prayerLabel || "",
+            url: `/${first.category}/${first.id}`,
+            en: { title: "New recitation by Sheikh Yasser Al-Dosari", body: first.titleEn || first.title || "" },
+          }
+        : {
+            title: "تلاوات جديدة للشيخ ياسر الدوسري",
+            body: `اتضافت ${shown.length.toLocaleString("ar-EG")} تلاوات جديدة`,
+            url: "/",
+            en: { title: "New recitations by Sheikh Yasser Al-Dosari", body: `${shown.length} new recitations were added` },
+          };
     const r = await broadcast("recitations", msg);
     return { ok: true, message: `اتبعت الإشعار لـ ${r.sent} مشترك` };
   } catch (err) {
@@ -776,6 +789,7 @@ export async function saveClip(input: ClipInput & { id: string; videoKey: string
       const r = await broadcast("recitations", {
         title: "مقتطف جديد للشيخ ياسر الدوسري",
         body: clip.title,
+        en: { title: "New clip from Sheikh Yasser Al-Dosari", body: clip.title },
         url: `/clips?c=${clip.id}`,
         // غلاف المقطع كصورة كبيرة في الإشعار
         image: clipFileUrl(clip.posterKey),

@@ -5,7 +5,7 @@ import { saveSubscription, validSubscription } from "@/lib/push/server";
 export async function POST(req: Request) {
   const text = await req.text();
   if (text.length > 5000) return NextResponse.json({ error: "too large" }, { status: 413 });
-  let body: { subscription?: unknown; topics?: { recitations?: boolean; imamate?: boolean } };
+  let body: { subscription?: unknown; topics?: { recitations?: boolean; imamate?: boolean }; lang?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
@@ -15,6 +15,6 @@ export async function POST(req: Request) {
   await saveSubscription(body.subscription, {
     recitations: body.topics?.recitations !== false,
     imamate: body.topics?.imamate === true,
-  });
+  }, body.lang === "en" ? "en" : "ar");
   return NextResponse.json({ ok: true });
 }

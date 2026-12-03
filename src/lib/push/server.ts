@@ -16,8 +16,12 @@ export interface StoredSub {
   subscription: webpush.PushSubscription;
   /** الأنواع اللي الجهاز مشترك فيها */
   topics: { recitations?: boolean; imamate?: boolean };
+  /** لغة الموقع وقت الاشتراك (الاشتراكات القديمة من غيرها = عربي) */
+  lang?: PushLang;
   createdAt: string;
 }
+
+export type PushLang = "ar" | "en";
 
 export interface PushMessage {
   title: string;
@@ -25,12 +29,23 @@ export interface PushMessage {
   url?: string;
   /** صورة كبيرة بتظهر لما الإشعار يتفتح (أندرويد وويندوز). من غيرها: صورة الموقع */
   image?: string;
+  /**
+   * النسخة الإنجليزي للمشتركين من الموقع الإنجليزي. من غيرها بيوصلهم العربي.
+   * url: لو مش مكتوب، بيبقى نفس الرابط تحت /en
+   */
+  en?: { title: string; body: string; url?: string };
 }
+
+/** «/fard/x» ← «/en/fard/x»، والروابط الخارجية زي ما هي */
+export const enUrl = (url = "/") => (url.startsWith("/") && !url.startsWith("/en") ? `/en${url === "/" ? "" : url}` : url);
 
 /** صورة الإشعار الافتراضية: صورة الشيخ واسمه (نفس صورة مشاركة الموقع) */
 const DEFAULT_IMAGE = "/og.jpg";
 
-const keyFor = (endpoint: string) => `${PREFIX}${createHash("sha256").update(endpoint).digest("hex").slice(0, 40)}.json`;
+/** المشتركين الإنجليزي ملفاتهم بتخلص بـ .en.json: كده نعدّهم ونبعتلهم من غير ما نفتح كل ملف */
+const hashOf = (endpoint: string) => createHash("sha256").update(endpoint).digest("hex").slice(0, 40);
+const keyFor = (endpoint: string, lang: PushLang = "ar") => `${PREFIX}${hashOf(endpoint)}${lang === "en" ? ".en" : ""}.json`;
+const isEnKey = (key: string) => key.endsWith(".en.json");
 
 /** خدمات الإشعارات المعروفة بس (جوجل، موزيلا، أبل، مايكروسوفت) */
 export function validSubscription(s: unknown): s is webpush.PushSubscription {
@@ -44,16 +59,49 @@ export function validSubscription(s: unknown): s is webpush.PushSubscription {
   }
 }
 
-export async function saveSubscription(sub: webpush.PushSubscription, topics: StoredSub["topics"]) {
-  await putJson(keyFor(sub.endpoint), { subscription: sub, topics, createdAt: new Date().toISOString() } satisfies StoredSub);
+export async function saveSubscription(sub: webpush.PushSubscription, topics: StoredSub["topics"], lang: PushLang = "ar") {
+  await putJson(keyFor(sub.endpoint, lang), { subscription: sub, topics, lang, createdAt: new Date().toISOString() } satisfies StoredSub);
+  // لو الجهاز كان مشترك باللغة التانية، نشيل الملف القديم عشان الإشعار ميوصلش مرتين
+  await deleteKey(keyFor(sub.endpoint, lang === "en" ? "ar" : "en"));
 }
 
 export async function deleteSubscription(endpoint: string) {
-  await deleteKey(keyFor(endpoint));
+  await Promise.all([deleteKey(keyFor(endpoint, "ar")), deleteKey(keyFor(endpoint, "en"))]);
 }
 
 export async function countSubscriptions(): Promise<number> {
   return (await listKeys(PREFIX)).length;
+}
+
+/** عدد المشتركين بكل لغة */
+export async function countSubscriptionsByLang(): Promise<Record<PushLang, number>> {
+  const keys = await listKeys(PREFIX);
+  const en = keys.filter(isEnKey).length;
+  return { ar: keys.length - en, en };
+}
+
+// ---------- سجل الإشعارات ----------
+// آخر ٣٠ إشعار اتبعت (من اللوحة أو أوتوماتيك)، عشان صفحة الإشعارات تعرضهم.
+const HISTORY_KEY = "push/history.json";
+export interface PushLog {
+  title: string;
+  body: string;
+  url?: string;
+  sent: number;
+  at: string;
+}
+
+export async function pushHistory(): Promise<PushLog[]> {
+  return (await getFresh<PushLog[]>(HISTORY_KEY).catch(() => null)) ?? [];
+}
+
+async function logPush(entry: PushLog) {
+  try {
+    const list = await pushHistory();
+    await putJson(HISTORY_KEY, [entry, ...list].slice(0, 30));
+  } catch {
+    /* السجل مش مهم لدرجة إنه يوقف الإرسال */
+  }
 }
 
 let configured = false;
@@ -70,7 +118,10 @@ function configure() {
 export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
   configure();
   const keys = await listKeys(PREFIX);
-  const payload = JSON.stringify({ ...msg, image: msg.image || DEFAULT_IMAGE });
+  const { en, ...ar } = msg;
+  const payload = JSON.stringify({ ...ar, image: msg.image || DEFAULT_IMAGE, lang: "ar" });
+  // المشترك الإنجليزي: النسخة الإنجليزي لو موجودة، وإلا العربي
+  const payloadEn = en ? JSON.stringify({ ...ar, title: en.title, body: en.body, url: en.url ?? enUrl(msg.url), image: msg.image || DEFAULT_IMAGE, lang: "en" }) : payload;
   let sent = 0;
   let removed = 0;
   let failed = 0;
@@ -85,7 +136,7 @@ export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessa
         if (!s?.subscription) return;
         try {
           // high: بيوصل على طول حتى لو الموبايل في وضع توفير البطارية (Doze)، بدل ما يستنى لحد ما يصحى
-          await webpush.sendNotification(s.subscription, payload, { TTL: 60 * 60 * 24, urgency: "high" });
+          await webpush.sendNotification(s.subscription, isEnKey(key) ? payloadEn : payload, { TTL: 60 * 60 * 24, urgency: "high" });
           sent++;
         } catch (err) {
           const code = (err as { statusCode?: number }).statusCode;
@@ -97,6 +148,7 @@ export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessa
       }),
     );
   }
+  await logPush({ title: msg.title, body: msg.body, url: msg.url, sent, at: new Date().toISOString() });
   return { sent, removed, failed };
 }
 
@@ -266,6 +318,11 @@ export async function sendDueImamateAlerts(now = new Date()): Promise<{ slot?: s
     title: `بدأت ${prayerTitle(slot.prayer)} بإمامة الشيخ ياسر الدوسري`,
     body: "تابع البث المباشر من المسجد الحرام الآن",
     url: MAKKAH_LIVE_URL,
+    en: {
+      title: `${prayerTitle(slot.prayer, "en")} led by Sheikh Yasser Al-Dosari has started`,
+      body: "Watch the live broadcast from Al-Masjid Al-Haram now",
+      url: MAKKAH_LIVE_URL,
+    },
   });
   return { slot: marker, ...result };
 }
@@ -300,6 +357,10 @@ export async function sendDueRamadanReminders(now = new Date()): Promise<{ slot?
     title: `الليلة ${night} من رمضان: الشيخ ياسر الدوسري يؤم ${prayerTitle(slot.prayer)}`,
     body: `بعد حوالي نص ساعة، الساعة ${time} بتوقيت مكة. وهيوصلك إشعار تاني برابط البث أول ما الصلاة تبدأ.`,
     url: "/imamate",
+    en: {
+      title: `Night ${slot.ramadanNight} of Ramadan: Sheikh Yasser Al-Dosari leads ${prayerTitle(slot.prayer, "en")}`,
+      body: `In about half an hour, at ${h % 12 || 12}:${m.toString().padStart(2, "0")} ${h < 12 ? "AM" : "PM"} Makkah time. You'll get another notification with the live link when the prayer starts.`,
+    },
   });
   return { slot: marker, ...result };
 }

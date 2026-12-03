@@ -37,7 +37,7 @@ export function ReportPlayer({ audioUrl, youtubeId, times }: { audioUrl?: string
             href={`https://youtu.be/${youtubeId}?t=${Math.max(0, t - 5)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-9 rounded-full border border-line-strong px-3 py-1.5 tabular-nums text-gold-soft hover:border-gold/50"
+            className="inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-[13px] tabular-nums text-gold-soft hover:border-gold/50"
           >
             من {formatDuration(t)}
           </a>
@@ -49,7 +49,7 @@ export function ReportPlayer({ audioUrl, youtubeId, times }: { audioUrl?: string
 
   return (
     <div className="flex flex-col gap-2">
-      <audio ref={audio} controls preload="none" src={audioUrl} className="h-10 w-full max-w-xl" aria-label="استماع للتلاوة" />
+      <audio ref={audio} controls preload="none" src={audioUrl} className="h-10 w-full max-w-xl [color-scheme:dark]" aria-label="استماع للتلاوة" />
       {unique.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {unique.map((t) => (
@@ -57,7 +57,7 @@ export function ReportPlayer({ audioUrl, youtubeId, times }: { audioUrl?: string
               key={t}
               type="button"
               onClick={() => playFrom(t)}
-              className="min-h-9 rounded-full border border-line-strong px-3 py-1.5 text-sm tabular-nums text-gold-soft hover:border-gold/50"
+              className="min-h-9 rounded-full border border-line-strong px-3 text-[13px] tabular-nums text-gold-soft hover:border-gold/50"
             >
               استمع من {formatDuration(t)}
             </button>
@@ -83,9 +83,9 @@ export function ResolveButton({ recordingId, count }: { recordingId: string; cou
         type="button"
         disabled={pending}
         onClick={() => run(() => resolveReports(recordingId))}
-        className="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-40"
+        className="min-h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-40"
       >
-        {pending ? "بيتمسح…" : count > 1 ? `اتحلّت (امسح ${count} بلاغات)` : "اتحلّت"}
+        {pending ? "بيتمسح…" : count > 1 ? `اتحلّت ✓ (${count.toLocaleString("ar-EG")})` : "اتحلّت ✓"}
       </button>
       {result && !result.ok && <span className="text-sm text-[#E5636B]">{result.message}</span>}
     </span>
@@ -100,7 +100,7 @@ export function DeleteReportButton({ reportKey }: { reportKey: string }) {
       disabled={pending}
       onClick={() => run(() => deleteReportAction(reportKey))}
       title={result && !result.ok ? result.message : undefined}
-      className="min-h-9 px-2 text-sm text-muted hover:text-text disabled:opacity-40"
+      className="min-h-8 px-2 text-xs text-muted underline-offset-4 hover:text-text hover:underline disabled:opacity-40"
     >
       {pending ? "…" : result && !result.ok ? "فشل، جرّب تاني" : "تجاهل"}
     </button>
