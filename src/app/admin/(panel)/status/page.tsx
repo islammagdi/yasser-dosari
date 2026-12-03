@@ -10,6 +10,8 @@ import { fetchYoutubeMushaf } from "@/lib/api/youtube";
 import { makkahToday } from "@/lib/imamate";
 import { countSubscriptions, countWirdReminders } from "@/lib/push/server";
 import { getCategory } from "@/lib/categories";
+import Link from "next/link";
+import { btnSec, card, PageHeader } from "../../ui";
 import { VideoOnlyList, type VideoOnlyItem } from "./VideoOnlyList";
 
 // الفحوصات بتكلّم يوتيوب و R2 وغيرهم، فممكن تاخد ثواني
@@ -164,52 +166,112 @@ export default async function AdminStatusPage() {
 
   const counts = { ok: 0, warn: 0, error: 0 };
   for (const c of checks) counts[c.level]++;
-  const icon = { ok: "✓", warn: "!", error: "✕" };
-  const color = { ok: "text-[#6FCF97] border-[#6FCF97]/40", warn: "text-gold border-gold/50", error: "text-[#E5636B] border-[#E5636B]/50" };
+  // مشاكل الأول، وبعدين الملاحظات
+  const order = { error: 0, warn: 1, ok: 2 };
+  const bad = checks.filter((c) => c.level !== "ok").sort((a, b) => order[a.level] - order[b.level]);
+  const good = checks.filter((c) => c.level === "ok");
+  const took = ((Date.now() - startedAt) / 1000).toLocaleString("ar-EG", { maximumFractionDigits: 1 });
+  const head = counts.error ? "#E5636B" : counts.warn ? "#E6B98C" : "#6FCF97";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-4xl font-bold">حالة الموقع</h1>
-        <p className="text-muted">
-          {counts.error ? `${counts.error} مشكلة تحتاج حل` : counts.warn ? "كل حاجة شغالة، وفيه ملاحظات" : "كل حاجة شغالة"} · الفحص خد{" "}
-          {((Date.now() - startedAt) / 1000).toFixed(1)} ثانية · اعمل refresh للصفحة علشان تفحص تاني
-        </p>
-      </div>
-      <ul className="flex flex-col gap-3">
-        {checks.map((c) => (
-          <li key={c.title} className="glass-card flex gap-4 rounded-2xl p-4">
-            <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg font-bold ${color[c.level]}`}>
-              {icon[c.level]}
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="font-semibold">
-                {c.title}
-                <span className="sr-only"> ({c.level === "ok" ? "سليم" : c.level === "warn" ? "تنبيه" : "مشكلة"})</span>
-              </p>
-              <p className="text-sm leading-6 text-muted">{c.message}</p>
-              {c.details?.map((d) => (
-                <p key={d} dir="auto" className="break-all text-xs leading-5 text-muted/80">
-                  {d}
-                </p>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-5">
+      <PageHeader title="حالة الموقع" sub="فحص سريع لكل حاجة الموقع معتمد عليها. لو فيه حاجة حمرا، ابدأ بيها.">
+        <a href="/admin/status" className={btnSec}>
+          افحص تاني
+        </a>
+      </PageHeader>
 
-      <section aria-labelledby="video-only-title" className="flex flex-col gap-3">
+      <div className={`${card} flex items-center gap-4 p-5`} style={{ background: `linear-gradient(135deg, ${head}1f, rgb(var(--c-surface)) 60%)` }}>
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-bold text-[#0D1512]" style={{ background: head }}>
+          {counts.error ? "!" : counts.warn ? "!" : "✓"}
+        </span>
+        <div className="flex flex-col">
+          <b className="text-lg sm:text-xl">
+            {n(counts.ok)} من {n(checks.length)} شغالين
+            {counts.error ? `، ${n(counts.error)} فيهم مشكلة` : ""}
+            {counts.warn ? `، ${n(counts.warn)} محتاجين نظرة` : ""}
+          </b>
+          <span className="text-[13px] text-muted">الفحص خد {took} ثانية</span>
+        </div>
+      </div>
+
+      {bad.length > 0 && (
+        <ul className={`${card} overflow-hidden`}>
+          {bad.map((c) => (
+            <CheckRow key={c.title} c={c} />
+          ))}
+        </ul>
+      )}
+      {good.length > 0 && (
+        <>
+          <h2 className="mt-1 text-base font-bold">شغالين تمام</h2>
+          <ul className={`${card} overflow-hidden`}>
+            {good.map((c) => (
+              <CheckRow key={c.title} c={c} />
+            ))}
+          </ul>
+        </>
+      )}
+
+      <section id="video-only" aria-labelledby="video-only-title" className="flex scroll-mt-20 flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="video-only-title" className="font-display text-3xl font-bold">
-            لسه فيديو {videoOnly.length > 0 && <span className="text-xl text-muted">({n(videoOnly.length)})</span>}
+          <h2 id="video-only-title" className="text-xl font-bold">
+            لسه فيديو {videoOnly.length > 0 && <span className="text-base font-normal text-muted">({n(videoOnly.length)})</span>}
           </h2>
-          <p className="text-sm leading-6 text-muted">
-            التسجيلات دي بتتشغّل من يوتيوب لأن ملهاش ملف صوت. انسخ روابطها أو نزّلها كملف txt، ونزّل الصوت بتاعها هي بس (مثلًا yt-dlp -a video-only.txt)،
-            وبعدين ارفعها بنفس الطريقة اللي بتحوّل بيها الفيديوهات لصوت.
+          <p className="text-[13px] leading-6 text-muted">
+            التسجيلات دي بتتشغّل من يوتيوب لأن ملهاش ملف صوت. انسخ روابطها أو نزّلها كملف txt، ونزّل الصوت بتاعها هي بس (مثلًا yt-dlp -a video-only.txt)، وبعدين ارفعها بنفس
+            الطريقة اللي بتحوّل بيها الفيديوهات لصوت.
           </p>
         </div>
         <VideoOnlyList items={videoOnly} />
       </section>
     </div>
+  );
+}
+
+const LEVEL = {
+  ok: { color: "#6FCF97", label: "شغال" },
+  warn: { color: "#E6B98C", label: "محتاج نظرة" },
+  error: { color: "#E5636B", label: "مشكلة" },
+} as const;
+
+/** الصفحة اللي تصلّح منها كل فحص */
+const FIX: Record<string, [string, string]> = {
+  "الكتالوج والتسجيلات": ["/admin/recordings?tab=pending", "التسجيلات"],
+  "جدول الإمامة": ["/admin/imamate", "جدول الإمامة"],
+  "تلاوة اليوم": ["/admin/daily", "تلاوة اليوم"],
+  "الإشعارات": ["/admin/notify", "الإشعارات"],
+};
+
+function CheckRow({ c }: { c: Check }) {
+  const lv = LEVEL[c.level];
+  const fix = c.level !== "ok" ? FIX[c.title] : undefined;
+  return (
+    <li className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 border-b border-line/70 px-4 py-3.5 last:border-0 sm:grid-cols-[14px_200px_minmax(0,1fr)_auto] sm:items-center">
+      <span aria-hidden className="mt-1.5 h-2.5 w-2.5 rounded-full sm:mt-0" style={{ background: lv.color, boxShadow: `0 0 0 4px ${lv.color}22` }} />
+      <b className="text-sm">
+        {c.title}
+        <span className="sr-only"> ({lv.label})</span>
+      </b>
+      <div className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-auto">
+        <span className="text-[13px]" style={{ color: c.level === "ok" ? "#C9D2CD" : lv.color }}>
+          {c.message}
+        </span>
+        {c.details?.map((d) => (
+          <span key={d} dir="auto" className="break-all text-xs leading-5 text-muted">
+            {d}
+          </span>
+        ))}
+      </div>
+      <span className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto">
+        {fix ? (
+          <Link href={fix[0]} className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-gold/60">
+            {fix[1]} ›
+          </Link>
+        ) : (
+          <span className="text-xs text-muted">{lv.label}</span>
+        )}
+      </span>
+    </li>
   );
 }

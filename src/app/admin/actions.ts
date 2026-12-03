@@ -15,9 +15,10 @@ import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
 import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry, type CatalogEntry } from "@/lib/admin/catalog";
 import { surahsMentioned } from "@/lib/surahIndex";
+import { normalizeRecording } from "@/lib/labels";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
-import { fetchFromPlaylists, recordingFromTitle } from "@/lib/api/youtube";
-import type { Category, LectureType } from "@/types";
+import { fetchFromPlaylists, prayerLabel, recordingFromTitle } from "@/lib/api/youtube";
+import type { Category, LectureType, Prayer, RecordingNightPart } from "@/types";
 
 export type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -108,11 +109,14 @@ export async function syncFromPlaylists(): Promise<ActionResult> {
   try {
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
+    // اللي اتمسح نهائيًا من اللوحة مش بيرجع تاني من البلاي ليستات
+    const { getFresh } = await import("@/lib/admin/r2");
+    const deleted = new Set((await getFresh<string[]>(DELETED_KEY)) ?? []);
     let added = 0;
     for (const cat of ["fard", "taraweeh", "lectures"] as const) {
       for (const r of await fetchFromPlaylists(cat)) {
         const [id, entry] = toEntry(r);
-        if (items[id]) continue;
+        if (items[id] || deleted.has(id)) continue;
         items[id] = entry;
         added++;
       }
@@ -166,10 +170,58 @@ export interface EntryPatch {
   hidden?: boolean;
   /** السور بإيدك؛ مصفوفة فاضية = نرجع نقرا من الوصف */
   surahs?: number[];
-  /** للتراويح: رقم الليلة، والصلاة والجزء (null = من جدول رمضان) */
+  /** للفروض: الصلاة أو الصلوات اللي في التسجيل (اسم الفرض بيتبني منها) */
+  prayers?: Prayer[];
+  /** للتراويح: رقم الليلة */
   night?: number | null;
-  nightPrayer?: string | null;
-  nightPart?: string | null;
+  /** للتراويح: التراويح ولا التهجد، وأنهي تسليمات (null = مش محدد) */
+  nightPrayer?: "taraweeh" | "tahajjud" | null;
+  nightPart?: RecordingNightPart | null;
+}
+
+/** بيطبّق تعديل على سطر في الكتالوج (من غير حفظ) */
+function patchEntry(videoId: string, e: CatalogEntry, patch: EntryPatch): CatalogEntry {
+  // تغيير القسم: نعيد قراءة العنوان الأصلي بقواعد القسم الجديد (التاريخ والصلاة ورقم الليلة)
+  const cls = patch.section ? parseSection(patch.section) : null;
+  if (cls && (cls.category !== e.category || cls.lectureType !== e.lectureType)) {
+    const r = recordingFromTitle(videoId, e.searchText || e.title || videoId, e.addedAt, cls);
+    if (r) {
+      const rebuilt = toEntry(r)[1];
+      if (isCustomKey(videoId)) {
+        delete rebuilt.imageUrl;
+        rebuilt.addedAt = e.addedAt;
+      }
+      e = { ...rebuilt, durationSec: e.durationSec, hidden: e.hidden };
+    }
+  }
+  const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? undefined : v);
+  e = {
+    ...e,
+    ...(patch.title !== undefined && { title: patch.title.trim() }),
+    ...(patch.subtitle !== undefined && { subtitle: patch.subtitle.trim() || undefined }),
+    ...(patch.hijriYear !== undefined && { hijriYear: num(patch.hijriYear) }),
+    ...(patch.hijriMonth !== undefined && { hijriMonth: num(patch.hijriMonth) }),
+    ...(patch.hijriDay !== undefined && { hijriDay: num(patch.hijriDay) }),
+    ...(patch.hidden !== undefined && { hidden: patch.hidden || undefined }),
+    ...(patch.surahs !== undefined && {
+      surahs: [...new Set(patch.surahs.filter((n) => n >= 1 && n <= 114))].sort((a, b) => a - b),
+    }),
+  };
+  if (e.surahs && !e.surahs.length) delete e.surahs;
+  if (patch.prayers?.length && e.category === "fard") {
+    const order: Prayer[] = ["fajr", "maghrib", "isha", "istisqa", "kusuf", "khusuf"];
+    const list = order.filter((p) => patch.prayers!.includes(p));
+    e = { ...e, prayer: list[0], prayerLabel: prayerLabel(list) };
+  }
+  if (patch.night !== undefined && e.category === "taraweeh") {
+    const n = num(patch.night);
+    e = { ...e, night: n && n >= 1 && n <= 30 ? n : undefined };
+  }
+  if (e.category === "taraweeh") {
+    if (patch.nightPrayer !== undefined) e = { ...e, nightPrayer: patch.nightPrayer === "taraweeh" || patch.nightPrayer === "tahajjud" ? patch.nightPrayer : undefined };
+    if (patch.nightPart !== undefined) e = { ...e, nightPart: patch.nightPart && ["first", "second", "last", "witr"].includes(patch.nightPart) ? patch.nightPart : undefined };
+  }
+  return e;
 }
 
 /** تعديل تسجيل موجود في الكتالوج */
@@ -177,48 +229,42 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
   try {
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
-    let e: CatalogEntry | undefined = items[videoId];
+    const e: CatalogEntry | undefined = items[videoId];
     if (!e) return { ok: false, message: "التسجيل غير موجود في الكتالوج" };
-
-    // تغيير القسم: نعيد قراءة العنوان الأصلي بقواعد القسم الجديد (التاريخ والصلاة ورقم الليلة)
-    const cls = patch.section ? parseSection(patch.section) : null;
-    if (cls && (cls.category !== e.category || cls.lectureType !== e.lectureType)) {
-      const r = recordingFromTitle(videoId, e.searchText || e.title || videoId, e.addedAt, cls);
-      if (r) {
-        const rebuilt = toEntry(r)[1];
-        if (isCustomKey(videoId)) {
-          delete rebuilt.imageUrl;
-          rebuilt.addedAt = e.addedAt;
-        }
-        e = { ...rebuilt, durationSec: e.durationSec, hidden: e.hidden };
-      }
-    }
-    const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? undefined : v);
-    e = {
-      ...e,
-      ...(patch.title !== undefined && { title: patch.title.trim() }),
-      ...(patch.subtitle !== undefined && { subtitle: patch.subtitle.trim() || undefined }),
-      ...(patch.hijriYear !== undefined && { hijriYear: num(patch.hijriYear) }),
-      ...(patch.hijriMonth !== undefined && { hijriMonth: num(patch.hijriMonth) }),
-      ...(patch.hijriDay !== undefined && { hijriDay: num(patch.hijriDay) }),
-      ...(patch.hidden !== undefined && { hidden: patch.hidden || undefined }),
-      ...(patch.surahs !== undefined && {
-        surahs: [...new Set(patch.surahs.filter((n) => n >= 1 && n <= 114))].sort((a, b) => a - b),
-      }),
-    };
-    if (e.surahs && !e.surahs.length) delete e.surahs;
-    if (patch.night !== undefined) {
-      const n = num(patch.night);
-      e.night = n && n >= 1 && n <= 30 ? n : undefined;
-    }
-    if (patch.nightPrayer !== undefined)
-      e.nightPrayer = patch.nightPrayer === "taraweeh" || patch.nightPrayer === "tahajjud" ? patch.nightPrayer : undefined;
-    if (patch.nightPart !== undefined)
-      e.nightPart = ["first", "second", "last", "witr"].includes(patch.nightPart ?? "") ? (patch.nightPart as CatalogEntry["nightPart"]) : undefined;
-    items[videoId] = e;
+    items[videoId] = patchEntry(videoId, e, patch);
     await saveCatalog(items);
     refreshCatalog();
     return { ok: true, message: "تم الحفظ" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * تصنيف تسجيل مستني (أو اترفع دلوقتي) وحفظ حقوله في خطوة واحدة (نسخة احتياطية واحدة بدل كذا).
+ * العنوان الأصلي بيتقري الأول (التاريخ والصلاة والليلة)، وبعدين الحقول اللي اتكتبت بإيدك بتغلب عليه.
+ */
+export async function classifyWith(videoId: string, patch: EntryPatch & { section: string }, sourceTitle?: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    if (items[videoId]) return updateEntry(videoId, patch);
+    const meta = (await adminManifest())[videoId];
+    const cls = parseSection(patch.section);
+    if (!cls) return { ok: false, message: "اختر القسم" };
+    const title = (sourceTitle || meta?.title || patch.title || "").trim() || videoId;
+    const r = recordingFromTitle(videoId, title, meta?.uploadedAt, cls);
+    if (!r) return { ok: false, message: "تعذّر قراءة العنوان" };
+    const [, entry] = toEntry(r);
+    if (isCustomKey(videoId)) {
+      // تسجيل خاص: من غير صورة يوتيوب، وتاريخ الإضافة = دلوقتي عشان يظهر كجديد
+      delete entry.imageUrl;
+      entry.addedAt = new Date().toISOString();
+    }
+    items[videoId] = patchEntry(videoId, { ...entry, durationSec: meta?.duration }, { ...patch, section: undefined });
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: patch.hidden ? "اتصنّف ومخفي" : "اتصنّف، وظاهر على الموقع" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
@@ -415,12 +461,14 @@ export async function removeDailyPeriod(periodId: string): Promise<ActionResult>
 
 // ---------- الإشعارات ----------
 
-export async function sendPush(title: string, body: string, url: string): Promise<ActionResult> {
+export async function sendPush(title: string, body: string, url: string, en?: { title: string; body: string }): Promise<ActionResult> {
   try {
     await assertAdmin();
     if (!title.trim() || !body.trim()) return { ok: false, message: "اكتب العنوان والنص" };
     const path = url.trim() ? (url.trim().startsWith("/") ? url.trim() : new URL(url.trim()).pathname) : "/";
-    const r = await broadcast("recitations", { title: title.trim(), body: body.trim(), url: path });
+    // الإنجليزي اختياري: لو ناقص، المشتركين الإنجليزي بيوصلهم العربي
+    const english = en?.title.trim() && en.body.trim() ? { title: en.title.trim(), body: en.body.trim() } : undefined;
+    const r = await broadcast("recitations", { title: title.trim(), body: body.trim(), url: path, en: english });
     return {
       ok: true,
       message: `تم الإرسال إلى ${r.sent} جهاز${r.removed ? `، وحذف ${r.removed} اشتراك منتهي` : ""}${r.failed ? `، وتعذّر ${r.failed}` : ""}.`,
@@ -431,6 +479,64 @@ export async function sendPush(title: string, body: string, url: string): Promis
 }
 
 // ---------- النسخ الاحتياطية ----------
+
+export interface BackupDiff {
+  /** هيتشال لو استرجعت (اتضاف بعد النسخة دي) */
+  removed: string[];
+  /** هيرجع لو استرجعت (اتشال بعد النسخة دي) */
+  restored: string[];
+  /** هيرجع لشكله القديم */
+  changed: string[];
+  /** عدد كل نوع قبل ما نقصّ القايمة */
+  counts: { removed: number; restored: number; changed: number };
+}
+
+/** الفرق بين نسخة احتياطية والشكل الحالي: إيه اللي هيتغير لو استرجعتها */
+export async function backupDiff(name: string, key: string): Promise<{ ok: true; diff: BackupDiff } | { ok: false; message: string }> {
+  try {
+    await assertAdmin();
+    if (!(name in BACKUP_FILES) || !key.startsWith(`admin/backups/${name}/`)) return { ok: false, message: "نسخة غير صحيحة" };
+    const { getFresh } = await import("@/lib/admin/r2");
+    const [old, cur] = await Promise.all([getFresh<Record<string, unknown>>(key), getFresh<Record<string, unknown>>(BACKUP_FILES[name as BackupName].key)]);
+    if (!old) return { ok: false, message: "النسخة مش موجودة" };
+
+    // كل ملف بيتحوّل لـ «مفتاح ← (اسم يتقري، المحتوى)» عشان نقارن
+    type Row = [string, { label: string; json: string }];
+    const rows = (doc: Record<string, unknown> | null): Map<string, { label: string; json: string }> => {
+      const out: Row[] = [];
+      if (!doc) return new Map();
+      if (name === "catalog") {
+        for (const [id, e] of Object.entries((doc.items ?? {}) as Record<string, CatalogEntry>)) {
+          const r = normalizeRecording(fromEntry(id, e));
+          out.push([id, { label: `${r.title || r.prayerLabel || id}${e.hidden ? " (مخفي)" : ""}`, json: JSON.stringify(e) }]);
+        }
+      } else if (name === "imamate") {
+        for (const w of (doc.weeks ?? []) as { from: string }[]) out.push([`w${w.from}`, { label: `فترة ${w.from}`, json: JSON.stringify(w) }]);
+        for (const f of (doc.fridays ?? []) as { date: string }[]) out.push([`f${f.date}`, { label: `جمعة ${f.date}`, json: JSON.stringify(f) }]);
+        for (const n of (doc.ramadan ?? []) as { year: number; night: number }[])
+          out.push([`r${n.year}-${n.night}`, { label: `ليلة ${n.night} رمضان ${n.year}`, json: JSON.stringify(n) }]);
+      } else {
+        for (const id of (doc.pool ?? []) as string[]) out.push([`p${id}`, { label: `في القائمة العامة: ${id}`, json: id }]);
+        for (const [d, id] of Object.entries((doc.pinned ?? {}) as Record<string, string>)) out.push([`d${d}`, { label: `مثبّتة يوم ${d}`, json: id }]);
+        for (const p of (doc.periods ?? []) as { id: string; from: string; to: string }[])
+          out.push([`f${p.id}`, { label: `فترة ${p.from} ← ${p.to}`, json: JSON.stringify(p) }]);
+      }
+      return new Map(out);
+    };
+    const a = rows(old);
+    const b = rows(cur);
+    const removed = [...b.keys()].filter((k) => !a.has(k)).map((k) => b.get(k)!.label);
+    const restored = [...a.keys()].filter((k) => !b.has(k)).map((k) => a.get(k)!.label);
+    const changed = [...a.keys()].filter((k) => b.has(k) && a.get(k)!.json !== b.get(k)!.json).map((k) => a.get(k)!.label);
+    const cut = (l: string[]) => l.slice(0, 25);
+    return {
+      ok: true,
+      diff: { removed: cut(removed), restored: cut(restored), changed: cut(changed), counts: { removed: removed.length, restored: restored.length, changed: changed.length } },
+    };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر قراءة النسخة" };
+  }
+}
 
 export async function restoreBackupAction(name: string, key: string): Promise<ActionResult> {
   try {
@@ -519,10 +625,6 @@ export async function registerUpload(input: {
   hijriDay?: number;
   hijriMonth?: number;
   hijriYear?: number;
-  /** للتراويح: رقم الليلة والصلاة والجزء */
-  night?: number;
-  nightPrayer?: string;
-  nightPart?: string;
 }): Promise<ActionResult> {
   try {
     await assertAdmin();
@@ -549,14 +651,10 @@ export async function registerUpload(input: {
       if (!r.ok) return { ok: false, message: `اترفع، بس التصنيف فشل: ${r.message}. صنّفه من صفحة التسجيلات.` };
       // الوصف والتاريخ اللي اتكتبوا بإيدك بيغلبوا على اللي اتقرا من العنوان
       const hasDate = input.hijriYear || input.hijriMonth || input.hijriDay;
-      const hasNight = input.night || input.nightPrayer || input.nightPart;
-      if (input.subtitle?.trim() || hasDate || hasNight) {
+      if (input.subtitle?.trim() || hasDate) {
         const u = await updateEntry(id, {
           ...(input.subtitle?.trim() && { subtitle: input.subtitle }),
           ...(hasDate && { hijriYear: input.hijriYear ?? null, hijriMonth: input.hijriMonth ?? null, hijriDay: input.hijriDay ?? null }),
-          ...(input.night && { night: input.night }),
-          ...(input.nightPrayer && { nightPrayer: input.nightPrayer }),
-          ...(input.nightPart && { nightPart: input.nightPart }),
         });
         if (!u.ok) return { ok: false, message: `اترفع واتصنّف، بس الوصف أو التاريخ محفظوش: ${u.message}` };
       }
@@ -644,6 +742,67 @@ export async function deletePendingMany(ids: string[]): Promise<ActionResult & {
   }
 }
 
+/** التسجيلات اللي اتمسحت نهائيًا (عشان «إضافة الناقص من البلاي ليستات» مترجعهاش) */
+const DELETED_KEY = "admin/deleted.json";
+
+/** إخفاء أو إظهار كذا تسجيل مرة واحدة */
+export async function setEntriesHidden(ids: string[], hidden: boolean): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    let n = 0;
+    for (const id of ids) {
+      if (!items[id] || !!items[id].hidden === hidden) continue;
+      items[id] = { ...items[id], hidden: hidden || undefined };
+      n++;
+    }
+    if (!n) return { ok: true, message: hidden ? "كلهم مخفيين أصلًا" : "كلهم ظاهرين أصلًا" };
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: `${hidden ? "اتخفى" : "ظهر"} ${n.toLocaleString("ar-EG")} تسجيل` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * مسح تسجيلات من الموقع نهائيًا: من الكتالوج والفهرس، وملفات الصوت والغلاف من R2.
+ * فيديوهات يوتيوب نفسها بتفضل على يوتيوب، بس مش هترجع للموقع.
+ */
+export async function deleteEntries(ids: string[]): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    if (!ids.length) return { ok: false, message: "مفيش تسجيلات محددة" };
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    const { deleteKey, getFresh, putJson } = await import("@/lib/admin/r2");
+    const manifest = (await getFresh<Record<string, { file?: string; image?: string }>>("manifest.json")) ?? {};
+    const files: string[] = [];
+    const gone: string[] = [];
+    for (const id of ids) {
+      if (!items[id]) continue;
+      delete items[id];
+      gone.push(id);
+      const m = manifest[id];
+      if (m) {
+        for (const k of [m.file, m.image]) if (k && DELETABLE.test(k) && !k.startsWith("admin/")) files.push(k);
+        delete manifest[id];
+      }
+    }
+    if (!gone.length) return { ok: false, message: "التسجيلات دي مش موجودة" };
+    // الكتالوج والفهرس الأول، والملفات بعدهم: لو المسح وقع في النص، الموقع مش هيشاور على ملف مش موجود
+    await saveCatalog(items);
+    await putJson("manifest.json", manifest);
+    const old = (await getFresh<string[]>(DELETED_KEY)) ?? [];
+    await putJson(DELETED_KEY, [...new Set([...old, ...gone.filter((id) => !isCustomKey(id))])]);
+    for (const k of files) await deleteKey(k).catch(() => undefined);
+    revalidateTag(MANIFEST_TAG);
+    refreshCatalog();
+    return { ok: true, message: gone.length === 1 ? "اتمسح نهائيًا" : `اتمسح ${gone.length.toLocaleString("ar-EG")} تسجيل نهائيًا` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر المسح" };
+  }
+}
+
 export async function deletePending(id: string): Promise<ActionResult> {
   return deletePendingMany([id]);
 }
@@ -658,11 +817,21 @@ export async function notifyNewUploads(ids: string[]): Promise<ActionResult> {
     const items = (await loadCatalog())?.items ?? {};
     const shown = ids.filter((id) => items[id] && !items[id].hidden);
     if (!shown.length) return { ok: true, message: "مفيش تسجيلات ظاهرة نبعت عنها" };
-    const first = items[shown[0]];
+    const first = normalizeRecording(fromEntry(shown[0], items[shown[0]]));
     const msg =
       shown.length === 1
-        ? { title: "تلاوة جديدة للشيخ ياسر الدوسري", body: first.title || first.prayerLabel || "", url: `/${first.category}/${shown[0]}` }
-        : { title: "تلاوات جديدة للشيخ ياسر الدوسري", body: `اتضافت ${shown.length.toLocaleString("ar-EG")} تلاوات جديدة`, url: "/" };
+        ? {
+            title: "تلاوة جديدة للشيخ ياسر الدوسري",
+            body: first.title || first.prayerLabel || "",
+            url: `/${first.category}/${first.id}`,
+            en: { title: "New recitation by Sheikh Yasser Al-Dosari", body: first.titleEn || first.title || "" },
+          }
+        : {
+            title: "تلاوات جديدة للشيخ ياسر الدوسري",
+            body: `اتضافت ${shown.length.toLocaleString("ar-EG")} تلاوات جديدة`,
+            url: "/",
+            en: { title: "New recitations by Sheikh Yasser Al-Dosari", body: `${shown.length} new recitations were added` },
+          };
     const r = await broadcast("recitations", msg);
     return { ok: true, message: `اتبعت الإشعار لـ ${r.sent} مشترك` };
   } catch (err) {
@@ -748,6 +917,7 @@ export async function saveClip(input: ClipInput & { id: string; videoKey: string
       const r = await broadcast("recitations", {
         title: "مقتطف جديد للشيخ ياسر الدوسري",
         body: clip.title,
+        en: { title: "New clip from Sheikh Yasser Al-Dosari", body: clip.title },
         url: `/clips?c=${clip.id}`,
         // غلاف المقطع كصورة كبيرة في الإشعار
         image: clipFileUrl(clip.posterKey),

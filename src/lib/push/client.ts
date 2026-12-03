@@ -14,6 +14,9 @@ function keyBytes(base64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+/** لغة الصفحة: الإشعارات بتوصل بيها */
+const siteLang = () => (document.documentElement.lang === "en" ? "en" : "ar");
+
 export async function pushState(): Promise<PushState> {
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   // الآيفون بيدعم الإشعارات بس للموقع المتثبّت على الشاشة الرئيسية
@@ -21,7 +24,28 @@ export async function pushState(): Promise<PushState> {
   if (Notification.permission === "denied") return "denied";
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
+  if (sub) syncLang(sub);
   return sub ? "on" : "off";
+}
+
+/**
+ * لو الزائر مشترك ولغة الصفحة غير اللغة اللي اتسجل بيها (أو اشترك قبل ما نحفظ اللغة)، بنبلغ السيرفر مرة واحدة،
+ * عشان الإشعارات توصله بلغة الموقع اللي بيستخدمه.
+ */
+const LANG_KEY = "yd-push-lang";
+function syncLang(sub: PushSubscription) {
+  try {
+    const lang = siteLang();
+    if (localStorage.getItem(LANG_KEY) === lang) return;
+    localStorage.setItem(LANG_KEY, lang);
+    fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang }),
+    }).catch(() => localStorage.removeItem(LANG_KEY));
+  } catch {
+    /* تجاهل */
+  }
 }
 
 export interface PushTopics {
@@ -66,7 +90,7 @@ export async function setPushTopics(topics: PushTopics): Promise<void> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), topics }),
+    body: JSON.stringify({ subscription: sub.toJSON(), topics, lang: siteLang() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
 }
@@ -81,10 +105,15 @@ export async function enablePush(): Promise<PushState> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics() }),
+    body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang: siteLang() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
   track({ type: "push_subscribe" });
+  try {
+    localStorage.setItem(LANG_KEY, siteLang());
+  } catch {
+    /* تجاهل */
+  }
   try {
     localStorage.setItem(TOPICS_KEY, JSON.stringify(pushTopics()));
   } catch {

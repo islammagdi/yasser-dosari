@@ -96,7 +96,7 @@ export function RamadanEditor({ initial }: { initial: RamadanNight[] }) {
       </label>
 
       {/* تعليم أكتر من ليلة مرة واحدة */}
-      <section className="glass-card flex flex-wrap items-end gap-3 rounded-3xl p-5 text-sm">
+      <section className="flex flex-wrap items-end gap-3 rounded-3xl border border-line bg-surface p-5 text-sm">
         <span className="w-full font-semibold text-gold-soft">تعليم سريع</span>
         <label className="flex flex-col gap-1">
           من ليلة
@@ -125,22 +125,22 @@ export function RamadanEditor({ initial }: { initial: RamadanNight[] }) {
       </section>
 
       {/* الجدول */}
-      <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[980px] text-sm">
+      <div className="overflow-x-auto rounded-3xl border border-line bg-surface px-2">
+        <table className="admin-table min-w-[980px]">
           <thead>
-            <tr className="bg-fg/5">
-              <th className="p-3 text-start">الليلة</th>
-              {COLS.map((c) => <th key={c.label} className="p-3 text-center font-semibold">{c.label}</th>)}
+            <tr>
+              <th>الليلة</th>
+              {COLS.map((c) => <th key={c.label} className="text-center">{c.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {nightsOpts.map((n) => (
-              <tr key={n} className="border-t border-line">
-                <td className="p-3 font-semibold">ليلة {n}</td>
+              <tr key={n}>
+                <td className="font-semibold">ليلة {n}</td>
                 {COLS.map((c) => {
                   const k = key(n, c);
                   return (
-                    <td key={k} className="p-1 text-center">
+                    <td key={k} className="text-center">
                       <input
                         type="checkbox"
                         checked={checked.has(k)}
@@ -157,8 +157,9 @@ export function RamadanEditor({ initial }: { initial: RamadanNight[] }) {
         </table>
       </div>
 
-      <div className="sticky bottom-24 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink/95 p-3 backdrop-blur">
-        <button type="button" onClick={save} disabled={saving} className="min-h-12 rounded-full bg-accent px-8 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50">
+      {/* شريط الحفظ لازق في آخر الشاشة دايمًا */}
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-16 flex flex-wrap items-center gap-3 border-t border-line bg-ink/95 px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <button type="button" onClick={save} disabled={saving} className="min-h-11 rounded-full bg-accent px-8 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50">
           {saving ? "جارٍ الحفظ…" : `حفظ رمضان ${year}`}
         </button>
         {dirty && !result && <span className="text-sm text-gold-soft">توجد تعديلات لم تُحفظ بعد</span>}

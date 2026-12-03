@@ -1,43 +1,42 @@
 import { BACKUP_FILES, listBackups, type BackupName } from "@/lib/admin/backup";
-import { RestoreButton } from "./RestoreButton";
+import { card, PageHeader, Tag } from "../../ui";
+import { BackupRow } from "./RestoreButton";
 
-const when = (d: Date) => d.toLocaleString("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
+const when = (d: Date) => d.toLocaleString("ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const ar = (n: number) => n.toLocaleString("ar-EG");
 
 export default async function AdminBackupsPage() {
   const names = Object.keys(BACKUP_FILES) as BackupName[];
   const lists = await Promise.all(names.map((n) => listBackups(n).catch(() => [])));
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-4xl font-bold">النسخ الاحتياطية</h1>
-        <p className="max-w-2xl leading-7 text-muted">
-          كل مرة تضغط «حفظ» في اللوحة، يُحفظ الشكل السابق هنا تلقائيًا (آخر ٣٠ نسخة لكل قسم). لو حفظت شيئًا بالخطأ، اختر النسخة التي قبلها واضغط «استرجاع».
-          الاسترجاع نفسه يمكن التراجع عنه، لأن الشكل الحالي يُحفظ أولًا.
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="النسخ الاحتياطية"
+        sub="كل «حفظ» في اللوحة بيحفظ الشكل اللي قبله هنا (آخر ٣٠ نسخة لكل قسم). لو حفظت حاجة غلط، دوس «شوف الفرق» على النسخة اللي قبلها واسترجعها. الاسترجاع نفسه بيتعمله نسخة، فتقدر ترجع عنه."
+      />
       {names.map((name, i) => (
-        <section key={name} className="flex flex-col gap-3">
-          <h2 className="font-display text-2xl font-bold text-gold-soft">
-            {BACKUP_FILES[name].label} <span className="text-base font-normal text-muted">({lists[i].length})</span>
-          </h2>
+        <details key={name} open={i === 0} className={`${card} overflow-hidden`}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+            <b className="text-base">{BACKUP_FILES[name].label}</b>
+            <span className="text-[13px] text-muted">{lists[i].length ? `${ar(lists[i].length)} نسخة · ▾` : "لسه مفيش نسخ"}</span>
+          </summary>
           {lists[i].length === 0 ? (
-            <p className="text-sm text-muted">لا توجد نسخ بعد. ستظهر هنا بعد أول «حفظ» في هذا القسم.</p>
+            <p className="border-t border-line px-5 py-4 text-sm text-muted">هتظهر هنا بعد أول «حفظ» في القسم ده.</p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {lists[i].map((b, j) => (
-                <li key={b.key} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-3 text-sm">
-                  <span>
+                <li key={b.key} className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 px-5 py-3 text-sm">
+                  <span className="flex items-center gap-2">
                     الشكل قبل حفظ {when(b.date)}
-                    {j === 0 && <span className="ms-2 text-gold-soft">(الأحدث)</span>}
+                    {j === 0 && <Tag tone="gold">الأحدث</Tag>}
                   </span>
-                  <RestoreButton name={name} backupKey={b.key} label={when(b.date)} />
+                  <BackupRow name={name} backupKey={b.key} label={when(b.date)} section={BACKUP_FILES[name].label} />
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </details>
       ))}
     </div>
   );

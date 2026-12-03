@@ -1,3 +1,5 @@
+import type { Prayer } from "@/types";
+
 type P = { className?: string };
 const base = { "aria-hidden": true, viewBox: "0 0 24 24" } as const;
 
@@ -102,8 +104,8 @@ export const ClockIcon = ({ className }: P) => (
 );
 
 /** أيقونة لكل صلاة: شروق للفجر، غروب للمغرب، هلال ونجمة للعشاء */
-export function PrayerIcon({ prayer, className }: P & { prayer: "fajr" | "maghrib" | "isha" }) {
-  if (prayer === "isha") {
+export function PrayerIcon({ prayer, className }: P & { prayer: Prayer }) {
+  if (prayer === "isha" || prayer === "khusuf") {
     return (
       <svg {...stroke} className={className}><path d="M15.5 16.5A6.5 6.5 0 1 1 9 7a5 5 0 0 0 6.5 9.5Z" /><path d="M18 4.5v3M16.5 6h3" /></svg>
     );

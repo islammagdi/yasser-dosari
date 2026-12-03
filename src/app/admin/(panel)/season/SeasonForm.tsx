@@ -22,7 +22,7 @@ export function SeasonForm({ initial }: { initial: SeasonMode }) {
           return (
             <label
               key={o.value}
-              className={`flex cursor-pointer items-start gap-4 rounded-2xl border p-5 transition-colors ${on ? "border-gold bg-gold/5" : "border-line hover:border-line-strong"}`}
+              className={`flex cursor-pointer items-start gap-4 rounded-3xl border p-5 transition-colors ${on ? "border-gold bg-gold/[.08]" : "border-line bg-surface hover:border-line-strong"}`}
             >
               <input
                 type="radio"
@@ -36,7 +36,7 @@ export function SeasonForm({ initial }: { initial: SeasonMode }) {
                 className="mt-1 h-5 w-5 accent-[#CDAA62]"
               />
               <span className="flex flex-col gap-1">
-                <b className="text-lg font-semibold">{o.title}</b>
+                <b className="text-base font-semibold">{o.title}</b>
                 <span className="text-sm leading-7 text-muted">{o.desc}</span>
               </span>
             </label>
@@ -48,7 +48,7 @@ export function SeasonForm({ initial }: { initial: SeasonMode }) {
           type="button"
           disabled={pending || mode === initial}
           onClick={() => start(async () => setR(await saveSeason(mode)))}
-          className="min-h-12 rounded-full bg-accent px-8 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+          className="min-h-11 rounded-full bg-accent px-8 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
         >
           {pending ? "جارٍ الحفظ…" : "حفظ"}
         </button>

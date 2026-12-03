@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImamatePrayer, ImamateWeek } from "@/types";
-import { IMAMATE_PRAYER_LABELS, addDays, hijriDayLabel, hijriOf, hijriToIso, prayersList } from "@/lib/imamate";
-import { saveWeeks, type ActionResult } from "../../actions";
-import { MONTHS, WEEK_PRAYERS, hijriIso, labelOf, notifyLink, pad, shortLabel } from "./shared";
+import { IMAMATE_PRAYER_LABELS, addDays, hijriDayLabel, hijriToIso, prayersList } from "@/lib/imamate";
 import { ask } from "@/lib/confirm";
+import { saveWeeks } from "../../actions";
+import { Modal } from "../../Modal";
+import { btnPri, btnSec, field, input, Tag } from "../../ui";
+import { MONTHS, WEEK_PRAYERS, gregRange, hijriIso, hijriKey, hijriOfIso, notifyLink, shortLabel, weekRange, whenOf } from "./shared";
 
 /** دور الشيخ في الصلاة: إمام، أو احتياطي، أو مفيش */
 type Role = "imam" | "backup" | undefined;
@@ -18,169 +21,337 @@ function withRole(w: ImamateWeek, p: ImamatePrayer, r: Role): ImamateWeek {
   return { from: w.from, prayers, ...(backup.length && { backup }) };
 }
 
-function RoleChip({ prayer, role, onClick }: { prayer: ImamatePrayer; role: Role; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title="اضغط للتبديل: إمام ← احتياطي ← بدون"
-      className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
-        role === "imam" ? "bg-accent text-accent-ink" : role === "backup" ? "border border-dashed border-gold text-gold-soft" : "border border-line-strong text-muted hover:text-text"
-      }`}
-    >
-      {IMAMATE_PRAYER_LABELS[prayer]}
-      {role === "backup" && " (احتياطي)"}
-    </button>
-  );
-}
-
-/** نص إشعار الأسبوع: الصلوات والأيام */
+/** نص إشعار الفترة: الصلوات والأيام */
 function weekNotice(w: ImamateWeek) {
   const iso = hijriIso(w.from);
-  const lastHijri = iso ? hijriOf(new Date(`${addDays(iso, 6)}T12:00:00Z`)) : null;
-  const to = lastHijri ? `${lastHijri.d.toLocaleString("ar-EG")} ${MONTHS[lastHijri.m - 1]}` : "";
-  const main = w.prayers.length ? `يؤم صلاة ${prayersList(w.prayers)}` : "";
+  const last = iso ? hijriOfIso(addDays(iso, 6)) : null;
+  const to = last ? `${last.d.toLocaleString("ar-EG")} ${MONTHS[last.m - 1]}` : "";
+  const main = w.prayers.length ? `يؤم الشيخ صلاة ${prayersList(w.prayers)}` : "";
   const backup = w.backup?.length ? `واحتياطي في ${prayersList(w.backup)}` : "";
   return {
-    title: "جدول إمامة الشيخ هذا الأسبوع",
+    title: "جدول إمامة الشيخ ياسر الدوسري",
     body: [main, backup].filter(Boolean).join("، ") + ` بالمسجد الحرام، من ${shortLabel(w.from)} إلى ${to}.`,
   };
 }
 
-export function WeeksEditor({ initial }: { initial: ImamateWeek[] }) {
-  const today = useMemo(() => hijriOf(new Date()), []);
-  const [weeks, setWeeks] = useState(() => [...initial].sort((a, b) => b.from.localeCompare(a.from)));
-  const [y, setY] = useState(today.y);
-  const [m, setM] = useState(today.m);
-  const [d, setD] = useState(today.d);
-  const [draft, setDraft] = useState<ImamateWeek>({ from: "", prayers: [] });
-  const [dirty, setDirty] = useState(false);
-  const [result, setResult] = useState<ActionResult | null>(null);
-  const [lastAdded, setLastAdded] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
+const ROLE_CELL: Record<string, string> = {
+  imam: "bg-accent text-accent-ink font-bold",
+  backup: "border-[1.5px] border-dashed border-gold text-gold-soft font-semibold",
+  none: "border border-dashed border-line-strong text-transparent hover:text-muted",
+};
+
+export function WeeksEditor({ initial, today }: { initial: ImamateWeek[]; today: string }) {
+  const router = useRouter();
+  const [weeks, setWeeks] = useState(() => [...initial].sort((a, b) => a.from.localeCompare(b.from)));
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showOld, setShowOld] = useState(false);
+  const [modal, setModal] = useState<ImamateWeek | "new" | null>(null);
+  const timer = useRef<number>();
+
+  // أي تغيير بيتحفظ لوحده بعد ثانية (لو دوست كذا مربع ورا بعض، بيتحفظوا مرة واحدة)
+  const commit = (next: ImamateWeek[], now = false) => {
+    const sorted = [...next].sort((a, b) => a.from.localeCompare(b.from));
+    setWeeks(sorted);
+    setStatus({ ok: true, text: "بيتحفظ…" });
+    window.clearTimeout(timer.current);
+    const run = async () => {
+      const r = await saveWeeks(sorted);
+      setStatus({ ok: r.ok, text: r.ok ? "اتحفظ ✓" : r.message });
+      if (r.ok) router.refresh();
+      return r.ok;
+    };
+    if (now) return run();
+    timer.current = window.setTimeout(run, 1000);
+    return Promise.resolve(true);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const rows = weeks.map((w) => ({ w, when: whenOf(hijriIso(w.from), 6, today) }));
+  const past = rows.filter((r) => r.when === "past");
+  const shown = showOld ? rows : rows.filter((r) => r.when !== "past" || past.indexOf(r) >= past.length - 1);
+  const hidden = rows.length - shown.length;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className={`text-[13px] ${status && !status.ok ? "text-[#F0A49E]" : "text-muted"}`} role="status">
+          {status?.text ?? "دوس على أي مربع يتقلّب: إمام ← احتياطي ← فاضي، ويتحفظ لوحده."}
+        </span>
+        <button type="button" onClick={() => setModal("new")} className={btnPri}>
+          + إضافة فترة
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-3xl border border-line bg-surface px-2">
+        <table className="admin-table min-w-[820px]">
+          <thead>
+            <tr>
+              <th>الفترة (من الأحد للسبت)</th>
+              {WEEK_PRAYERS.map((p) => (
+                <th key={p} className="text-center">
+                  {IMAMATE_PRAYER_LABELS[p]}
+                </th>
+              ))}
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {hidden > 0 && (
+              <tr>
+                <td colSpan={7} className="text-center">
+                  <button type="button" onClick={() => setShowOld(true)} className="min-h-9 text-[13px] font-semibold text-gold">
+                    عرض {hidden.toLocaleString("ar-EG")} فترة قديمة
+                  </button>
+                </td>
+              </tr>
+            )}
+            {shown.map(({ w, when }) => (
+              <tr key={w.from} className={`${when === "now" ? "bg-gold/[.06]" : ""} ${when === "past" ? "opacity-55" : ""}`}>
+                <td>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="flex items-center gap-2 whitespace-nowrap">
+                      <b className="text-[15px]">{weekRange(w.from)}</b>
+                      {when === "now" && <Tag tone="solid">الحالي</Tag>}
+                      {when === "past" && <Tag tone="grey">عدّى</Tag>}
+                    </span>
+                    {hijriIso(w.from) && <span className="text-xs text-muted">{gregRange(hijriIso(w.from)!)}</span>}
+                  </span>
+                </td>
+                {WEEK_PRAYERS.map((p) => {
+                  const r = roleOf(w, p);
+                  return (
+                    <td key={p} className="text-center">
+                      <button
+                        type="button"
+                        onClick={() => commit(weeks.map((x) => (x.from === w.from ? withRole(x, p, nextRole(r)) : x)))}
+                        aria-label={`${IMAMATE_PRAYER_LABELS[p]}: ${r === "imam" ? "إمام" : r === "backup" ? "احتياطي" : "مش موجود"}`}
+                        className={`inline-flex h-9 min-w-[72px] items-center justify-center rounded-xl px-2 text-xs transition-colors ${ROLE_CELL[r ?? "none"]}`}
+                      >
+                        {r === "imam" ? "إمام" : r === "backup" ? "احتياطي" : "+"}
+                      </button>
+                    </td>
+                  );
+                })}
+                <td>
+                  <span className="flex items-center justify-end gap-1">
+                    <button type="button" onClick={() => setModal(w)} className="min-h-9 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-gold/60">
+                      تعديل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => (await ask(`مسح فترة ${weekRange(w.from)}؟`, { confirm: "مسح", danger: true })) && commit(weeks.filter((x) => x.from !== w.from), true)}
+                      className="min-h-9 px-2 text-[13px] text-muted hover:text-[#F0A49E]"
+                    >
+                      مسح
+                    </button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-muted">
+                  لسه مفيش فترات. دوس «+ إضافة فترة».
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 text-[13px] text-muted">
+        <span className="flex items-center gap-1.5">
+          <span className="h-4 w-6 rounded-md bg-accent" /> إمام
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-4 w-6 rounded-md border-[1.5px] border-dashed border-gold" /> احتياطي
+        </span>
+        <span>ظهر الجمعة مش هنا: الجمعة ليها تاب لوحدها.</span>
+      </div>
+
+      {modal && (
+        <PeriodModal
+          week={modal === "new" ? null : modal}
+          suggested={nextSunday(weeks, today)}
+          taken={new Set(weeks.map((w) => w.from))}
+          onClose={() => setModal(null)}
+          onSave={async (w, notify, replaced) => {
+            const ok = await commit([...weeks.filter((x) => x.from !== w.from && x.from !== replaced), w], true);
+            if (!ok) return false;
+            setModal(null);
+            if (notify) {
+              const n = weekNotice(w);
+              router.push(notifyLink(n.title, n.body));
+            }
+            return true;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** الأحد اللي بعد آخر فترة، أو الأحد الجاي */
+function nextSunday(weeks: ImamateWeek[], today: string): string {
+  const last = weeks.length ? hijriIso(weeks[weeks.length - 1].from) : null;
+  let iso = last && last >= today ? addDays(last, 7) : today;
+  while (new Date(`${iso}T12:00:00Z`).getUTCDay() !== 0) iso = addDays(iso, 1);
+  return hijriKey(hijriOfIso(iso));
+}
+
+const SEG = [
+  { v: undefined, label: "مش موجود", on: "bg-line text-text" },
+  { v: "imam", label: "إمام", on: "bg-accent text-accent-ink" },
+  { v: "backup", label: "احتياطي", on: "bg-gold/[.16] text-gold-soft shadow-[inset_0_0_0_1.5px_rgb(var(--c-gold))]" },
+] as const;
+
+function PeriodModal({
+  week,
+  suggested,
+  taken,
+  onClose,
+  onSave,
+}: {
+  week: ImamateWeek | null;
+  suggested: string;
+  taken: Set<string>;
+  onClose: () => void;
+  onSave: (w: ImamateWeek, notify: boolean, replaced?: string) => Promise<boolean>;
+}) {
+  const start = (week?.from ?? suggested).split("-").map(Number);
+  const [y, setY] = useState(start[0]);
+  const [m, setM] = useState(start[1]);
+  const [d, setD] = useState(start[2]);
+  const [draft, setDraft] = useState<ImamateWeek>(week ?? { from: "", prayers: [] });
+  const [notify, setNotify] = useState(!week);
+  const [busy, setBusy] = useState(false);
 
   const iso = hijriToIso(y, m, d);
   const isSunday = iso ? new Date(`${iso}T12:00:00Z`).getUTCDay() === 0 : false;
-  const from = `${y}-${pad(m)}-${pad(d)}`;
-  const exists = weeks.some((w) => w.from === from);
-  const draftEmpty = !draft.prayers.length && !draft.backup?.length;
+  const from = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const clash = from !== week?.from && taken.has(from);
+  const empty = !draft.prayers.length && !draft.backup?.length;
+  const w: ImamateWeek = { ...draft, from };
+  const n = useMemo(() => (empty || !iso ? null : weekNotice(w)), [empty, iso, w.prayers.join(), w.backup?.join(), from]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const update = (next: ImamateWeek[]) => {
-    setWeeks([...next].sort((a, b) => b.from.localeCompare(a.from)));
-    setDirty(true);
-    setResult(null);
+  const save = async () => {
+    if (!iso || empty) return;
+    setBusy(true);
+    const ok = await onSave(w, notify, week?.from);
+    if (!ok) setBusy(false);
   };
-
-  const add = () => {
-    if (!iso || draftEmpty) return;
-    update([...weeks.filter((w) => w.from !== from), { ...draft, from }]);
-    setLastAdded(from);
-    setDraft({ from: "", prayers: [] });
-  };
-
-  const save = () =>
-    startSaving(async () => {
-      const r = await saveWeeks(weeks);
-      setResult(r);
-      if (r.ok) setDirty(false);
-    });
-
-  const select = "min-h-11 rounded-xl border border-line-strong bg-ink px-3 text-text";
-  const noticeWeek = weeks.find((w) => w.from === lastAdded) ?? null;
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="glass-card flex flex-col gap-4 rounded-3xl p-5">
-        <h2 className="font-display text-2xl font-bold text-gold-soft">إضافة أسبوع</h2>
-        <div className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col gap-1">
-            اليوم
-            <select value={d} onChange={(e) => setD(+e.target.value)} className={select}>
-              {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-            </select>
+    <Modal
+      open
+      onClose={onClose}
+      title={week ? "تعديل فترة" : "إضافة فترة"}
+      sub="انقلها من إعلان الرئاسة: اختار الأحد اللي بتبدأ بيه، وعلّم دور الشيخ في كل صلاة."
+      width={960}
+      footer={
+        <>
+          <label className="me-auto flex min-h-11 items-center gap-2 text-[13px] text-[#C9D2CD]">
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="h-5 w-5 accent-[#CDAA62]" />
+            افتح الإشعار جاهز بعد الحفظ
           </label>
-          <label className="flex flex-col gap-1">
-            الشهر
-            <select value={m} onChange={(e) => setM(+e.target.value)} className={select}>
-              {MONTHS.map((name, i) => (
-                <option key={name} value={i + 1}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            السنة
-            <input type="number" value={y} onChange={(e) => setY(+e.target.value)} className={`${select} w-28`} />
-          </label>
-        </div>
-        <p className={`text-sm ${iso && isSunday ? "text-muted" : "text-gold-soft"}`}>
-          {!iso ? "تاريخ غير صحيح" : `${hijriDayLabel(iso)} · ${iso}${isSunday ? "" : " — تنبيه: الأسبوع عادةً يبدأ يوم الأحد"}`}
-        </p>
-        <p className="text-xs text-muted">اضغط على الصلاة للتبديل: إمام ← احتياطي ← بدون. ظهر يوم الجمعة لا يُحسب، لأن الجمعة لها جدول منفصل تحت.</p>
-        <div className="flex flex-wrap gap-2">
-          {WEEK_PRAYERS.map((p) => (
-            <RoleChip key={p} prayer={p} role={roleOf(draft, p)} onClick={() => setDraft(withRole(draft, p, nextRole(roleOf(draft, p))))} />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={add}
-          disabled={!iso || draftEmpty}
-          className="min-h-11 self-start rounded-full border border-gold/50 px-5 text-sm font-semibold text-gold-soft hover:bg-gold/10 disabled:opacity-40"
-        >
-          {exists ? "استبدال هذا الأسبوع" : "إضافة للقائمة"}
-        </button>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-2xl font-bold text-gold-soft">الأسابيع ({weeks.length})</h2>
-        {weeks.length === 0 && <p className="text-muted">لا توجد أسابيع بعد.</p>}
-        <ul className="flex flex-col gap-2">
-          {weeks.map((w) => (
-            <li key={w.from} className="flex flex-col gap-3 rounded-2xl border border-line p-4 sm:flex-row sm:items-center sm:justify-between">
-              <span className="font-semibold">{labelOf(w.from)}</span>
-              <div className="flex flex-wrap items-center gap-2">
-                {WEEK_PRAYERS.map((p) => (
-                  <RoleChip
-                    key={p}
-                    prayer={p}
-                    role={roleOf(w, p)}
-                    onClick={() =>
-                      update(
-                        weeks
-                          .map((x) => (x.from === w.from ? withRole(x, p, nextRole(roleOf(x, p))) : x))
-                          .filter((x) => x.prayers.length || x.backup?.length),
-                      )
-                    }
-                  />
+          <button type="button" onClick={onClose} className={btnSec}>
+            إلغاء
+          </button>
+          <button type="button" onClick={save} disabled={busy || !iso || empty} className={btnPri}>
+            {busy ? "بيتحفظ…" : clash ? "احفظ مكان القديمة" : "احفظ الفترة"}
+          </button>
+        </>
+      }
+    >
+      <div className="grid gap-7 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-5">
+          <div className={field}>
+            بتبدأ يوم الأحد
+            <div className="grid grid-cols-[84px_minmax(0,1fr)_100px] gap-2">
+              <select value={d} onChange={(e) => setD(+e.target.value)} aria-label="اليوم" className={input}>
+                {Array.from({ length: 30 }, (_, i) => i + 1).map((x) => (
+                  <option key={x} value={x}>
+                    {x.toLocaleString("ar-EG")}
+                  </option>
                 ))}
-                <button
-                  type="button"
-                  onClick={async () => (await ask("حذف هذا الأسبوع؟", { confirm: "حذف", danger: true })) && update(weeks.filter((x) => x.from !== w.from))}
-                  className="min-h-10 px-3 text-sm text-[#E5636B] hover:underline"
-                >
-                  حذف
-                </button>
+              </select>
+              <select value={m} onChange={(e) => setM(+e.target.value)} aria-label="الشهر" className={input}>
+                {MONTHS.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input type="number" value={y} onChange={(e) => setY(+e.target.value)} aria-label="السنة" className={input} />
+            </div>
+            <span className={`text-xs font-normal ${!iso || !isSunday || clash ? "text-[#E6B98C]" : "text-[#8FD9B0]"}`}>
+              {!iso
+                ? "التاريخ ده مش موجود"
+                : !isSunday
+                  ? `${hijriDayLabel(iso)}: ده مش يوم أحد، الفترة عادة بتبدأ الأحد`
+                  : `✓ ${weekRange(from)} (${gregRange(iso)})${clash ? " · فيه فترة بالتاريخ ده، هتتبدل" : ""}`}
+            </span>
+          </div>
+          <div className="flex flex-col">
+            <span className={`${field} mb-1`}>دور الشيخ في كل صلاة</span>
+            {WEEK_PRAYERS.map((p) => {
+              const r = roleOf(draft, p);
+              return (
+                <div key={p} className="flex items-center justify-between gap-3 border-b border-line/70 py-2.5">
+                  <b className="text-[15px] font-semibold">{IMAMATE_PRAYER_LABELS[p]}</b>
+                  <div className="flex rounded-xl border border-line-strong bg-ink p-[3px]" role="radiogroup" aria-label={IMAMATE_PRAYER_LABELS[p]}>
+                    {SEG.map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        role="radio"
+                        aria-checked={r === s.v}
+                        onClick={() => setDraft(withRole(draft, p, s.v))}
+                        className={`min-h-9 rounded-[9px] px-3 text-[13px] font-semibold transition-colors ${r === s.v ? s.on : "text-muted hover:text-text"}`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-col gap-3">
+          <span className={field}>هيظهر في الموقع كدا</span>
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4">
+            <span className="text-xs font-semibold text-gold">جدول الإمامة في الحرم</span>
+            <b>{iso ? weekRange(from) : "—"}</b>
+            <div className="flex flex-wrap gap-1.5">
+              {draft.prayers.map((p) => (
+                <Tag key={p} tone="solid" className="px-3 py-1 text-xs">
+                  {IMAMATE_PRAYER_LABELS[p]}
+                </Tag>
+              ))}
+              {draft.backup?.map((p) => (
+                <span key={p} className="rounded-full border-[1.5px] border-dashed border-gold px-3 py-0.5 text-xs font-semibold text-gold-soft">
+                  {IMAMATE_PRAYER_LABELS[p]} · احتياطي
+                </span>
+              ))}
+              {empty && <span className="text-xs text-muted">علّم صلاة واحدة على الأقل</span>}
+            </div>
+            <span className="text-xs leading-5 text-muted">الاحتياطي بيظهر بخط متقطع وكلمة «احتياطي»، عشان محدش يفتكره إمام أكيد.</span>
+          </div>
+          {n && (
+            <>
+              <span className={field}>والإشعار</span>
+              <div className="flex gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
+                <span className="h-9 w-9 shrink-0 rounded-[10px] bg-accent" />
+                <div className="flex flex-col gap-0.5 text-[13px]">
+                  <b>{n.title}</b>
+                  <span className="text-[#C9D2CD]">{n.body}</span>
+                </div>
               </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="sticky bottom-24 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink/95 p-3 backdrop-blur">
-        <button type="button" onClick={save} disabled={saving} className="min-h-12 rounded-full bg-accent px-8 font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50">
-          {saving ? "جارٍ الحفظ…" : "حفظ"}
-        </button>
-        {dirty && !result && <span className="text-sm text-gold-soft">توجد تعديلات لم تُحفظ بعد</span>}
-        {result && <span className={`text-sm ${result.ok ? "text-gold-soft" : "text-[#E5636B]"}`}>{result.message}</span>}
-        {/* بعد حفظ أسبوع جديد: إشعار الجدول بضغطة */}
-        {result?.ok && noticeWeek && (
-          <a href={notifyLink(weekNotice(noticeWeek).title, weekNotice(noticeWeek).body)} className="text-sm font-semibold text-gold-soft underline-offset-4 hover:underline">
-            أرسل إشعارًا بالجدول الجديد
-          </a>
-        )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -160,8 +160,8 @@ self.addEventListener("push", (event) => {
       vibrate: [200, 100, 200],
       silent: false,
       timestamp: Date.now(),
-      dir: "rtl",
-      lang: "ar",
+      dir: msg.lang === "en" ? "ltr" : "rtl",
+      lang: msg.lang === "en" ? "en" : "ar",
       data: { url: msg.url || "/" },
     }),
   );

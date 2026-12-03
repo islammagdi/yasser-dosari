@@ -16,7 +16,7 @@ export function hijriDateLabel(day?: number, month?: number, year?: number, lang
 /** اسم الصلاة بالإنجليزي من الاسم العربي المكتوب: "صلاتا المغرب والعشاء" ← "Maghrib & Isha Prayers" */
 function prayerLabelEn(r: Recording): string {
   if (!r.prayerLabel) return `${PRAYER_LABELS_EN[r.prayer!]} Prayer`;
-  const found = (["fajr", "maghrib", "isha"] as const).filter((p) => r.prayerLabel!.includes(PRAYER_LABELS[p]));
+  const found = (["fajr", "maghrib", "isha", "istisqa", "kusuf", "khusuf"] as const).filter((p) => r.prayerLabel!.includes(PRAYER_LABELS[p]));
   if (found.length === 0) return r.prayer ? `${PRAYER_LABELS_EN[r.prayer]} Prayer` : "Prayer";
   return `${found.map((p) => PRAYER_LABELS_EN[p]).join(" & ")} Prayer${found.length > 1 ? "s" : ""}`;
 }

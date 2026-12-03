@@ -189,7 +189,7 @@ export function RecordingList({
     else if (numbered) list = [...list].sort((a, b) => (a.surah ?? a.night ?? 0) - (b.surah ?? b.night ?? 0));
     // جوه الشهر: الأحدث الأول (آخر يوم فوق)، وجوه اليوم الواحد بترتيب الصلوات (الفجر ثم المغرب ثم العشاء)
     if (groupByMonth) {
-      const order = { fajr: 0, maghrib: 1, isha: 2 } as const;
+      const order = { fajr: 0, maghrib: 1, isha: 2, istisqa: 3, kusuf: 4, khusuf: 5 } as const;
       list = [...list].sort(
         (a, b) => (b.hijriDay ?? 0) - (a.hijriDay ?? 0) || (a.prayer ? order[a.prayer] : 0) - (b.prayer ? order[b.prayer] : 0),
       );
