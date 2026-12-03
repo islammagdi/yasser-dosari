@@ -4,7 +4,7 @@ import { WirdCard } from "@/components/WirdCard";
 import { FridayKahf } from "@/components/FridayKahf";
 import { Hero } from "@/components/Hero";
 import { ClipOfDay } from "@/components/ClipOfDay";
-import { RadioCard } from "@/components/RadioCard";
+import { HomePromo } from "@/components/HomePromo";
 import { HomeCollections } from "@/components/HomeCollections";
 import { clipFileUrl, loadClips } from "@/lib/clips";
 import { HomePlaylists } from "@/components/HomePlaylists";
@@ -97,10 +97,10 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-12">
-      {/* ميزة جديدة: الإذاعة راكبة فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم» */}
-      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<RadioCard />} />
-      <div className="lg:hidden">
-        <RadioCard />
+      {/* إعلان واحد فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم»: ربط الأجهزة أو الإذاعة (HomePromo) */}
+      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<HomePromo />} />
+      <div className="empty:hidden lg:hidden">
+        <HomePromo />
       </div>
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />

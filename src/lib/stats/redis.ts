@@ -40,7 +40,8 @@ export const DAY_TTL = 400 * 86_400;
 
 export const K = {
   pv: (d: string) => `st:pv:${d}`, // عدد الصفحات
-  uv: (d: string) => `st:uv:${d}`, // الزوار (HyperLogLog)
+  uv: (d: string) => `st:uv:${d}`, // الزوار: كل متصفح مرة (HyperLogLog)
+  pp: (d: string) => `st:pp:${d}`, // الأشخاص: الأجهزة المربوطة ببعض بتتعدّ واحد (HyperLogLog)
   pages: (d: string) => `st:pages:${d}`,
   plays: (d: string) => `st:plays:${d}`, // تشغيل كل تسجيل
   clips: (d: string) => `st:clips:${d}`, // مشاهدة كل مقطع

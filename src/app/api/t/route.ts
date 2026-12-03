@@ -13,12 +13,15 @@ export const runtime = "edge";
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|headless|lighthouse|vercel|monitor/i;
 const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search"]);
 
-async function visitorHash(day: string, ip: string, ua: string): Promise<string> {
-  const salt = process.env.STATS_SALT ?? process.env.ADMIN_PASSWORD ?? "yd";
-  const data = new TextEncoder().encode(`${day}|${ip}|${ua}|${salt}`);
-  const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+async function sha(text: string): Promise<string> {
+  const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(buf.slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+const SALT = () => process.env.STATS_SALT ?? process.env.ADMIN_PASSWORD ?? "yd";
+/** الزائر: رقم المتصفح العشوائي متشفّر. ولو مش موجود (صفحة قديمة أو تخزين مقفول): بصمة يومية من الـ IP ونوع المتصفح، والـ IP مش بيتخزن */
+const visitorHash = (day: string, ip: string, ua: string) => sha(`${day}|${ip}|${ua}|${SALT()}`);
+const isId = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{16,32}$/.test(s);
+const isPid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{24}$/.test(s);
 
 const clean = (s: unknown, max = 200) => (typeof s === "string" ? s.slice(0, max) : "");
 
@@ -51,7 +54,10 @@ export async function POST(req: NextRequest) {
 
   const day = dayKey();
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.ip || "0";
-  const vid = await visitorHash(day, ip, ua);
+  const raw = body as { v?: unknown; p?: unknown };
+  const vid = isId(raw?.v) ? await sha(`v|${raw.v}|${SALT()}`) : await visitorHash(day, ip, ua);
+  // الشخص: الأجهزة المربوطة ببعض (المزامنة) بتتعدّ واحد، وغير كده الشخص = المتصفح
+  const person = isPid(raw?.p) ? await sha(`p|${raw.p}|${SALT()}`) : vid;
   const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
   const host = req.headers.get("host") ?? "";
   const cmds: Cmd[] = [];
@@ -98,6 +104,7 @@ export async function POST(req: NextRequest) {
 
   // أي نشاط = الزائر موجود ومتواجد دلوقتي
   add(K.uv(day), "PFADD", vid);
+  add(K.pp(day), "PFADD", person);
   cmds.push(["ZADD", K.live, Date.now(), vid]);
   for (const key of touched) cmds.push(["EXPIRE", key, DAY_TTL]);
 

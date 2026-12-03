@@ -8,6 +8,7 @@ import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
 import { PlaylistIcon, SearchIcon } from "./icons";
+import { SyncButton } from "./SyncButton";
 
 /**
  * ديسكتوب (من ١٢٨٠px، تصميم Figma «Ind Header»): اللوجو والأقسام على اليمين، والأدوات على الشمال
@@ -85,6 +86,7 @@ export function SiteHeader() {
           >
             <PlaylistIcon className="h-6 w-6" />
           </Link>
+          <SyncButton className={deskAction} />
           <ThemeToggle className={deskAction} />
         </div>
       </div>

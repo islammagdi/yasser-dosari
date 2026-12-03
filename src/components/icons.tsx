@@ -140,3 +140,13 @@ export const PlaylistIcon = ({ className }: P) => (
     <path d="M19.5 17V8.5l2 .8" />
   </svg>
 );
+
+/** جهازين (لابتوب وموبايل): مزامنة الأجهزة */
+export const DevicesIcon = ({ className }: P) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="4" width="13" height="9" rx="1.5" />
+    <path d="M6 16h5" />
+    <rect x="16" y="8" width="6" height="12" rx="1.5" />
+    <path d="M18.5 17h1" />
+  </svg>
+);

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlaylistsSyncStrip } from "./HomePromo";
 import { useL } from "@/lib/i18n/client";
 import Link, { useRouter } from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ export function PlaylistsView() {
         <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("قوائم التشغيل")}</h1>
         <p className="text-lg text-muted">{t("رتّب التلاوات التي تحبها في قوائم، مثل «قيام الليل» أو «تلاوات مؤثرة». القوائم محفوظة على جهازك.")}</p>
       </div>
+      <PlaylistsSyncStrip />
 
       <form
         onSubmit={(e) => {

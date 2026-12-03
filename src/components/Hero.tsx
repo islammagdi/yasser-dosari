@@ -74,7 +74,7 @@ export function Hero({ recent, imamate, dailyPool, dailyPinned, dailyPeriods, to
   return (
     <section aria-labelledby="hero-title" className="full-bleed relative isolate -mt-8 sm:-mt-10">
       {/* الإعلان فوق الهيرو على الديسكتوب بس؛ على الموبايل والتابلت بيتعرض بعد الهيرو (الصفحة الرئيسية) */}
-      {top && <div className="relative z-10 mx-auto hidden max-w-page px-6 pt-10 lg:block">{top}</div>}
+      {top && <div className="relative z-10 mx-auto hidden max-w-page px-6 pt-10 lg:block lg:empty:hidden">{top}</div>}
       {/* الصورة: فوق بعرض الشاشة على الموبايل، وعلى الشمال من حرف الشاشة في الديسكتوب */}
       <div className="relative -z-10 h-[360px] w-full sm:h-[440px] lg:absolute lg:inset-y-0 lg:end-0 lg:-top-24 lg:h-auto lg:w-[46%] lg:max-w-[700px]">
         <Image

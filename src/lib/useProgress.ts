@@ -50,6 +50,17 @@ function commit(next: Store) {
     /* التخزين مش متاح */
   }
   listeners.forEach((l) => l());
+  window.dispatchEvent(new Event(PROGRESS_EVENT));
+}
+
+/** بيتبعت مع كل تغيير في أماكن الوقوف (المزامنة بتسمعه) */
+export const PROGRESS_EVENT = "yd-progress-change";
+
+/** بعد ما المزامنة تكتب أماكن الوقوف من جهاز تاني: نقرا التخزين من جديد ونحدّث الصفحة */
+export function reloadProgress() {
+  cache = null;
+  load();
+  listeners.forEach((l) => l());
 }
 
 function subscribe(listener: () => void) {
