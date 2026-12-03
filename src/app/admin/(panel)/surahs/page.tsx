@@ -2,6 +2,7 @@ import { fromEntry, loadCatalog } from "@/lib/admin/catalog";
 import { adminManifest } from "@/lib/admin/manifest";
 import { DUA_TITLE, surahsMentioned } from "@/lib/surahIndex";
 import { toArabicDigits } from "@/lib/format";
+import { PageHeader, Stat } from "../../ui";
 import { SurahDetect, type TodoItem } from "./client";
 
 export const maxDuration = 60;
@@ -43,18 +44,16 @@ export default async function SurahDetectPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-4xl font-bold">ربط السور</h1>
-        <p className="leading-7 text-muted">
-          سكريبت على جهازك بيسمع التلاوات اللي مش مربوطة بسورة، ويطابق اللي سمعه مع نص المصحف، ويطلّع السور. مفيش حاجة بتتحفظ غير لما تراجعها هنا.
-        </p>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="ربط السور"
+        sub="سكريبت على جهازك بيسمع التلاوات اللي مش مربوطة بسورة ويطلّع السور. مفيش حاجة بتتحفظ غير لما تعتمدها هنا. والتلاوة المربوطة بتظهر في صفحة السورة والبحث."
+      />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Stat value={toArabicDigits(todo.length)} label="مش مربوطة وليها صوت" hint="دي اللي السكريبت يقدر يسمعها" tone="gold" />
+        <Stat value={toArabicDigits(noAudio)} label="لسه فيديو بس" hint="السكريبت مش بيقدر يسمعها" />
+        <Stat value={toArabicDigits(duas)} label="دعاء" hint="مش محتاجة سورة" />
       </div>
-      <p className="rounded-2xl border border-line bg-raised p-4 text-sm leading-7">
-        فيه <strong>{toArabicDigits(todo.length)}</strong> تلاوة ظاهرة مش مربوطة بسورة وليها ملف صوت.
-        {noAudio > 0 && ` و${toArabicDigits(noAudio)} تانيين لسه فيديو يوتيوب من غير صوت، ودول السكريبت مش بيقدر يسمعهم.`}
-        {duas > 0 && ` و${toArabicDigits(duas)} تسجيل دعاء مش داخلين في القايمة، لأن الدعاء مش تلاوة سورة.`}
-      </p>
       <SurahDetect todo={todo} />
     </div>
   );

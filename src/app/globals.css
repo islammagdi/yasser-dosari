@@ -104,13 +104,13 @@
   }
   /* جداول لوحة التحكم */
   .admin-table { width: 100%; border-collapse: collapse; }
-  .admin-table th {
+  .admin-table :where(th) {
     font-size: 12px; font-weight: 600; color: rgb(var(--c-muted)); text-align: start;
     padding: 12px 14px; border-bottom: 1px solid rgb(var(--c-line)); white-space: nowrap;
   }
-  .admin-table td { font-size: 14px; padding: 12px 14px; border-bottom: 1px solid rgb(var(--c-line) / 0.6); vertical-align: middle; }
-  .admin-table tbody tr:last-child td { border-bottom: 0; }
-  .admin-table tbody tr:hover td { background: rgb(255 255 255 / 0.02); }
+  .admin-table :where(td) { font-size: 14px; padding: 12px 14px; border-bottom: 1px solid rgb(var(--c-line) / 0.6); vertical-align: middle; }
+  .admin-table :where(tbody tr:last-child td) { border-bottom: 0; }
+  .admin-table :where(tbody tr:hover td) { background: rgb(255 255 255 / 0.02); }
   /* خلفية ثابتة ورا الموقع كله: هي اللي بتخلي الزجاج يبان */
   .ambient {
     position: fixed;
