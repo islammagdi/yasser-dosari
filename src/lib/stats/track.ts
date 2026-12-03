@@ -20,6 +20,25 @@ export type StatEvent =
 let refSent = false;
 
 /**
+ * مصدر الزيارة كلها (لحد ما التاب يتقفل): بيتبعت مع كل تشغيل، عشان نعرف أنهي مصدر بيجيب ناس بتسمع.
+ * وأول صفحة في الزيارة بتتعلّم «صفحة دخول».
+ */
+const SRC_KEY = "yd-src";
+function session(): { src?: string; land: boolean } {
+  try {
+    let src = sessionStorage.getItem(SRC_KEY);
+    const land = src === null;
+    if (land) {
+      src = document.referrer || "direct";
+      sessionStorage.setItem(SRC_KEY, src);
+    }
+    return { src: src ?? undefined, land };
+  } catch {
+    return { land: false };
+  }
+}
+
+/**
  * الأحداث بتتجمع في المتصفح وتتبعت مع بعض في طلب واحد، بدل طلب لكل صفحة ولكل تشغيل
  * (كل طلب = تشغيل function على Vercel). بتتبعت لما:
  * - يعدّي ٢٠ ثانية من أول حدث في الدفعة، أو
@@ -96,8 +115,11 @@ export function track(e: StatEvent): void {
       refSent = true;
       ref = document.referrer || "direct";
     }
+    const s = e.type === "pageview" || e.type === "play" ? session() : null;
     queue.push({
       ...e,
+      ...(e.type === "pageview" && s?.land && { land: 1 }),
+      ...(e.type === "play" && s?.src && { src: s.src }),
       path: location.pathname,
       pageTitle: document.title,
       ref,

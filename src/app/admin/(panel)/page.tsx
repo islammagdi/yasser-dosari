@@ -44,6 +44,10 @@ const EXPLAIN: [string, string][] = [
   ["الزوار جايين منين", "الموقع اللي الزائر داس فيه على رابطك (فيسبوك، جوجل، واتساب…). «مباشر» يعني كتب الرابط أو فتحه من رابط محفوظ أو من تطبيق مش بيقول هو مين."],
   ["الدول والأجهزة واللغة", "بتتحسب من كل صفحة اتفتحت، مش من كل زائر. الجهاز بيتعرف من عرض الشاشة."],
   ["التغيير ▲▼", "مقارنة بنفس المدة اللي قبلها (مثلًا آخر ٧ أيام بالـ٧ أيام اللي قبلهم)."],
+  ["رجعوا تاني", "من زوار المدة دي، كام واحد كان زار الموقع في المدة اللي قبلها بنفس الطول. ده أهم رقم للولاء: لو بيزيد يبقى الإشعارات و«تلاوة اليوم» والتطبيق شغالين."],
+  ["اشتركوا وثبّتوا", "عدد اللي فعّلوا الإشعارات أو ثبّتوا الموقع كتطبيق في المدة، مقسوم على الزوار."],
+  ["أنهي مصدر بيجيب ناس بتسمع", "لكل مصدر: عدد الزيارات اللي جت منه، ومتوسط التلاوات اللي اتشغلت في الزيارة. مصدر بيجيب زيارات قليلة بس بتسمع كتير أحسن من مصدر بيجيب ناس بتمشي."],
+  ["صفحات الدخول", "أول صفحة الزائر فتحها لما دخل الموقع: دي المحتوى اللي بيجذب ناس جديدة، فاعمل منه مقاطع وانشره."],
 ];
 
 const n = (v: number) => toArabicDigits(v);
@@ -114,6 +118,8 @@ export default async function AdminHome({ searchParams }: { searchParams: { r?: 
         {stats && <Chart s={stats} range={range} />}
         <Todo reports={reports} toDownload={toDownload} pending={lib?.pending ?? 0} noUpcoming={!!slots && !next} />
       </section>
+
+      {stats && <Growth s={stats} range={range} />}
 
       {lib && (
         <section className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -274,6 +280,89 @@ function Chart({ s, range }: { s: StatsReport; range: number }) {
         {ticks.map((t) => (
           <span key={t}>{range <= 7 ? (t === count - 1 ? "النهارده" : shortDay(s.days[t])) : dayMonth(s.days[t])}</span>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/** نسبة مئوية: رقم عشري واحد لو أقل من ١٠٪ */
+const pct = (a: number, b: number) => {
+  if (!b) return "—";
+  const v = (a / b) * 100;
+  return `${(v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("ar-EG")}٪`;
+};
+
+/** أرقام النمو: الناس بترجع؟ بتشترك؟ وأنهي مصدر بيجيب ناس بتسمع؟ */
+function Growth({ s, range }: { s: StatsReport; range: number }) {
+  const v = s.totals.visitors;
+  const span = range === 1 ? "إمبارح" : `الـ${toArabicDigits(range)} يوم اللي قبلها`;
+  const perVisitor = v ? Math.round((s.totals.plays / v) * 10) / 10 : 0;
+  const shares = (s.events.share ?? 0) + (s.events.clip_share ?? 0);
+  const tiles: { label: string; value: string; hint: string }[] = [
+    { label: "رجعوا تاني", value: pct(s.returning, v), hint: `من الزوار كانوا هنا ${span}` },
+    { label: "اشتركوا في الإشعارات", value: pct(s.events.push_subscribe ?? 0, v), hint: `${toArabicDigits(s.events.push_subscribe ?? 0)} من ${toArabicDigits(v)} زائر` },
+    { label: "ثبّتوا الموقع", value: pct(s.events.install ?? 0, v), hint: `${toArabicDigits(s.events.install ?? 0)} تثبيت كتطبيق` },
+    { label: "تشغيل لكل زائر", value: perVisitor.toLocaleString("ar-EG"), hint: `ومشاركة لكل ${shares ? toArabicDigits(Math.round(s.totals.plays / shares)) : "—"} تشغيل` },
+  ];
+  const maxRate = Math.max(0.01, ...s.sources.map((x) => (x.visits ? x.plays / x.visits : 0)));
+  const anyPlays = s.sources.some((x) => x.plays > 0);
+  return (
+    <section className={`${card} flex flex-col gap-5 p-5 sm:p-6`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-bold">النمو</h2>
+        <span className="text-xs text-muted">النِسب مش بتتأثر بعدد الزوار: لو اتحسنت يبقى الموقع نفسه بقى يقنع أكتر</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((t) => (
+          <div key={t.label} className="flex flex-col-reverse gap-1 rounded-2xl bg-ink/60 p-4">
+            <dd className="text-xs text-muted">{t.hint}</dd>
+            <dd className="text-[28px] font-bold leading-tight tabular-nums">{t.value}</dd>
+            <dt className="text-[13px] text-[#C9D2CD]">{t.label}</dt>
+          </div>
+        ))}
+      </dl>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-0.5">
+            <b className="text-[15px]">أنهي مصدر بيجيب ناس بتسمع؟</b>
+            <span className="text-xs text-muted">
+              {anyPlays ? "التشغيل لكل زيارة جاية من المصدر ده" : "التشغيل حسب المصدر بيبدأ يتجمع من يوم التحديث ده"}
+            </span>
+          </div>
+          {s.sources.length === 0 ? (
+            <p className="text-sm text-muted">لسه مفيش بيانات في المدة دي.</p>
+          ) : (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>المصدر</th>
+                  <th>زيارات</th>
+                  <th>تشغيل لكل زيارة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.sources.map((x) => {
+                  const rate = x.visits ? x.plays / x.visits : 0;
+                  return (
+                    <tr key={x.key}>
+                      <td className="max-w-[180px] truncate">{x.label}</td>
+                      <td className="tabular-nums">{toArabicDigits(x.visits)}</td>
+                      <td className="w-[45%]">
+                        <span className="flex items-center gap-2">
+                          <span className="h-1.5 flex-1 rounded-full bg-fg/[.06]">
+                            <span className="block h-full rounded-full bg-[#6FA88E]" style={{ width: `${(rate / maxRate) * 100}%` }} />
+                          </span>
+                          <span className="w-10 text-end text-[13px] tabular-nums">{(Math.round(rate * 10) / 10).toLocaleString("ar-EG")}</span>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <TopList title="الناس بتدخل من أنهي صفحة؟" items={s.landing} />
       </div>
     </section>
   );
