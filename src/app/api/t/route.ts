@@ -88,10 +88,15 @@ export async function POST(req: NextRequest) {
       if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
       const ref = refHost(clean(b.ref, 300), host);
       if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
+      // أول صفحة في الزيارة
+      if (b.land === 1) add(K.land(day), "ZINCRBY", 1, path);
     } else {
       add(K.ev(day), "HINCRBY", type, 1);
       if (type === "play" && id) {
         add(K.plays(day), "ZINCRBY", 1, id);
+        // مصدر الزيارة اللي التشغيل حصل فيها
+        const src = refHost(clean(b.src, 300), host);
+        if (src) add(K.refPlays(day), "ZINCRBY", 1, src);
         if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
       }
       if (type === "clip_view" && id) {

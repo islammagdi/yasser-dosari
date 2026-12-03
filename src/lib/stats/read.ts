@@ -23,6 +23,12 @@ export interface StatsReport {
   devices: Ranked[];
   langs: Ranked[];
   events: Record<string, number>;
+  /** زوار المدة دي اللي كانوا موجودين في المدة اللي قبلها كمان */
+  returning: number;
+  /** أول صفحة في الزيارة */
+  landing: Ranked[];
+  /** كل مصدر: كام زيارة جت منه، وكام تشغيل حصل في الزيارات دي */
+  sources: { key: string; label: string; visits: number; plays: number }[];
 }
 
 const ONLINE_MS = 5 * 60_000;
@@ -64,7 +70,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   const now = Date.now();
 
   // أوامر كل يوم بالترتيب ده، وبعدها الإجماليات
-  const perDay = ["pv", "uv", "pages", "plays", "clips", "ev", "ctry", "ref", "dev", "lang"] as const;
+  const perDay = ["pv", "uv", "pages", "plays", "clips", "ev", "ctry", "ref", "dev", "lang", "land", "refPlays"] as const;
   const cmds: (string | number)[][] = [];
   for (const d of days) {
     cmds.push(["GET", K.pv(d)], ["PFCOUNT", K.uv(d)]);
@@ -75,6 +81,8 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     cmds.push(["ZRANGE", K.ctry(d), 0, 99, "REV", "WITHSCORES"]);
     cmds.push(["ZRANGE", K.ref(d), 0, 99, "REV", "WITHSCORES"]);
     cmds.push(["HGETALL", K.dev(d)], ["HGETALL", K.lang(d)]);
+    cmds.push(["ZRANGE", K.land(d), 0, 99, "REV", "WITHSCORES"]);
+    cmds.push(["ZRANGE", K.refPlays(d), 0, 99, "REV", "WITHSCORES"]);
   }
   const tail = cmds.length;
   cmds.push(["PFCOUNT", ...days.map(K.uv)]);
@@ -82,6 +90,8 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   cmds.push(["PFCOUNT", ...days.map(K.pp)]);
   cmds.push(["ZREMRANGEBYSCORE", K.live, 0, now - ONLINE_MS]);
   cmds.push(["ZCARD", K.live]);
+  // اتحاد المدتين: الراجعين = الحالي + اللي قبله − الاتحاد
+  cmds.push(["PFCOUNT", ...days.map(K.uv), ...prev.map(K.uv)]);
 
   const res = await pipeline(cmds);
   const n = perDay.length;
@@ -93,6 +103,8 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   const refs = new Map<string, number>();
   const devs = new Map<string, number>();
   const langs = new Map<string, number>();
+  const land = new Map<string, number>();
+  const refPlays = new Map<string, number>();
   const events: Record<string, number> = {};
   const visitors: number[] = [];
   const pageviews: number[] = [];
@@ -116,24 +128,36 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     for (const [k, c] of pairs(r[7])) bump(refs, k, c);
     for (const [k, c] of Object.entries(hash(r[8]))) bump(devs, k, c);
     for (const [k, c] of Object.entries(hash(r[9]))) bump(langs, k, c);
+    for (const [k, c] of pairs(r[10])) bump(land, k, c);
+    for (const [k, c] of pairs(r[11])) bump(refPlays, k, c);
   });
 
   const topPages = top(pages, 15);
   const topRecs = top(recs, 15);
   const topClips = top(clips, 10);
+  const topLand = top(land, 10);
 
   // أسماء الصفحات والتسجيلات
-  const fields = [...topPages.map((p) => `p:${p.key}`), ...topRecs.map((r) => `r:${r.key}`), ...topClips.map((c) => `c:${c.key}`)];
+  const fields = [
+    ...topPages.map((p) => `p:${p.key}`),
+    ...topRecs.map((r) => `r:${r.key}`),
+    ...topClips.map((c) => `c:${c.key}`),
+    ...topLand.map((p) => `p:${p.key}`),
+  ];
   const names = fields.length ? ((await pipeline([["HMGET", K.titles, ...fields]]))[0] as (string | null)[] | null) ?? [] : [];
-  const strip = (t: string) => t.replace(/\s*\|\s*الشيخ ياسر الدوسري$/, "").replace(/\s*\|\s*Sheikh Yasser Al-Dosari$/, "");
+  // العنوان من غير اللي بعد «|» (اسم الموقع و«بدون إعلانات»)
+  const strip = (t: string) => t.split(" | ")[0].trim();
   let j = 0;
-  for (const list of [topPages, topRecs, topClips]) {
+  for (const list of [topPages, topRecs, topClips, topLand]) {
     for (const item of list) {
       const t = names[j++];
       if (t) item.label = strip(t);
     }
   }
-  for (const p of topPages) if (p.key === "/") p.label = "الرئيسية";
+  for (const p of [...topPages, ...topLand]) if (p.key === "/") p.label = "الرئيسية";
+  const cur = Number(res[tail]) || 0;
+  const before = Number(res[tail + 1]) || 0;
+  const union = Number(res[tail + 5]) || 0;
 
   return {
     days,
@@ -157,5 +181,8 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     devices: top(devs, 3).map((d) => ({ ...d, label: DEVICE[d.key] ?? d.key })),
     langs: top(langs, 2).map((l) => ({ ...l, label: LANG[l.key] ?? l.key })),
     events,
+    returning: union ? Math.max(0, Math.min(cur, cur + before - union)) : 0,
+    landing: topLand,
+    sources: top(refs, 8).map((r) => ({ key: r.key, label: REF[r.key] ?? r.key, visits: r.count, plays: refPlays.get(r.key) ?? 0 })),
   };
 }
