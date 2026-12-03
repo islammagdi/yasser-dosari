@@ -10,6 +10,7 @@ import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
 import { CategoryIcon, PlaylistIcon, SearchIcon } from "./icons";
+import { SyncButton } from "./SyncButton";
 
 /**
  * الهيدر الجديد (الريديزاين):
@@ -108,6 +109,7 @@ export function SiteHeader() {
           >
             <PlaylistIcon className="h-5 w-5" />
           </Link>
+          <SyncButton className={tool} />
           <LangSwitch className={`${tool} gap-1 px-3 caption-3`}>
             <TranslateIcon className="h-5 w-5" />
           </LangSwitch>

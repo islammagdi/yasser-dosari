@@ -5,7 +5,7 @@ import { FridayKahf } from "@/components/FridayKahf";
 import { Hero } from "@/components/Hero";
 import { TodayStrip } from "@/components/TodayStrip";
 import { ClipOfDay } from "@/components/ClipOfDay";
-import { RadioCard } from "@/components/RadioCard";
+import { HomePromo } from "@/components/HomePromo";
 import { HomeCollections } from "@/components/HomeCollections";
 import { clipFileUrl, loadClips } from "@/lib/clips";
 import { HomePlaylists } from "@/components/HomePlaylists";
@@ -134,8 +134,10 @@ export default async function HomePage() {
       </div>
     </div>
     <div className="season-regular flex flex-col gap-12">
-      {/* ميزة جديدة: الإذاعة أول حاجة في الرئيسية */}
-      <RadioCard />
+      {/* إعلان واحد أول الرئيسية: ربط الأجهزة أو الإذاعة، أو ولا حاجة (HomePromo) */}
+      <div className="empty:hidden">
+        <HomePromo />
+      </div>
       <Hero
         latest={sections.find((s) => s.slug === "fard")?.latest[0] ?? recent[0] ?? null}
         imamate={imamate}

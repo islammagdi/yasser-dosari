@@ -25,8 +25,9 @@ const EXPLAIN: [string, string][] = [
   ["متواجدين الآن", "الأجهزة اللي فتحت أي صفحة أو شغّلت حاجة في آخر ٥ دقايق."],
   [
     "الزوار",
-    "عدد الأجهزة المختلفة. الجهاز بيتحسب مرة واحدة في اليوم مهما فتح صفحات. ولإننا مش بنخزن أي بيانات شخصية، نفس الشخص لو دخل ٣ أيام بيتحسب ٣ مرات في مدة الـ٧ أيام، فالرقم ده أقرب لـ«زيارات يومية».",
+    "عدد المتصفحات المختلفة في المدة كلها: كل متصفح بيتحسب مرة واحدة مهما دخل أيام أو غيّر الشبكة (برقم عشوائي بيتعمل في المتصفح، من غير IP ولا أي بيانات شخصية). اللي بيمسح بيانات المتصفح أو بيدخل من التصفح الخفي بيتحسب زائر جديد.",
   ],
+  ["الأشخاص", "زي الزوار، بس اللي رابط موبايله باللابتوب (مزامنة الأجهزة) بيتحسب شخص واحد بدل جهازين."],
   ["الصفحات", "كل مرة صفحة اتفتحت. لو زائر فتح الرئيسية وبعدين تلاوة وبعدين سورة = ٣ صفحات."],
   ["مرات التشغيل", "كل مرة تلاوة بدأت تشتغل فعلًا. نفس التلاوة لو اتشغلت تاني من غير ما الصفحة تتقفل مش بتتحسب تاني."],
   ["مشاهدات المقتطفات", "كل مرة مقطع ظهر قدام الزائر في صفحة المقتطفات."],
@@ -89,9 +90,10 @@ export default async function StatsPage({ searchParams }: { searchParams: { r?: 
 
       {s && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             <Tile label="متواجدين الآن" value={n(s.online)} hint="آخر ٥ دقايق" live />
-            <Tile label={range > 1 ? "الزوار (مجموع الأيام)" : "الزوار"} value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
+            <Tile label="الزوار" value={n(s.totals.visitors)} hint={change(s.totals.visitors, s.prevVisitors, range)} />
+            <Tile label="الأشخاص" value={n(s.totals.people)} hint="الأجهزة المربوطة = شخص" />
             <Tile label="الصفحات اللي اتفتحت" value={n(s.totals.pageviews)} hint={s.totals.visitors ? `${toArabicDigits(Math.round((s.totals.pageviews / s.totals.visitors) * 10) / 10)} صفحة لكل زائر` : undefined} />
             <Tile label="مرات التشغيل" value={n(s.totals.plays)} hint="تلاوات بدأت تشتغل" />
             <Tile label="مشاهدات المقتطفات" value={n(s.totals.clipViews)} />

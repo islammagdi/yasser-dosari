@@ -1,6 +1,8 @@
 /**
- * إرسال حدث للإحصائيات من المتصفح. مفيش أي بيانات شخصية:
- * السيرفر بيحسب الزائر من بصمة يومية متشفّرة (بتتغير كل يوم)، ومش بيخزن IP ولا كوكيز.
+ * إرسال حدث للإحصائيات من المتصفح. مفيش أي بيانات شخصية ولا IP:
+ * المتصفح بيعمل لنفسه رقم عشوائي مرة واحدة (yd-vid-v1) ملوش علاقة بالزائر، وبيبعته مع الأحداث،
+ * فنفس المتصفح بيتعدّ مرة واحدة طول الأسبوع والشهر حتى لو غيّر الشبكة.
+ * ولو أجهزته مربوطة (المزامنة)، بيبعت كمان بصمة متشفّرة من رقم المجموعة، عشان الأجهزة المربوطة تتعدّ شخص واحد.
  */
 export type StatEvent =
   | { type: "pageview" }
@@ -30,13 +32,49 @@ let queue: Record<string, unknown>[] = [];
 let timer: number | undefined;
 let listening = false;
 
+const VID_KEY = "yd-vid-v1";
+let vid: string | null | undefined;
+/** رقم المتصفح العشوائي: بيتعمل أول مرة ويفضل زي ما هو */
+function visitorId(): string | null {
+  if (vid !== undefined) return vid;
+  try {
+    vid = localStorage.getItem(VID_KEY);
+    if (!vid || !/^[A-Za-z0-9_-]{16,32}$/.test(vid)) {
+      const a = crypto.getRandomValues(new Uint8Array(16));
+      vid = btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      localStorage.setItem(VID_KEY, vid);
+    }
+  } catch {
+    vid = null; // التخزين مقفول (تصفح خفي مثلًا): السيرفر بيرجع للبصمة اليومية
+  }
+  return vid;
+}
+
+/** بصمة الأجهزة المربوطة: SHA-256 من رقم المجموعة (الرقم السري نفسه مبيطلعش من المتصفح) */
+let pid: string | null = null;
+let pidFor: string | null = null;
+function refreshPersonId() {
+  try {
+    const g = (JSON.parse(localStorage.getItem("yd-sync-v1") ?? "null") as { g?: string | null } | null)?.g ?? null;
+    if (g === pidFor) return;
+    pidFor = g;
+    pid = null;
+    if (!g || !crypto.subtle) return;
+    void crypto.subtle.digest("SHA-256", new TextEncoder().encode(`yd-person|${g}`)).then((buf) => {
+      if (pidFor === g) pid = Array.from(new Uint8Array(buf).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+    });
+  } catch {
+    pid = null;
+  }
+}
+
 function flush() {
   if (timer !== undefined) {
     window.clearTimeout(timer);
     timer = undefined;
   }
   if (!queue.length) return;
-  const body = JSON.stringify({ events: queue });
+  const body = JSON.stringify({ events: queue, v: visitorId() ?? undefined, p: pid ?? undefined });
   queue = [];
   try {
     const blob = new Blob([body], { type: "application/json" });
@@ -52,6 +90,7 @@ export function track(e: StatEvent): void {
   if (typeof window === "undefined") return;
   if (location.pathname.startsWith("/admin")) return;
   try {
+    refreshPersonId();
     let ref: string | undefined;
     if (e.type === "pageview" && !refSent) {
       refSent = true;

@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncRow } from "./SyncButton";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
@@ -203,6 +204,9 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
                 
                 {t("قوائم التشغيل")}
               </Link>
+            </li>
+            <li>
+              <SyncRow onClose={onClose} className={row(false)} />
             </li>
             <li>
               <Link href="/saved" onClick={onClose} aria-current={under("/saved") ? "page" : undefined} className={row(under("/saved"))}>

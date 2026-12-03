@@ -11,7 +11,7 @@ export interface StatsReport {
   visitors: number[];
   pageviews: number[];
   plays: number[];
-  totals: { visitors: number; pageviews: number; plays: number; clipViews: number };
+  totals: { visitors: number; people: number; pageviews: number; plays: number; clipViews: number };
   /** الزوار في نفس المدة اللي قبلها (للمقارنة) */
   prevVisitors: number;
   online: number;
@@ -79,6 +79,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   const tail = cmds.length;
   cmds.push(["PFCOUNT", ...days.map(K.uv)]);
   cmds.push(["PFCOUNT", ...prev.map(K.uv)]);
+  cmds.push(["PFCOUNT", ...days.map(K.pp)]);
   cmds.push(["ZREMRANGEBYSCORE", K.live, 0, now - ONLINE_MS]);
   cmds.push(["ZCARD", K.live]);
 
@@ -141,12 +142,13 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     plays,
     totals: {
       visitors: Number(res[tail]) || 0,
+      people: Number(res[tail + 2]) || 0,
       pageviews: pageviews.reduce((a, b) => a + b, 0),
       plays: plays.reduce((a, b) => a + b, 0),
       clipViews: [...clips.values()].reduce((a, b) => a + b, 0),
     },
     prevVisitors: Number(res[tail + 1]) || 0,
-    online: Number(res[tail + 3]) || 0,
+    online: Number(res[tail + 4]) || 0,
     pages: topPages,
     recordings: topRecs,
     clips: topClips,

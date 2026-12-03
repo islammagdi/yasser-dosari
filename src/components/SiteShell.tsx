@@ -4,6 +4,7 @@ import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { PlayerProvider } from "@/components/PlayerProvider";
+import { SyncProvider } from "@/components/SyncProvider";
 import { RegisterSW } from "@/components/RegisterSW";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -46,6 +47,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
           <RegisterSW />
           <Analytics />
           <PlayerProvider>
+            <SyncProvider>
             <a
               href="#main"
               className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-30 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-ink"
@@ -65,6 +67,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
             <PlayerBar />
             <MobileTabBar />
             <InstallPrompt />
+            </SyncProvider>
           </PlayerProvider>
         </LangProvider>
       </body>
