@@ -5,8 +5,9 @@ import { useRef, useState, useTransition } from "react";
 import type { CatalogEntry } from "@/lib/admin/catalog";
 import { SURAH_NAMES } from "@/lib/quran";
 import { ask } from "@/lib/confirm";
-import { addDaily, addDailyMany, addDailyPeriod, deletePending, deletePendingMany, linkSurahMany, type ActionResult } from "../../actions";
+import { addDaily, addDailyMany, addDailyPeriod, deleteEntries, deletePending, deletePendingMany, linkSurahMany, setEntriesHidden, type ActionResult } from "../../actions";
 import { btnDanger, Tag, type Tone } from "../../ui";
+import { confirmDelete } from "./confirm";
 import { ClassifyButton, EditButton } from "./Modals";
 import { sectionLabel, sectionOf } from "./sections";
 
@@ -92,6 +93,22 @@ export function EntryTable({ rows }: { rows: EntryRowData[] }) {
               <button type="button" disabled={pending} onClick={() => run(() => addDailyMany(recIds()))} className={`${act} border border-gold/50 text-gold-soft`}>
                 ضيفهم لتلاوة اليوم
               </button>
+              <span className="flex items-center gap-2">
+                <button type="button" disabled={pending} onClick={() => run(() => setEntriesHidden([...sel], true))} className={`${act} border border-line-strong`}>
+                  إخفاء
+                </button>
+                <button type="button" disabled={pending} onClick={() => run(() => setEntriesHidden([...sel], false))} className={`${act} border border-line-strong`}>
+                  إظهار
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={async () => (await confirmDelete(sel.size)) && run(() => deleteEntries([...sel]))}
+                  className={`${act} border border-[#E5636B]/50 text-[#F0A49E]`}
+                >
+                  حذف نهائي
+                </button>
+              </span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-muted">أو فترة:</span>
                 <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من يوم" className={small} />
@@ -111,7 +128,7 @@ export function EntryTable({ rows }: { rows: EntryRowData[] }) {
         </div>
       )}
       <div className="overflow-x-auto rounded-3xl border border-line bg-surface px-2">
-        <table className="admin-table min-w-[980px]">
+        <table className="admin-table min-w-[1040px]">
           <thead>
             <tr>
               <th className="w-8">
@@ -193,12 +210,61 @@ function Row({ r, checked, onCheck }: { r: EntryRowData; checked: boolean; onChe
       <td className="whitespace-nowrap text-[13px] text-muted">{r.date || "—"}</td>
       <td>{entry.hidden ? <Tag tone="grey">مخفي</Tag> : <Tag tone="green">ظاهر</Tag>}</td>
       <td>
-        <span className="flex items-center justify-end gap-1">
+        <span className="flex items-center justify-end gap-0.5">
           {!entry.hidden && <AddToDaily id={recIdOf(id)} />}
           <EditButton id={id} entry={entry} hasCover={!!r.cover} label={r.label} />
+          <RowIcons id={id} hidden={!!entry.hidden} label={r.label} />
         </span>
       </td>
     </tr>
+  );
+}
+
+const iconBtn = "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-fg/5 hover:text-text disabled:opacity-40";
+
+/** العين (إخفاء/إظهار) والحذف في آخر الصف */
+function RowIcons({ id, hidden, label }: { id: string; hidden: boolean; label: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<ActionResult>) =>
+    start(async () => {
+      const r = await fn();
+      if (r.ok) router.refresh();
+    });
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => run(() => setEntriesHidden([id], !hidden))}
+        className={iconBtn}
+        title={hidden ? "إظهار على الموقع" : "إخفاء من الموقع"}
+        aria-label={hidden ? `إظهار ${label}` : `إخفاء ${label}`}
+      >
+        {hidden ? (
+          <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 3.9M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4-.9" />
+          </svg>
+        ) : (
+          <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => (await confirmDelete(1, label)) && run(() => deleteEntries([id]))}
+        className={`${iconBtn} hover:text-[#F0A49E]`}
+        title="حذف نهائي"
+        aria-label={`حذف ${label} نهائيًا`}
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+        </svg>
+      </button>
+    </>
   );
 }
 

@@ -106,7 +106,7 @@ function dateFrom(t: string): { day?: number; month?: number; year?: number } {
 }
 
 type PrayerKey = Prayer | "jumuah";
-const PRAYER_NAMES: Record<PrayerKey, string> = { fajr: "الفجر", maghrib: "المغرب", isha: "العشاء", jumuah: "الجمعة" };
+const PRAYER_NAMES: Record<PrayerKey, string> = { fajr: "الفجر", maghrib: "المغرب", isha: "العشاء", istisqa: "الاستسقاء", kusuf: "الكسوف", khusuf: "الخسوف", jumuah: "الجمعة" };
 
 function prayersFrom(t: string): PrayerKey[] {
   const list: PrayerKey[] = [];
@@ -114,6 +114,9 @@ function prayersFrom(t: string): PrayerKey[] {
   if (/مغرب|العشائين/.test(t)) list.push("maghrib");
   if (/عشاء|عشائية|العشائين/.test(t)) list.push("isha");
   if (/صلاة الجمعة/.test(t)) list.push("jumuah");
+  if (/استسقاء/.test(t)) list.push("istisqa");
+  if (/كسوف/.test(t)) list.push("kusuf");
+  if (/خسوف/.test(t)) list.push("khusuf");
   return list;
 }
 

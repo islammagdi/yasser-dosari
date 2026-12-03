@@ -1,6 +1,10 @@
 export type Category = "fard" | "mushaf" | "taraweeh" | "lectures" | "rare";
 
-export type Prayer = "fajr" | "maghrib" | "isha";
+/** الفروض، وكمان صلوات مش مفروضة بيأمها الشيخ: الاستسقاء والكسوف والخسوف */
+export type Prayer = "fajr" | "maghrib" | "isha" | "istisqa" | "kusuf" | "khusuf";
+
+/** جزء صلاة الليل في التسجيل: زي جدول الحرم، والوتر لوحده لو الليلة فيها ٣ أئمة */
+export type RecordingNightPart = NightPart | "witr";
 
 export type LectureType = "khutbah" | "lesson";
 
@@ -105,6 +109,10 @@ export interface Recording {
   hijriDay?: number;
   /** للتراويح: رقم الليلة من 1 لـ 30 */
   night?: number;
+  /** للتراويح: التراويح ولا التهجد */
+  nightPrayer?: "taraweeh" | "tahajjud";
+  /** للتراويح: أنهي تسليمات */
+  nightPart?: RecordingNightPart;
   /** للمصحف: رقم السورة من 1 لـ 114 */
   surah?: number;
 }

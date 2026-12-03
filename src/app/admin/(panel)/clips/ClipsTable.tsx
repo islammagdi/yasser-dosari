@@ -93,6 +93,13 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
 
   const actions = (c: ClipItem) => (
     <div className="flex items-center justify-end gap-1">
+      {!c.hidden && (
+        <a href={`/clips?c=${encodeURIComponent(c.id)}`} target="_blank" rel="noreferrer" className={iconBtn} title="افتح الريل على الموقع" aria-label={`افتح ${c.title} على الموقع`}>
+          <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+          </svg>
+        </a>
+      )}
       <button type="button" onClick={() => setEditing(c)} className="min-h-9 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-gold/60">
         تعديل
       </button>
@@ -350,6 +357,11 @@ function EditClipDialog({
               <Poster url={clip.posterUrl} className="aspect-[9/16] w-40 self-center sm:w-full" />
             )}
             <span className="text-center text-xs text-muted">اترفع {date(clip.createdAt)}</span>
+            {!clip.hidden && (
+              <a href={`/clips?c=${encodeURIComponent(clip.id)}`} target="_blank" rel="noreferrer" className="text-center text-xs font-semibold text-gold-soft hover:underline">
+                افتح الريل على الموقع ↗
+              </a>
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <MetaFields v={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} recordings={recordings} tags={tags} disabled={pending} />

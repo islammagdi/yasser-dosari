@@ -110,8 +110,8 @@ export default async function AdminHome({ searchParams }: { searchParams: { r?: 
         </section>
       )}
 
-      <section className="grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        {stats ? <Chart s={stats} range={range} /> : <div className="hidden xl:block" />}
+      <section className={`grid gap-3 ${stats ? "xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" : ""}`}>
+        {stats && <Chart s={stats} range={range} />}
         <Todo reports={reports} toDownload={toDownload} pending={lib?.pending ?? 0} noUpcoming={!!slots && !next} />
       </section>
 

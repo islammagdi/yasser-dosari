@@ -18,7 +18,7 @@ import { surahsMentioned } from "@/lib/surahIndex";
 import { normalizeRecording } from "@/lib/labels";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
 import { fetchFromPlaylists, prayerLabel, recordingFromTitle } from "@/lib/api/youtube";
-import type { Category, LectureType, Prayer } from "@/types";
+import type { Category, LectureType, Prayer, RecordingNightPart } from "@/types";
 
 export type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -109,11 +109,14 @@ export async function syncFromPlaylists(): Promise<ActionResult> {
   try {
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
+    // اللي اتمسح نهائيًا من اللوحة مش بيرجع تاني من البلاي ليستات
+    const { getFresh } = await import("@/lib/admin/r2");
+    const deleted = new Set((await getFresh<string[]>(DELETED_KEY)) ?? []);
     let added = 0;
     for (const cat of ["fard", "taraweeh", "lectures"] as const) {
       for (const r of await fetchFromPlaylists(cat)) {
         const [id, entry] = toEntry(r);
-        if (items[id]) continue;
+        if (items[id] || deleted.has(id)) continue;
         items[id] = entry;
         added++;
       }
@@ -171,6 +174,9 @@ export interface EntryPatch {
   prayers?: Prayer[];
   /** للتراويح: رقم الليلة */
   night?: number | null;
+  /** للتراويح: التراويح ولا التهجد، وأنهي تسليمات (null = مش محدد) */
+  nightPrayer?: "taraweeh" | "tahajjud" | null;
+  nightPart?: RecordingNightPart | null;
 }
 
 /** تعديل تسجيل موجود في الكتالوج */
@@ -204,13 +210,17 @@ function patchEntry(videoId: string, e: CatalogEntry, patch: EntryPatch): Catalo
   };
   if (e.surahs && !e.surahs.length) delete e.surahs;
   if (patch.prayers?.length && e.category === "fard") {
-    const order: Prayer[] = ["fajr", "maghrib", "isha"];
+    const order: Prayer[] = ["fajr", "maghrib", "isha", "istisqa", "kusuf", "khusuf"];
     const list = order.filter((p) => patch.prayers!.includes(p));
     e = { ...e, prayer: list[0], prayerLabel: prayerLabel(list) };
   }
   if (patch.night !== undefined && e.category === "taraweeh") {
     const n = num(patch.night);
     e = { ...e, night: n && n >= 1 && n <= 30 ? n : undefined };
+  }
+  if (e.category === "taraweeh") {
+    if (patch.nightPrayer !== undefined) e = { ...e, nightPrayer: patch.nightPrayer === "taraweeh" || patch.nightPrayer === "tahajjud" ? patch.nightPrayer : undefined };
+    if (patch.nightPart !== undefined) e = { ...e, nightPart: patch.nightPart && ["first", "second", "last", "witr"].includes(patch.nightPart) ? patch.nightPart : undefined };
   }
   return e;
 }
@@ -728,6 +738,67 @@ export async function deletePendingMany(ids: string[]): Promise<ActionResult & {
     revalidatePath("/admin/recordings");
     revalidatePath("/admin/upload");
     return { ok: true, deleted, message: deleted.length === 1 ? "اتمسح نهائيًا" : `اتمسح ${deleted.length} تسجيل نهائيًا` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر المسح" };
+  }
+}
+
+/** التسجيلات اللي اتمسحت نهائيًا (عشان «إضافة الناقص من البلاي ليستات» مترجعهاش) */
+const DELETED_KEY = "admin/deleted.json";
+
+/** إخفاء أو إظهار كذا تسجيل مرة واحدة */
+export async function setEntriesHidden(ids: string[], hidden: boolean): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    let n = 0;
+    for (const id of ids) {
+      if (!items[id] || !!items[id].hidden === hidden) continue;
+      items[id] = { ...items[id], hidden: hidden || undefined };
+      n++;
+    }
+    if (!n) return { ok: true, message: hidden ? "كلهم مخفيين أصلًا" : "كلهم ظاهرين أصلًا" };
+    await saveCatalog(items);
+    refreshCatalog();
+    return { ok: true, message: `${hidden ? "اتخفى" : "ظهر"} ${n.toLocaleString("ar-EG")} تسجيل` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
+  }
+}
+
+/**
+ * مسح تسجيلات من الموقع نهائيًا: من الكتالوج والفهرس، وملفات الصوت والغلاف من R2.
+ * فيديوهات يوتيوب نفسها بتفضل على يوتيوب، بس مش هترجع للموقع.
+ */
+export async function deleteEntries(ids: string[]): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    if (!ids.length) return { ok: false, message: "مفيش تسجيلات محددة" };
+    const items = { ...((await loadCatalog())?.items ?? {}) };
+    const { deleteKey, getFresh, putJson } = await import("@/lib/admin/r2");
+    const manifest = (await getFresh<Record<string, { file?: string; image?: string }>>("manifest.json")) ?? {};
+    const files: string[] = [];
+    const gone: string[] = [];
+    for (const id of ids) {
+      if (!items[id]) continue;
+      delete items[id];
+      gone.push(id);
+      const m = manifest[id];
+      if (m) {
+        for (const k of [m.file, m.image]) if (k && DELETABLE.test(k) && !k.startsWith("admin/")) files.push(k);
+        delete manifest[id];
+      }
+    }
+    if (!gone.length) return { ok: false, message: "التسجيلات دي مش موجودة" };
+    // الكتالوج والفهرس الأول، والملفات بعدهم: لو المسح وقع في النص، الموقع مش هيشاور على ملف مش موجود
+    await saveCatalog(items);
+    await putJson("manifest.json", manifest);
+    const old = (await getFresh<string[]>(DELETED_KEY)) ?? [];
+    await putJson(DELETED_KEY, [...new Set([...old, ...gone.filter((id) => !isCustomKey(id))])]);
+    for (const k of files) await deleteKey(k).catch(() => undefined);
+    revalidateTag(MANIFEST_TAG);
+    refreshCatalog();
+    return { ok: true, message: gone.length === 1 ? "اتمسح نهائيًا" : `اتمسح ${gone.length.toLocaleString("ar-EG")} تسجيل نهائيًا` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر المسح" };
   }

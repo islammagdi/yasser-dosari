@@ -4,7 +4,7 @@ import type { CatalogEntry } from "@/lib/admin/catalog";
 import { SECTIONS, sectionOf, type Section } from "./sections";
 import { hijriMonthName, PRAYER_LABELS } from "@/lib/categories";
 import { SURAH_NAMES } from "@/lib/quran";
-import type { Prayer } from "@/types";
+import type { Prayer, RecordingNightPart } from "@/types";
 import type { EntryPatch } from "../../actions";
 import { field, input } from "../../ui";
 
@@ -19,12 +19,25 @@ import { field, input } from "../../ui";
 
 export { SECTIONS, sectionLabel, sectionOf, type Section } from "./sections";
 
+const NIGHT_PRAYERS = { taraweeh: "التراويح", tahajjud: "التهجد" } as const;
+/** أجزاء صلاة الليل زي جدول الحرم، وعدد ركعات كل جزء */
+const NIGHT_PARTS: Record<RecordingNightPart, [string, string]> = {
+  first: ["التسليمات الأولى", "٤ ركعات"],
+  second: ["التسليمات الثانية", "٤ ركعات"],
+  last: ["التسليمات الأخيرة مع الوتر", "إمامين: ٦ ركعات"],
+  witr: ["الشفع والوتر", "٣ أئمة: ٣ ركعات"],
+};
+const FARD: Prayer[] = ["fajr", "maghrib", "isha"];
+const OTHER_PRAYERS: Prayer[] = ["istisqa", "kusuf", "khusuf"];
+
 export interface FormValues {
   section: Section;
   title: string;
   subtitle: string;
   prayers: Prayer[];
   night: string;
+  nightPrayer: "" | "taraweeh" | "tahajjud";
+  nightPart: "" | RecordingNightPart;
   day: string;
   month: string;
   year: string;
@@ -38,6 +51,8 @@ export const emptyValues = (section: Section = "fard"): FormValues => ({
   subtitle: "",
   prayers: [],
   night: "",
+  nightPrayer: "",
+  nightPart: "",
   day: "",
   month: "",
   year: "",
@@ -59,6 +74,8 @@ export function valuesOf(e: CatalogEntry): FormValues {
     subtitle: e.subtitle ?? "",
     prayers: prayersOf(e),
     night: s(e.night),
+    nightPrayer: e.nightPrayer ?? "",
+    nightPart: e.nightPart ?? "",
     day: s(e.hijriDay),
     month: s(e.hijriMonth),
     year: s(e.hijriYear),
@@ -93,6 +110,8 @@ export function toPatch(v: FormValues, onlyFilled = false): EntryPatch {
     ...(f.title && keep(v.title) && { title: v.title }),
     ...(f.prayers && v.prayers.length && { prayers: v.prayers }),
     ...(f.night && keep(v.night) && { night: num(v.night) }),
+    ...(f.night && (!onlyFilled || v.nightPrayer) && { nightPrayer: v.nightPrayer || null }),
+    ...(f.night && (!onlyFilled || v.nightPart) && { nightPart: v.nightPart || null }),
     ...((f.date || f.year) && keep(v.year) && { hijriYear: num(v.year) }),
     ...(f.date && keep(v.month) && { hijriMonth: num(v.month) }),
     ...(f.date && keep(v.day) && { hijriDay: num(v.day) }),
@@ -121,7 +140,11 @@ export function previewTitle(v: FormValues): string {
     const d = dateText(v);
     return d ? `${label}، ${d}` : label;
   }
-  if (v.section === "taraweeh") return v.night ? `ليلة ${ar(v.night)} رمضان${v.year ? ` ${ar(v.year)} هـ` : ""}` : "";
+  if (v.section === "taraweeh") {
+    if (!v.night) return "";
+    const part = [v.nightPrayer && NIGHT_PRAYERS[v.nightPrayer], v.nightPart && NIGHT_PARTS[v.nightPart][0]].filter(Boolean).join(": ");
+    return `ليلة ${ar(v.night)} رمضان${v.year ? ` ${ar(v.year)} هـ` : ""}${part ? ` · ${part}` : ""}`;
+  }
   if (v.section === "lectures:khutbah" && !v.title.trim()) {
     const d = dateText(v);
     return `خطبة الجمعة${d ? `، ${d}` : ""}`;
@@ -171,8 +194,8 @@ export function RecordingFields({
       {f.prayers && (
         <div className={field}>
           الصلاة *
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(PRAYER_LABELS) as Prayer[]).map((p) => {
+          <div className="flex flex-wrap items-center gap-2">
+            {[...FARD, ...OTHER_PRAYERS].map((p) => {
               const on = v.prayers.includes(p);
               return (
                 <button
@@ -180,14 +203,47 @@ export function RecordingFields({
                   type="button"
                   aria-pressed={on}
                   onClick={() => set({ prayers: on ? v.prayers.filter((x) => x !== p) : [...v.prayers, p] })}
-                  className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent text-accent-ink" : "border-line-strong text-text hover:border-gold/50"}`}
+                  className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent text-accent-ink" : `${OTHER_PRAYERS.includes(p) ? "border-dashed" : ""} border-line-strong text-text hover:border-gold/50`}`}
                 >
                   {PRAYER_LABELS[p]}
                 </button>
               );
             })}
           </div>
-          <span className="text-xs font-normal text-muted">لو التسجيل فيه صلاتين (زي المغرب والعشاء) اختار الاتنين.</span>
+          <span className="text-xs font-normal text-muted">لو التسجيل فيه صلاتين (زي المغرب والعشاء) اختار الاتنين. الاستسقاء والكسوف والخسوف بيظهروا مع الفروض.</span>
+        </div>
+      )}
+
+      {f.night && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className={field}>
+            الصلاة
+            <div className="flex w-fit rounded-xl border border-line-strong bg-ink p-[3px]" role="radiogroup" aria-label="التراويح ولا التهجد">
+              {(["taraweeh", "tahajjud"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={v.nightPrayer === k}
+                  onClick={() => set({ nightPrayer: v.nightPrayer === k ? "" : k })}
+                  className={`min-h-9 rounded-[9px] px-5 text-[13px] font-semibold ${v.nightPrayer === k ? "bg-accent text-accent-ink" : "text-muted hover:text-text"}`}
+                >
+                  {NIGHT_PRAYERS[k]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className={field}>
+            التسليمات
+            <select value={v.nightPart} onChange={(e) => set({ nightPart: e.target.value as FormValues["nightPart"] })} className={input}>
+              <option value="">مش محدد</option>
+              {(Object.keys(NIGHT_PARTS) as RecordingNightPart[]).map((k) => (
+                <option key={k} value={k}>
+                  {NIGHT_PARTS[k][0]} ({NIGHT_PARTS[k][1]})
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       )}
 

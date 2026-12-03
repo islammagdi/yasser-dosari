@@ -43,7 +43,7 @@ export function surahStats(index: Map<number, Recording[]>): SurahStat[] {
     for (const r of list) {
       if (r.category === "mushaf") s.mushaf++;
       else if (r.category === "taraweeh") s.taraweeh++;
-      else if (r.category === "fard" && r.prayer) s[r.prayer]++;
+      else if (r.category === "fard" && (r.prayer === "fajr" || r.prayer === "maghrib" || r.prayer === "isha")) s[r.prayer]++;
       else s.other++;
     }
     const lastPrayer = list.filter((r) => r.category === "fard" || r.category === "taraweeh").sort(newestFirst)[0];

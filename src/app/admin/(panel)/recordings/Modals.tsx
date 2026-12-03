@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { CatalogEntry } from "@/lib/admin/catalog";
-import { classifyWith, notifyNewUploads, prepareUpload, registerUpload, updateEntry, type ActionResult } from "../../actions";
+import { classifyWith, deleteEntries, notifyNewUploads, prepareUpload, registerUpload, updateEntry, type ActionResult } from "../../actions";
 import { Modal } from "../../Modal";
 import { btnPri, btnSec, field } from "../../ui";
 import { CoverUpload } from "../CoverUpload";
+import { confirmDelete } from "./confirm";
 import { emptyValues, missing, previewTitle, RecordingFields, toPatch, valuesOf, type FormValues } from "./RecordingForm";
 
 function Msg({ r }: { r: ActionResult | null }) {
@@ -53,6 +54,24 @@ export function EditButton({ id, entry, hasCover, label }: { id: string; entry: 
         width={720}
         footer={
           <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (!(await confirmDelete(1, label))) return;
+                setBusy(true);
+                const res = await deleteEntries([id]);
+                setBusy(false);
+                setR(res);
+                if (res.ok) {
+                  setOpen(false);
+                  router.refresh();
+                }
+              }}
+              className="me-auto min-h-11 px-2 text-sm font-semibold text-[#F0A49E] hover:underline"
+            >
+              حذف نهائي
+            </button>
             <Msg r={r} />
             <button type="button" onClick={() => setOpen(false)} className={btnSec}>
               إلغاء
