@@ -292,6 +292,13 @@ const pct = (a: number, b: number) => {
   return `${(v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("ar-EG")}٪`;
 };
 
+/** أول يوم المدتين (الحالية واللي قبلها) يبقوا بعد بداية الرقم الثابت */
+function readyOn(since: string, range: number): string {
+  const d = new Date(`${since}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + range * 2 - 1);
+  return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
 /** أرقام النمو: الناس بترجع؟ بتشترك؟ وأنهي مصدر بيجيب ناس بتسمع؟ */
 function Growth({ s, range }: { s: StatsReport; range: number }) {
   const v = s.totals.visitors;
@@ -299,7 +306,9 @@ function Growth({ s, range }: { s: StatsReport; range: number }) {
   const perVisitor = v ? Math.round((s.totals.plays / v) * 10) / 10 : 0;
   const shares = (s.events.share ?? 0) + (s.events.clip_share ?? 0);
   const tiles: { label: string; value: string; hint: string }[] = [
-    { label: "رجعوا تاني", value: pct(s.returning, v), hint: `من الزوار كانوا هنا ${span}` },
+    s.returning === null
+      ? { label: "رجعوا تاني", value: "لسه", hint: `بيتحسب على المدة دي من ${readyOn(s.returningFrom, range)}` }
+      : { label: "رجعوا تاني", value: pct(s.returning, v), hint: `من الزوار كانوا هنا ${span}` },
     { label: "اشتركوا في الإشعارات", value: pct(s.events.push_subscribe ?? 0, v), hint: `${toArabicDigits(s.events.push_subscribe ?? 0)} من ${toArabicDigits(v)} زائر` },
     { label: "ثبّتوا الموقع", value: pct(s.events.install ?? 0, v), hint: `${toArabicDigits(s.events.install ?? 0)} تثبيت كتطبيق` },
     { label: "تشغيل لكل زائر", value: perVisitor.toLocaleString("ar-EG"), hint: `ومشاركة لكل ${shares ? toArabicDigits(Math.round(s.totals.plays / shares)) : "—"} تشغيل` },
@@ -326,7 +335,7 @@ function Growth({ s, range }: { s: StatsReport; range: number }) {
           <div className="flex flex-col gap-0.5">
             <b className="text-[15px]">أنهي مصدر بيجيب ناس بتسمع؟</b>
             <span className="text-xs text-muted">
-              {anyPlays ? "التشغيل لكل زيارة جاية من المصدر ده" : "التشغيل حسب المصدر بيبدأ يتجمع من يوم التحديث ده"}
+              {anyPlays ? "التشغيل لكل زيارة جاية من المصدر ده" : "الزيارات والتشغيل حسب المصدر بيبدأوا يتجمعوا من يوم التحديث ده"}
             </span>
           </div>
           {s.sources.length === 0 ? (
