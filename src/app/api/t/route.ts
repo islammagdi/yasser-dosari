@@ -89,7 +89,11 @@ export async function POST(req: NextRequest) {
       const ref = refHost(clean(b.ref, 300), host);
       if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
       // أول صفحة في الزيارة
-      if (b.land === 1) add(K.land(day), "ZINCRBY", 1, path);
+      if (b.land === 1) {
+        add(K.land(day), "ZINCRBY", 1, path);
+        // الزيارة بتتعدّ مرة واحدة لمصدرها، مش مع كل صفحة
+        if (ref) add(K.refVisits(day), "ZINCRBY", 1, ref);
+      }
     } else {
       add(K.ev(day), "HINCRBY", type, 1);
       if (type === "play" && id) {
