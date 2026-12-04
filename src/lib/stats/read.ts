@@ -30,6 +30,8 @@ export interface StatsReport {
   returningFrom: string;
   /** أول صفحة في الزيارة */
   landing: Ranked[];
+  /** الصفحات اللي الناس اشتركت منها في الإشعارات */
+  subscribedFrom: Ranked[];
   /** كل مصدر: كام زيارة جت منه، وكام تشغيل حصل في الزيارات دي */
   sources: { key: string; label: string; visits: number; plays: number }[];
 }
@@ -77,7 +79,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   const now = Date.now();
 
   // أوامر كل يوم بالترتيب ده، وبعدها الإجماليات
-  const perDay = ["pv", "uv", "pages", "plays", "clips", "ev", "ctry", "ref", "dev", "lang", "land", "refPlays", "refVisits"] as const;
+  const perDay = ["pv", "uv", "pages", "plays", "clips", "ev", "ctry", "ref", "dev", "lang", "land", "refPlays", "refVisits", "subPages"] as const;
   const cmds: (string | number)[][] = [];
   for (const d of days) {
     cmds.push(["GET", K.pv(d)], ["PFCOUNT", K.uv(d)]);
@@ -91,6 +93,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     cmds.push(["ZRANGE", K.land(d), 0, 99, "REV", "WITHSCORES"]);
     cmds.push(["ZRANGE", K.refPlays(d), 0, 99, "REV", "WITHSCORES"]);
     cmds.push(["ZRANGE", K.refVisits(d), 0, 99, "REV", "WITHSCORES"]);
+    cmds.push(["ZRANGE", K.subPages(d), 0, 99, "REV", "WITHSCORES"]);
   }
   const tail = cmds.length;
   cmds.push(["PFCOUNT", ...days.map(K.uv)]);
@@ -114,6 +117,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
   const land = new Map<string, number>();
   const refPlays = new Map<string, number>();
   const refVisits = new Map<string, number>();
+  const subPages = new Map<string, number>();
   const events: Record<string, number> = {};
   const visitors: number[] = [];
   const pageviews: number[] = [];
@@ -140,12 +144,14 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     for (const [k, c] of pairs(r[10])) bump(land, k, c);
     for (const [k, c] of pairs(r[11])) bump(refPlays, k, c);
     for (const [k, c] of pairs(r[12])) bump(refVisits, k, c);
+    for (const [k, c] of pairs(r[13])) bump(subPages, k, c);
   });
 
   const topPages = top(pages, 15);
   const topRecs = top(recs, 15);
   const topClips = top(clips, 10);
   const topLand = top(land, 10);
+  const topSub = top(subPages, 10);
 
   // أسماء الصفحات والتسجيلات
   const fields = [
@@ -153,18 +159,19 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     ...topRecs.map((r) => `r:${r.key}`),
     ...topClips.map((c) => `c:${c.key}`),
     ...topLand.map((p) => `p:${p.key}`),
+    ...topSub.map((p) => `p:${p.key}`),
   ];
   const names = fields.length ? ((await pipeline([["HMGET", K.titles, ...fields]]))[0] as (string | null)[] | null) ?? [] : [];
   // العنوان من غير اللي بعد «|» (اسم الموقع و«بدون إعلانات»)
   const strip = (t: string) => t.split(" | ")[0].trim();
   let j = 0;
-  for (const list of [topPages, topRecs, topClips, topLand]) {
+  for (const list of [topPages, topRecs, topClips, topLand, topSub]) {
     for (const item of list) {
       const t = names[j++];
       if (t) item.label = strip(t);
     }
   }
-  for (const p of [...topPages, ...topLand]) if (p.key === "/") p.label = "الرئيسية";
+  for (const p of [...topPages, ...topLand, ...topSub]) if (p.key === "/") p.label = "الرئيسية";
   const cur = Number(res[tail]) || 0;
   const before = Number(res[tail + 1]) || 0;
   const union = Number(res[tail + 5]) || 0;
@@ -195,6 +202,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     returning: prev[0] >= VID_SINCE ? (union ? Math.max(0, Math.min(cur, cur + before - union)) : 0) : null,
     returningFrom: VID_SINCE,
     landing: topLand,
+    subscribedFrom: topSub,
     sources: top(refVisits, 8).map((r) => ({ key: r.key, label: REF[r.key] ?? r.key, visits: r.count, plays: refPlays.get(r.key) ?? 0 })),
   };
 }

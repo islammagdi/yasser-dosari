@@ -103,6 +103,7 @@ export async function POST(req: NextRequest) {
         if (src) add(K.refPlays(day), "ZINCRBY", 1, src);
         if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
       }
+      if (type === "push_subscribe") add(K.subPages(day), "ZINCRBY", 1, path);
       if (type === "clip_view" && id) {
         add(K.clips(day), "ZINCRBY", 1, id);
         if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);

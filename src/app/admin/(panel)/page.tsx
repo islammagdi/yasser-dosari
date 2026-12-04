@@ -371,7 +371,10 @@ function Growth({ s, range }: { s: StatsReport; range: number }) {
             </table>
           )}
         </div>
-        <TopList title="الناس بتدخل من أنهي صفحة؟" items={s.landing} />
+        <div className="flex flex-col gap-6">
+          <TopList title="الناس بتدخل من أنهي صفحة؟" items={s.landing} />
+          <TopList title="اشتركوا في الإشعارات من أنهي صفحة؟" items={s.subscribedFrom} />
+        </div>
       </div>
     </section>
   );
