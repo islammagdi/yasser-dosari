@@ -5,6 +5,12 @@ import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 import type { ImamateSlot } from "@/types";
+import { ImamateAlerts } from "@/components/ImamateAlerts";
+import { RecordingList } from "@/components/RecordingList";
+import { newestPrayed } from "@/lib/sort";
+
+/** عدد آخر الصلوات اللي بتظهر تحت الجدول (٤ + «عرض الكل» = صف واحد على الشاشة الكبيرة) */
+const LATEST = 4;
 
 export const revalidate = 3600;
 
@@ -31,7 +37,9 @@ function groupByDay(slots: ImamateSlot[]): [string, ImamateSlot[]][] {
 export default async function ImamatePage({ params }: { params: LangParams }) {
   const l = pageL(params);
   const { t, hijriDayLabel, imamatePrayer } = l;
-  const slots = await recordings.imamate();
+  const [slots, fard] = await Promise.all([recordings.imamate(), recordings.list({ category: "fard" })]);
+  // آخر صلوات الشيخ: اللي جاي للجدول يقدر يسمع على طول
+  const latest = newestPrayed(fard).slice(0, LATEST);
   const today = makkahToday(new Date());
   const upcoming = slots
     .filter((s) => s.date >= today)
@@ -54,6 +62,8 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
             {t("مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام حسب الجدول الأسبوعي المعلن. الأوقات المذكورة هي وقت الأذان بتوقيت مكة المكرمة، وتُقام الصلاة بعده بدقائق.")}
           </p>
         </header>
+
+        <ImamateAlerts />
 
         <section aria-labelledby="subscribe-title" className="glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
           <div className="flex flex-col gap-1">
@@ -136,6 +146,22 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
             </ul>
           )}
         </section>
+
+        {latest.length > 0 && (
+          <section aria-labelledby="latest-title" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1 px-1">
+              <h2 id="latest-title" className="font-display text-2xl font-bold text-gold-soft">
+                {t("آخر صلوات الشيخ في الحرم")}
+              </h2>
+              <p className="leading-7 text-muted">{t("فاتتك الصلاة؟ اسمعها كاملة من غير إعلانات.")}</p>
+            </div>
+            <RecordingList
+              items={latest}
+              mobileRows
+              more={{ href: "/fard", label: t("عرض كل {x}", { x: t("الفروض") }), remaining: Math.max(0, fard.length - latest.length) }}
+            />
+          </section>
+        )}
       </div>
     </>
   );

@@ -35,7 +35,8 @@ export function NotificationsBanner() {
     pushState().then(setState).catch(() => setState("unsupported"));
   }, []);
 
-  if (pathname.startsWith("/admin") || hidden || (state !== "off" && state !== "needs-install" && msg !== "done")) return null;
+  // صفحة الجدول فيها كارت التنبيه بتاعها، فمفيش داعي للشريط
+  if (pathname.startsWith("/admin") || pathname === "/imamate" || hidden || (state !== "off" && state !== "needs-install" && msg !== "done")) return null;
 
   const dismiss = () => {
     setHidden(true);
