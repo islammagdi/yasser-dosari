@@ -169,6 +169,8 @@ interface WirdReminder {
   tz: string;
   /** آخر يوم (بتوقيت الزائر) اتبعتله فيه التذكير */
   lastSent?: string;
+  /** لغة الموقع اللي فعّل منها التذكير (القديم من غيرها = عربي) */
+  lang?: PushLang;
 }
 
 const DAY_MIN = 24 * 60;
@@ -195,11 +197,11 @@ async function clearWirdKeys(endpoint: string, keep?: string) {
   await Promise.all(keys.map((k) => deleteKey(k)));
 }
 
-export async function saveWirdReminder(sub: webpush.PushSubscription, time: string, tz: string) {
+export async function saveWirdReminder(sub: webpush.PushSubscription, time: string, tz: string, lang: PushLang = "ar") {
   const key = wirdKey(sub.endpoint, wirdUtcHour({ time, tz }, new Date()));
   // لو الساعة اتغيرت في نفس الفولدر، بنحافظ على آخر يوم اتبعت فيه عشان التذكير ميتكررش النهارده
   const prev = await getFresh<WirdReminder>(key);
-  await putJson(key, { subscription: sub, time, tz, lastSent: prev?.lastSent } satisfies WirdReminder);
+  await putJson(key, { subscription: sub, time, tz, lang, lastSent: prev?.lastSent } satisfies WirdReminder);
   await clearWirdKeys(sub.endpoint, key);
 }
 
@@ -254,7 +256,10 @@ export async function sendDueWirdReminders(now = new Date()): Promise<{ checked:
   const keys = (await Promise.all(hours.map((h) => listKeys(`${WIRD_PREFIX}${pad2(h)}/`)))).flat();
   let sent = 0;
   let removed = 0;
-  const payload = JSON.stringify({ title: "وردك اليوم 📖", body: "حان وقت وردك. استمع لورد اليوم بصوت الشيخ ياسر الدوسري.", url: "/" } satisfies PushMessage);
+  const payloads: Record<PushLang, string> = {
+    ar: JSON.stringify({ title: "وردك اليوم 📖", body: "حان وقت وردك. استمع لورد اليوم بصوت الشيخ ياسر الدوسري.", url: "/", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
+    en: JSON.stringify({ title: "Your daily wird 📖", body: "It’s time for your wird. Listen to today’s portion recited by Sheikh Yasser Al-Dosari.", url: "/en", lang: "en" } satisfies PushMessage & { lang: PushLang }),
+  };
   for (let i = 0; i < keys.length; i += 50) {
     await Promise.all(
       keys.slice(i, i + 50).map(async (key) => {
@@ -265,7 +270,7 @@ export async function sendDueWirdReminders(now = new Date()): Promise<{ checked:
         const due = h * 60 + m;
         if (!local || r.lastSent === local.date || local.minutes < due || local.minutes - due > 60) return;
         try {
-          await webpush.sendNotification(r.subscription, payload, { TTL: 60 * 60 * 3, urgency: "high" });
+          await webpush.sendNotification(r.subscription, payloads[r.lang === "en" ? "en" : "ar"], { TTL: 60 * 60 * 3, urgency: "high" });
           // لو التوقيت الصيفي غيّر ساعة الميعاد بتوقيت UTC، بننقل الملف لفولدره الصح
           const target = wirdKey(r.subscription.endpoint, wirdUtcHour(r, now));
           await putJson(target, { ...r, lastSent: local.date });

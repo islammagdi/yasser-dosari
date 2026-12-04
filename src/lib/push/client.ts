@@ -43,6 +43,9 @@ function syncLang(sub: PushSubscription) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang }),
     }).catch(() => localStorage.removeItem(LANG_KEY));
+    // تذكير الورد كمان بيتبعت بلغة الموقع
+    const time = wirdReminderTime();
+    if (time) postWird(sub, time).catch(() => {});
   } catch {
     /* تجاهل */
   }
@@ -178,14 +181,19 @@ export async function enableWirdReminder(time: string): Promise<PushState> {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return "off";
+  await postWird(sub, time);
+  localStorage.setItem(WIRD_KEY, time);
+  return "on";
+}
+
+/** حفظ التذكير على السيرفر: الساعة، والمنطقة الزمنية، ولغة الموقع */
+async function postWird(sub: PushSubscription, time: string): Promise<void> {
   const res = await fetch("/api/push/wird", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    body: JSON.stringify({ subscription: sub.toJSON(), time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: siteLang() }),
   });
   if (!res.ok) throw new Error("wird reminder failed");
-  localStorage.setItem(WIRD_KEY, time);
-  return "on";
 }
 
 export async function disableWirdReminder(): Promise<void> {

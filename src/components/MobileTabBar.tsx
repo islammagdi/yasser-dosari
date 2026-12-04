@@ -10,7 +10,6 @@ import { lockScroll } from "@/lib/scrollLock";
 import { FEEDBACK_URL, feedbackHref } from "@/lib/site";
 import { useRadioSeen } from "@/lib/useRadioSeen";
 import { usePlayer } from "./PlayerProvider";
-import { CategoryIcon } from "./icons";
 
 /**
  * شريط التابات تحت (موبايل وتابلت، أقل من ١٢٨٠px) زي التطبيقات:
@@ -143,9 +142,6 @@ function TabSheet({ kind, onClose }: { kind: "recitations" | "more"; onClose: ()
               return (
                 <li key={c.slug}>
                   <Link href={`/${c.slug}`} aria-current={active ? "page" : undefined} onClick={onClose} className={row(active)}>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent dark:text-gold">
-                      <CategoryIcon category={c.slug} className="h-5 w-5" />
-                    </span>
                     {t(c.title)}
                   </Link>
                 </li>

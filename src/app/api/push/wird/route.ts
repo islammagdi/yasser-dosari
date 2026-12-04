@@ -5,7 +5,7 @@ import { deleteWirdReminder, saveWirdReminder, validSubscription } from "@/lib/p
 export async function POST(req: Request) {
   const text = await req.text();
   if (text.length > 5000) return NextResponse.json({ error: "too large" }, { status: 413 });
-  let body: { subscription?: unknown; time?: string; tz?: string };
+  let body: { subscription?: unknown; time?: string; tz?: string; lang?: string };
   try {
     body = JSON.parse(text);
   } catch {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time ?? "") ? body.time! : null;
   const tz = typeof body.tz === "string" && body.tz.length < 60 ? body.tz : "Africa/Cairo";
   if (!validSubscription(body.subscription) || !time) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  await saveWirdReminder(body.subscription, time, tz);
+  await saveWirdReminder(body.subscription, time, tz, body.lang === "en" ? "en" : "ar");
   return NextResponse.json({ ok: true });
 }
 
