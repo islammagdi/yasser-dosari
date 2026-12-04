@@ -9,7 +9,7 @@ import { useSeason } from "@/lib/useSeason";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
-import { CategoryIcon, PlaylistIcon, SearchIcon } from "./icons";
+import { PlaylistIcon, SearchIcon } from "./icons";
 import { SyncButton } from "./SyncButton";
 
 /**
@@ -48,7 +48,7 @@ export function SiteHeader() {
     { href: "/imamate/ramadan", label: "جدول التراويح", active: under("/imamate") },
     { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
   ];
-  const categoryItems = CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.title, icon: <CategoryIcon category={c.slug} className="h-4 w-4" /> }));
+  const categoryItems = CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.title, icon: null }));
   const restItems = [
     ...categoryItems,
     { href: "/quran", label: "المصحف", icon: null },
