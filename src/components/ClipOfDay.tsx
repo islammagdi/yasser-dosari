@@ -42,7 +42,7 @@ export function ClipOfDay({ clips }: { clips: ClipCard[] }) {
           className="flex min-h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold transition-colors hover:border-gold/60 hover:text-gold-soft"
         >
           
-          {t("كل المقتطفات")}
+          {t("المقتطفات")}
         </Link>
       </div>
       <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">

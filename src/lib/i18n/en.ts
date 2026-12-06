@@ -63,6 +63,7 @@ export const EN: Record<string, string> = {
   "المصدر:": "Source:",
   "المقطع الأصلي": "Original clip",
   "كل المقتطفات": "All clips",
+  "المقتطفات": "Clips",
   "مقتطف اليوم": "Clip of the day",
   "الجزء {n}": "Juz {n}",
   "الحزب {n}": "Hizb {n}",

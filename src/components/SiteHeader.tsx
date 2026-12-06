@@ -54,7 +54,7 @@ export function SiteHeader() {
     { href: "/quran", label: "المصحف", icon: null },
     { href: "/surah", label: "السور", icon: null },
     // «مقاطع رمضان» في الشريط، وكل المقتطفات هنا
-    { href: "/clips", label: "كل المقتطفات", icon: null },
+    { href: "/clips", label: "المقتطفات", icon: null },
   ];
 
   const pill = (active: boolean) =>

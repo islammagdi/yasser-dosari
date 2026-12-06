@@ -186,7 +186,7 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
             {ramadan && (
               <li>
                 <Link href="/clips" onClick={onClose} aria-current={pathname === "/clips" ? "page" : undefined} className={row(pathname === "/clips")}>
-                  {t("كل المقتطفات")}
+                  {t("المقتطفات")}
                 </Link>
               </li>
             )}
