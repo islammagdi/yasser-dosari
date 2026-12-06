@@ -6,6 +6,7 @@ import type { L } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 import type { ImamateSlot } from "@/types";
 import { ImamateAlerts } from "@/components/ImamateAlerts";
+import { CalendarButtons } from "@/components/CalendarButtons";
 import { RecordingList } from "@/components/RecordingList";
 import { newestPrayed } from "@/lib/sort";
 
@@ -79,6 +80,8 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
           </p>
         </header>
 
+        {/* التنبيه والتقويم جنب بعض على الشاشة الكبيرة (ولو التنبيه مش مدعوم، التقويم بياخد العرض كله) */}
+        <div className="grid gap-4 lg:grid-cols-2 [&>*:only-child]:lg:col-span-2">
         <ImamateAlerts />
 
         <section aria-labelledby="subscribe-title" className="glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
@@ -92,24 +95,7 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
               {t("اشترك مرة واحدة، وكل موعد جديد يُعلَن ينزل في تقويم جوالك تلقائيًا، مع تنبيه قبل الصلاة بنصف ساعة.")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <a
-              href={google}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
-            >
-              
-              {t("تقويم Google")}
-            </a>
-            <a
-              href={webcal}
-              className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-[15px] font-semibold text-gold-soft transition-colors hover:border-gold/50"
-            >
-              
-              {t("تقويم الآيفون والجهاز")}
-            </a>
-          </div>
+          <CalendarButtons google={google} webcal={webcal} feed={feed} />
           <p className="text-sm leading-6 text-muted">
             
             {t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}{" "}
@@ -118,6 +104,7 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
             </span>
           </p>
         </section>
+        </div>
 
         <section aria-labelledby="schedule-title" className="flex flex-col gap-4">
           <h2 id="schedule-title" className="px-1 font-display text-2xl font-bold text-gold-soft">
@@ -130,35 +117,44 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
               {t("لا توجد إمامة معلنة حاليًا، ويُعلن الجدول أسبوعيًا. اشترك في التقويم ليصلك الموعد فور إعلانه.")}
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {days.map(([date, list]) => (
-                <li
-                  key={date}
-                  className={`flex flex-col gap-2 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                    date === today ? "border-gold/40 bg-gold/5" : "border-line"
-                  }`}
-                >
-                  <span className="font-semibold">
-                    {hijriDayLabel(date)}
-                    {date === today && <span className="ms-2 text-sm font-medium text-gold">{t("اليوم")}</span>}
-                  </span>
-                  <span className="flex flex-wrap gap-2">
-                    {list.map((s) => (
-                      <span
-                        key={s.id}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${s.backup ? "border border-dashed border-line-strong opacity-75" : "bg-fg/5"}`}
-                      >
-                        <span className={`font-semibold ${s.backup ? "text-muted" : "text-gold-soft"}`}>
-                          {s.prayer === "jumuah" ? t("خطبة وصلاة الجمعة") : imamatePrayer(s.prayer)}
-                        </span>
-                        {s.backup && <span className="text-muted">{t("(احتياطي)")}</span>}
-                        {s.part && <span className="text-muted">({t(NIGHT_PART_LABELS[s.part])})</span>}
-{s.start && <span className="text-muted">{t("الأذان")} {clock(s.start, l)}</span>}
+            // كروت أيام في شبكة بدل صف بعرض الصفحة: الأسبوع كله في صف واحد على الشاشة الكبيرة، وعمودين على الموبايل
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+              {days.map(([date, list]) => {
+                const label = hijriDayLabel(date);
+                const cut = label.search(/[،,]/);
+                const weekday = cut > 0 ? label.slice(0, cut) : label;
+                const rest = cut > 0 ? label.slice(cut + 1).trim() : "";
+                return (
+                  <li
+                    key={date}
+                    aria-current={date === today ? "date" : undefined}
+                    className={`flex flex-col gap-2 rounded-2xl border p-3 ${date === today ? "border-gold/40 bg-gold/5" : "border-line"}`}
+                  >
+                    <div className="flex flex-col">
+                      <span className="flex items-center justify-between gap-2 font-semibold">
+                        {weekday}
+                        {date === today && <span className="text-xs font-medium text-gold">{t("اليوم")}</span>}
                       </span>
-                    ))}
-                  </span>
-                </li>
-              ))}
+                      {rest && <span className="text-xs text-muted">{rest}</span>}
+                    </div>
+                    <ul className="flex flex-col gap-1.5">
+                      {list.map((s) => (
+                        <li
+                          key={s.id}
+                          className={`flex flex-wrap items-baseline gap-x-1.5 rounded-xl px-2.5 py-1.5 text-sm ${s.backup ? "border border-dashed border-line-strong opacity-75" : "bg-fg/5"}`}
+                        >
+                          <span className={`font-semibold ${s.backup ? "text-muted" : "text-gold-soft"}`}>
+                            {s.prayer === "jumuah" ? t("خطبة وصلاة الجمعة") : imamatePrayer(s.prayer)}
+                          </span>
+                          {s.backup && <span className="text-muted">{t("(احتياطي)")}</span>}
+                          {s.part && <span className="text-muted">({t(NIGHT_PART_LABELS[s.part])})</span>}
+                          {s.start && <span className="text-xs text-muted">{t("الأذان")} {clock(s.start, l)}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

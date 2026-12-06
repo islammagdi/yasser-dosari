@@ -22,7 +22,8 @@ export async function GET() {
   return new Response(body, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'inline; filename="imamate.ics"',
+      // attachment: على أندرويد اللينك بينزل كملف ويتفتح في تطبيق التقويم (تطبيقات الاشتراك بتتجاهل الهيدر ده)
+      "Content-Disposition": 'attachment; filename="imamate.ics"',
       "Cache-Control": "public, max-age=3600",
     },
   });
