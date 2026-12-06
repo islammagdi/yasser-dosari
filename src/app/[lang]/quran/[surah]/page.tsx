@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/lib/i18n/nav";
+import { SurahStickyBar } from "@/components/SurahStickyBar";
 import { notFound } from "next/navigation";
 import { QuranReader } from "@/components/QuranReader";
 import { surahText, surahTranslation } from "@/lib/api/quranText";
@@ -64,7 +65,14 @@ export default async function SurahReadPage({ params }: Props) {
           <span>{surahTitle(n)}</span>
         </nav>
 
-        <header className="flex flex-wrap items-end justify-between gap-4">
+        <SurahStickyBar
+          anchorId="surah-head"
+          title={surahTitle(n)}
+          sub={t("السورة {n} · الجزء {j}", { n: toArabicDigits(n), j: toArabicDigits(juzOf(n, 1)) })}
+          listenHref={`/mushaf/mushaf-${String(n).padStart(3, "0")}`}
+        />
+
+        <header id="surah-head" className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <span className="text-sm text-gold-soft">
               
