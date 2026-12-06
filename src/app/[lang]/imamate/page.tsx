@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { recordings } from "@/lib/api";
-import { NIGHT_PART_LABELS, makkahToday } from "@/lib/imamate";
+import { NIGHT_PART_LABELS, makkahToday, nextSlot } from "@/lib/imamate";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
@@ -14,11 +14,27 @@ const LATEST = 4;
 
 export const revalidate = 3600;
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
-  return pageMeta(params, "/imamate", {
-    title: "جدول إمامة الشيخ",
-    description: "مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام حسب الجدول المعلن، مع اشتراك في التقويم يضيف المواعيد الجديدة تلقائيًا.",
+export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+  const l = pageL(params);
+  // الكلمات اللي الناس بتدوّر بيها (Search Console): "yasser al dosari schedule" و"makkah schedule"
+  const title = l.t("جدول إمامة الشيخ ياسر الدوسري اليوم | الحرم المكي");
+  // الصلاة الجاية في الوصف، فبيتجدد لوحده مع الجدول (الصفحة بتتبني كل ساعة)
+  const next = nextSlot(await recordings.imamate().catch(() => []), new Date());
+  const base = l.t("مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام بمكة: الفروض والجمعة والتراويح، مع تنبيه أول ما الصلاة تبدأ وتسجيلاتها كاملة.");
+  const at = next && (next.start || next.time);
+  const prayer = next && (next.prayer === "jumuah" ? l.t("خطبة وصلاة الجمعة") : l.imamatePrayer(next.prayer));
+  const lead = !next
+    ? ""
+    : at
+      ? l.t("الصلاة الجاية: {p}، {d}، {c} بتوقيت مكة.", { p: prayer!, d: l.hijriDayLabel(next.date), c: clock(at, l) })
+      : l.t("الصلاة الجاية: {p}، {d}.", { p: prayer!, d: l.hijriDayLabel(next.date) });
+  const description = lead ? `${lead} ${base}` : base;
+  const meta = pageMeta(params, "/imamate", {
+    description,
+    openGraph: { title, description, url: `${siteUrl}${l.href("/imamate")}`, images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
   });
+  // العنوان كامل من غير «| الشيخ ياسر الدوسري» (الاسم فيه أصلًا)
+  return { ...meta, title: { absolute: title } };
 }
 
 /** "05:12" ← "٥:١٢ ص" بتوقيت مكة */
