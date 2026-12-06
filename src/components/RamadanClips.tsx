@@ -115,7 +115,7 @@ export function RamadanClips({ clips }: { clips: RamadanClip[] }) {
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4 lg:grid-cols-6">
                   {g.map((c) => (
-                    <Link key={c.id} href={`/clips?c=${c.id}`} className="flex flex-col gap-1.5">
+                    <Link key={c.id} href={`/clips?c=${c.id}&ramadan=${c.year}`} className="flex flex-col gap-1.5">
                       <span className="relative block aspect-[9/16] overflow-hidden rounded-[18px] border border-line bg-raised">
                         {c.poster && (
                           // eslint-disable-next-line @next/next/no-img-element

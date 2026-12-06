@@ -104,6 +104,16 @@ export default async function HomePage() {
   // مقتطف اليوم: من آخر ٣٠ مقطع، والاختيار بيحصل في المتصفح بتاريخ مكة
   const allClips = await loadClips();
   const clipCards = allClips.slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
+  // رئيسية رمضان: مقاطع ليالي رمضان (المربوطة بتسجيل تراويح فيه السنة والليلة)، الأحدث الأول. ولو مفيش: كل المقاطع
+  const nightOf = new Map(taraweeh.filter((r) => r.hijriYear && r.night).map((r) => [r.id, r]));
+  const ramadanClipCards = allClips
+    .flatMap((c) => {
+      const r = c.recordingId ? nightOf.get(c.recordingId) : undefined;
+      return r ? [{ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey), year: r.hijriYear!, night: r.night!, at: c.createdAt }] : [];
+    })
+    .sort((a, b) => b.year - a.year || b.night - a.night || b.at.localeCompare(a.at))
+    .slice(0, 30)
+    .map(({ at: _at, night: _night, ...c }) => c);
 
   // العيد: ملخص آخر رمضان عندنا تسجيلاته
   const eidYear = Math.max(0, ...taraweeh.map((r) => r.hijriYear ?? 0));
@@ -133,7 +143,7 @@ export default async function HomePage() {
         <RamadanHome
           taraweeh={taraweeh}
           imamate={imamate}
-          clips={clipCards}
+          clips={ramadanClipCards.length ? ramadanClipCards : clipCards}
           stats={restStats}
           wirdItems={wirdItems}
         />

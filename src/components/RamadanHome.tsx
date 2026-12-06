@@ -20,6 +20,8 @@ export interface RamadanClip {
   id: string;
   title: string;
   poster?: string;
+  /** سنة رمضان لو المقطع من ليلة: الريل بيكمّل في مقاطع رمضان دي بس */
+  year?: number;
 }
 export interface RamadanStat {
   slug: string;
@@ -82,6 +84,17 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
   const lastNight = before.length ? Math.max(...before) : Math.max(0, ...nights.keys());
   const latest = nights.get(lastNight)?.[0] ?? taraweeh[0] ?? null;
 
+  // ليالي الشيخ بس (من الجدول أو اللي ليها تسجيل): كل خانة فيها حاجة تتسمع أو جاية.
+  // قبل ما الجدول يتعلن ومن غير تسجيلات: الثلاثين ليلة زي ما هي
+  const sheikhNights = useMemo(() => {
+    const set = new Set<number>(byYear.get(year)?.keys() ?? []);
+    for (const s of imamate) if (s.ramadanYear === year && s.ramadanNight) set.add(s.ramadanNight);
+    return [...set].filter((n) => n >= 1 && n <= 30).sort((a, b) => a - b);
+  }, [byYear, imamate, year]);
+  const allThirty = sheikhNights.length === 0;
+  const firstNights = allThirty ? Array.from({ length: 20 }, (_, i) => i + 1) : sheikhNights.filter((n) => n <= 20);
+  const lastNights = allThirty ? Array.from({ length: 10 }, (_, i) => i + 21) : sheikhNights.filter((n) => n > 20);
+
   const pastYears = [...byYear.entries()].filter(([y]) => y !== year).sort((a, b) => b[0] - a[0]).slice(0, 4);
 
   return (
@@ -107,31 +120,37 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
             <h2 id="nights-title" className="heading-4 sm:heading-3">
               {t("ليالي رمضان")}
             </h2>
-            <p className="body-3 text-muted">{t("دوس على أي ليلة تسمع التراويح والتهجد بتوعها.")}</p>
+            <p className="body-3 text-muted">
+              {allThirty ? t("دوس على أي ليلة تسمع التراويح والتهجد بتوعها.") : t("الليالي اللي الشيخ بيصلّيها، دوس على أي ليلة تسمعها.")}
+            </p>
           </div>
           <ul className="flex gap-4 caption-5 text-muted">
             <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded bg-emerald" />{t("نزلت")}</li>
             <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded border-2 border-gold-soft" />{t("الليلة")}</li>
-            <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded border border-line bg-surface" />{t("لسه")}</li>
+            <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded border border-line bg-surface" />{t(allThirty ? "لسه" : "جاية")}</li>
           </ul>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
-          <ol className="grid grid-cols-5 gap-2 rounded-3xl border border-line bg-surface p-3 sm:gap-2.5 sm:p-6">
-            {Array.from({ length: 20 }, (_, i) => (
-              <NightCell key={i} n={i + 1} recs={nights.get(i + 1)} tonight={tonight} />
-            ))}
-          </ol>
-          <div className="flex flex-col gap-3 rounded-3xl border border-gold/45 bg-night p-3 sm:p-6">
-            <div className="flex items-center justify-between">
-              <span className="font-ruqaa text-2xl font-bold text-gold-soft sm:text-3xl">{t("العشر الأواخر")}</span>
-              <span className="caption-5 text-muted">{t("تراويح وتهجد")}</span>
-            </div>
-            <ol className="grid grid-cols-5 gap-2">
-              {Array.from({ length: 10 }, (_, i) => (
-                <NightCell key={i} n={i + 21} recs={nights.get(i + 21)} tonight={tonight} compact />
+        <div className={`grid gap-4 lg:gap-6 ${firstNights.length && lastNights.length ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
+          {firstNights.length > 0 && (
+            <ol className="grid grid-cols-5 content-start gap-2 rounded-3xl border border-line bg-surface p-3 sm:gap-2.5 sm:p-6">
+              {firstNights.map((n) => (
+                <NightCell key={n} n={n} year={year} recs={nights.get(n)} tonight={tonight} linked={!allThirty} />
               ))}
             </ol>
-          </div>
+          )}
+          {lastNights.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-3xl border border-gold/45 bg-night p-3 sm:p-6">
+              <div className="flex items-center justify-between">
+                <span className="font-ruqaa text-2xl font-bold text-gold-soft sm:text-3xl">{t("العشر الأواخر")}</span>
+                <span className="caption-5 text-muted">{t("تراويح وتهجد")}</span>
+              </div>
+              <ol className="grid grid-cols-5 gap-2">
+                {lastNights.map((n) => (
+                  <NightCell key={n} n={n} year={year} recs={nights.get(n)} tonight={tonight} linked={!allThirty} compact />
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       </section>
 
@@ -152,7 +171,7 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
           <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-5 sm:gap-4 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
             {clips.slice(0, 5).map((c) => (
               <li key={c.id} className="w-36 shrink-0 snap-start sm:w-auto">
-                <Link href={`/clips?c=${c.id}`} className="group flex flex-col gap-2">
+                <Link href={c.year ? `/clips?c=${c.id}&ramadan=${c.year}` : `/clips?c=${c.id}`} className="group flex flex-col gap-2">
                   <span className="relative block aspect-[9/16] overflow-hidden rounded-2xl border border-line bg-raised">
                     {c.poster && (
                       // eslint-disable-next-line @next/next/no-img-element -- البوستر من R2 مباشرة
@@ -217,9 +236,12 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
       {/* ---------- باقي الموقع ---------- */}
       {stats.length > 0 && (
         <section aria-labelledby="rest-title" className="flex flex-col gap-4">
-          <h2 id="rest-title" className="caption-3 text-gold">
-            {t("وباقي الموقع زي ما هو")}
-          </h2>
+          <div className="flex flex-col gap-1">
+            <h2 id="rest-title" className="heading-4 sm:heading-3">
+              {t("تلاوات الشيخ طول السنة")}
+            </h2>
+            <p className="body-3 text-muted">{t("الفروض والخطب والمصحف وكل الأقسام، موجودة زي ما هي.")}</p>
+          </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {stats.map((s) => (
               <li key={s.slug}>
@@ -236,23 +258,27 @@ export function RamadanHome({ taraweeh, imamate, clips, stats, wirdItems }: Prop
   );
 }
 
-/** خانة ليلة: نزلت (لينك لأول تسجيل)، أو الليلة، أو لسه */
-function NightCell({ n, recs, tonight, compact = false }: { n: number; recs?: Recording[]; tonight: number; compact?: boolean }) {
+/**
+ * خانة ليلة: نزلت، أو الليلة، أو جاية (ليلة في جدول الشيخ لسه ما جتش).
+ * linked: ليالي الشيخ كلها بتفتح صفحة الليلة (فيها الأجزاء كلها والعدّاد)
+ */
+function NightCell({ n, year, recs, tonight, linked = false, compact = false }: { n: number; year: number; recs?: Recording[]; tonight: number; linked?: boolean; compact?: boolean }) {
   const { t, toArabicDigits } = useL();
   const base = `flex flex-col items-center justify-center gap-0.5 rounded-2xl ${compact ? "py-2.5" : "py-3 sm:py-4"}`;
   const label = (
     <>
       <span className={compact ? "title-2 font-semibold" : "heading-6"}>{toArabicDigits(n)}</span>
-      {!compact && <span className="hidden caption-5 opacity-75 sm:block">{n === tonight ? t("الليلة") : recs ? t("نزلت") : " "}</span>}
+      {!compact && <span className="hidden caption-5 opacity-75 sm:block">{n === tonight ? t("الليلة") : recs ? t("نزلت") : linked ? t("جاية") : " "}</span>}
     </>
   );
-  if (recs?.length) {
+  if (recs?.length || linked) {
+    const has = !!recs?.length;
     return (
       <li>
         <Link
-          href={`/${recs[0].category}/${recs[0].id}`}
+          href={`/nights/${year}/${n}`}
           aria-label={t("ليلة {n} رمضان", { n: toArabicDigits(n) })}
-          className={`${base} ${n === tonight ? "border-2 border-gold-soft text-gold-soft" : "bg-emerald text-[#F1EEE6]"} transition-transform duration-300 ease-out hover:scale-[1.03] active:scale-[0.98]`}
+          className={`${base} ${n === tonight ? "border-2 border-gold-soft text-gold-soft" : has ? "bg-emerald text-[#F1EEE6]" : "border border-dashed border-line-strong text-muted hover:text-text"} transition-transform duration-300 ease-out hover:scale-[1.03] active:scale-[0.98]`}
         >
           {label}
         </Link>

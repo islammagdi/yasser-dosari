@@ -7,6 +7,7 @@ import { IMAMATE_PRAYER_LABELS, NIGHT_PART_RAKAT, nightPartLabel } from "@/lib/i
 import { isPlayable } from "@/lib/labels";
 import type { NightItem } from "@/lib/ramadanNights";
 import { useSeason } from "@/lib/useSeason";
+import { useWird } from "@/lib/useWird";
 import { usePlayer } from "./PlayerProvider";
 import { ClockIcon, PauseIcon, PlayIcon } from "./icons";
 import { NotificationsButton } from "./NotificationsButton";
@@ -51,6 +52,9 @@ export function NightView({
     return () => window.clearInterval(id);
   }, []);
   const [copied, setCopied] = useState(false);
+
+  // ليالي الشيخ بس (فيها تسجيل أو في الجدول)، والليلة المفتوحة دايمًا
+  const shown = grid.some((c) => c.state !== "none") ? grid.filter((c) => c.state !== "none" || c.night === night) : grid;
 
   const queue = useMemo(() => items.flatMap((it) => (it.recording && isPlayable(it.recording) ? [it.recording] : [])), [items]);
   const total = queue.reduce((s, r) => s + (r.durationSec ?? 0), 0);
@@ -281,15 +285,7 @@ export function NightView({
               </div>
             )}
             {ramadan && (
-              <Link href="/#khatma" className="flex items-center gap-3.5 rounded-3xl border border-gold-soft/30 bg-[linear-gradient(160deg,#1E4A3C,#0F241D)] p-5">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-12 w-12 shrink-0 text-gold-soft">
-                  <path d="M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-                </svg>
-                <span className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-gold">{t("ختمتك")}</span>
-                  <b className="text-[15px] font-semibold">{t("كمّل وردك في رمضان")}</b>
-                </span>
-              </Link>
+              <KhatmaRingCard />
             )}
           </aside>
         )}
@@ -305,7 +301,7 @@ export function NightView({
           </div>
           <div className="-mx-4 flex gap-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-5 sm:gap-4 sm:px-0">
             {clips.map((c) => (
-              <Link key={c.id} href={`/clips?c=${c.id}`} className="flex w-[136px] shrink-0 flex-col gap-2 sm:w-auto">
+              <Link key={c.id} href={`/clips?c=${c.id}&ramadan=${year}`} className="flex w-[136px] shrink-0 flex-col gap-2 sm:w-auto">
                 <span className="relative block aspect-[9/16] overflow-hidden rounded-[18px] border border-line bg-raised sm:rounded-[20px]">
                   {c.poster && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -326,7 +322,7 @@ export function NightView({
       <section className="flex flex-col gap-3 sm:gap-4">
         <h2 className="heading-4 sm:heading-3">{t("ليالي رمضان {y}", { y: ar(year) })}</h2>
         <ol className="grid grid-cols-6 gap-2 sm:grid-cols-10 lg:grid-cols-[repeat(15,minmax(0,1fr))]">
-          {grid.map((c) => {
+          {shown.map((c) => {
             const cur = c.night === night;
             const cls = `grid h-11 place-items-center rounded-xl text-[15px] font-semibold ${
               cur
@@ -370,5 +366,36 @@ function NightNav({ night, year, label, align }: { night: number | null; year: n
     </Link>
   ) : (
     <span className={`${cls} opacity-50`}>{inner}</span>
+  );
+}
+
+/**
+ * كارت «ختمتك» جنب الليلة: دايرة بنسبة ختمة الزائر الحقيقية (من خطة الورد على جهازه).
+ * من غير خطة: دعوة يبدأ ختمة رمضان من الرئيسية.
+ */
+function KhatmaRingCard() {
+  const { t, toArabicDigits } = useL();
+  const w = useWird();
+  const days = w.plan?.days ?? 30;
+  const done = w.plan ? w.doneCount : 0;
+  const pct = w.plan ? Math.min(100, Math.round((done / days) * 100)) : 0;
+  const r = 21;
+  const c = 2 * Math.PI * r;
+  return (
+    <Link href="/#khatma" className="flex items-center gap-3.5 rounded-3xl border border-gold-soft/30 bg-[linear-gradient(160deg,#1E4A3C,#0F241D)] p-5">
+      <span className="relative grid h-14 w-14 shrink-0 place-items-center">
+        <svg viewBox="0 0 50 50" aria-hidden className="absolute inset-0 h-full w-full -rotate-90">
+          <circle cx="25" cy="25" r={r} fill="none" stroke="currentColor" strokeWidth="4" className="text-fg/10" />
+          <circle cx="25" cy="25" r={r} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" className="text-gold-soft" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
+        </svg>
+        <span className="text-[13px] font-bold tabular-nums text-gold-soft">{w.ready ? `${toArabicDigits(pct)}٪` : ""}</span>
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-gold">{t("ختمتك")}</span>
+        <b className="text-[15px] font-semibold">
+          {!w.ready ? "\u00a0" : !w.plan ? t("ابدأ ختمة رمضان") : w.finished ? t("ختمت القرآن، تقبّل الله منك") : w.plan.ramadan ? t("فاضل {n} جزء", { n: toArabicDigits(days - done) }) : t("فاضل {n} يوم في خطتك", { n: toArabicDigits(days - done) })}
+        </b>
+      </span>
+    </Link>
   );
 }

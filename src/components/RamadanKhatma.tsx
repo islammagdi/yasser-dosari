@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import { useWird } from "@/lib/useWird";
 import { ask } from "@/lib/confirm";
@@ -19,7 +19,7 @@ const STAR200 = "M100 22l23 23h32v32l23 23-23 23v32h-32l-23 23-23-23H45v-32l-23-
  * - الكلام: «اختم القرآن بصوت الشيخ»، و٣٠ نجمة (جزء لكل ليلة) بتتملى مع اللي خلص، وزرار ورد الليلة.
  * - المشهد: مصحف مفتوح على رحلة، والنجمة الكبيرة فوقه (إطارها بيتملى بنسبة الختمة).
  * - المنطق كله من useWird (نفس خطة «الورد»)، والتشغيل بنفس طابور WirdCard.
- * - «خطة الختمة والتذكير» بتفتح كارت الورد الكامل تحت البانر (التذكير، والنسخة، والتقويم…).
+ * - «خطة الختمة والتذكير» بتفتح نافذة فيها كارت الورد (التذكير، والنسخة، والحفظ…)، فالصفحة متطولش.
  */
 export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; year: number; tonight: number }) {
   const { t, toArabicDigits } = useL();
@@ -117,13 +117,14 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
             {t("جزء كل ليلة، وتختم مع آخر ليلة في رمضان. والموقع بيفتكر وقفت فين.")}
           </p>
 
-          {/* ٣٠ جزء = ٣٠ نجمة */}
-          <ol aria-label={t("أجزاء الختمة")} className="mt-5 grid max-w-[560px] grid-cols-10 gap-x-[5px] gap-y-1.5 lg:mt-7 lg:grid-cols-[repeat(15,minmax(0,1fr))] lg:gap-x-1.5 lg:gap-y-2">
+          {/* ٣٠ جزء = ٣٠ نجمة، والعدّاد تحتها بنفس عرضها بالظبط */}
+          <div className="mt-5 flex w-full max-w-[560px] flex-col lg:mt-7 lg:w-fit">
+          <ol aria-label={t("أجزاء الختمة")} className="grid grid-cols-10 gap-x-[5px] gap-y-1.5 lg:grid-cols-[repeat(15,28px)] lg:gap-x-1.5 lg:gap-y-2">
             {Array.from({ length: 30 }, (_, i) => {
               const state = i < done ? "done" : i === currentIdx ? "now" : "left";
               return (
                 <li key={i} title={t("الجزء {n}", { n: toArabicDigits(i + 1) })}>
-                  <svg viewBox="0 0 24 24" aria-hidden className={`block h-auto w-full max-w-7 ${state === "left" ? "text-fg/20" : "text-gold-soft"} ${state === "now" ? "drop-shadow-[0_0_6px_rgb(231_205_148/0.6)]" : ""}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden className={`block h-auto w-full ${state === "left" ? "text-fg/20" : "text-gold-soft"} ${state === "now" ? "drop-shadow-[0_0_6px_rgb(231_205_148/0.6)]" : ""}`}>
                     <path d={STAR24} fill="currentColor" fillOpacity={state === "done" ? 1 : state === "now" ? 0.18 : 0} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
                   </svg>
                   <span className="sr-only">{t(state === "done" ? "خلص" : state === "now" ? "الليلة" : "لسه")}</span>
@@ -137,16 +138,17 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
             </span>
             <span>{t("فاضل {n} جزء", { n: toArabicDigits(30 - done) })}</span>
           </div>
+          </div>
 
           <div className="mt-5 flex flex-col gap-2.5 lg:mt-7 lg:flex-row lg:flex-wrap lg:gap-3">
             {primary}
             <button
               type="button"
-              onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
               className="flex h-12 items-center justify-center rounded-full border border-gold-soft/35 px-5 button-sm text-text transition-colors duration-300 ease-out hover:bg-gold-soft/10 lg:h-[52px] lg:text-base"
             >
-              {t(open ? "إخفاء خطة الختمة" : "خطة الختمة والتذكير")}
+              {t("خطة الختمة والتذكير")}
             </button>
           </div>
         </div>
@@ -155,8 +157,8 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
         <KhatmaScene pct={pct} juz={juzTonight} className="hidden h-[400px] w-[440px] justify-self-center lg:block" big />
       </section>
 
-      {/* كارت الورد الكامل: التذكير، والنسخة، والتقويم، وإيقاف الخطة */}
-      {open && <WirdCard items={items} />}
+      {/* خطة الختمة في نافذة: التذكير، والنسخة، والحفظ، وإيقاف الخطة */}
+      {open && <PlanDialog items={items} onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -237,6 +239,52 @@ function KhatmaScene({ pct, juz, className = "", big = false }: { pct: number; j
             <div className={big ? "caption-2 text-text" : "text-[11px] leading-[14px] text-text"}>{t("الجزء {n}", { n: toArabicDigits(juz) })}</div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** نافذة خطة الختمة: من تحت على الموبايل، وفي النص على الديسكتوب */
+function PlanDialog({ items, onClose }: { items: Recording[]; onClose: () => void }) {
+  const { t } = useL();
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
+      <div aria-hidden onClick={onClose} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("خطة الختمة والتذكير")}
+        aria-describedby={titleId}
+        tabIndex={-1}
+        className="relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] border border-gold-soft/25 bg-[linear-gradient(160deg,#1A3F33_0%,#10261F_100%)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 text-text shadow-float outline-none sm:max-w-[640px] sm:rounded-[32px] sm:p-8"
+      >
+        <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-fg/15 sm:hidden" />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("إغلاق")}
+          className="absolute end-4 top-4 hidden h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-fg/5 hover:text-text sm:flex"
+        >
+          ✕
+        </button>
+        <span id={titleId} className="sr-only">{t("خطة الختمة والتذكير")}</span>
+        <WirdCard items={items} bare />
       </div>
     </div>
   );

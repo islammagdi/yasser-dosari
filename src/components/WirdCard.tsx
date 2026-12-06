@@ -59,7 +59,8 @@ export async function buildQueue(portion: WirdPortion, bySurah: Map<number, Reco
  * items = تسجيلات المصحف (الصوت قبل الفيديو).
  * dismissible = في الرئيسية: الزائر يقدر يخفي الدعوة لو مش مهتم.
  */
-export function WirdCard({ items, dismissible = false }: { items: Recording[]; dismissible?: boolean }) {
+/** bare: من غير الكارت والـ id (لما بيتعرض جوه نافذة) */
+export function WirdCard({ items, dismissible = false, bare = false }: { items: Recording[]; dismissible?: boolean; bare?: boolean }) {
   const l = useL();
   const { t, toArabicDigits, dailyAmountLabel, portionLabel, portionRange, en, surahTitle } = l;
   const w = useWird();
@@ -187,7 +188,7 @@ export function WirdCard({ items, dismissible = false }: { items: Recording[]; d
   if (!w.plan) {
     if (dismissed) return null;
     return (
-      <section id="khatma" aria-labelledby="wird-title" className="scroll-mt-24 glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
+      <section id={bare ? undefined : "khatma"} aria-labelledby="wird-title" className={bare ? "flex flex-col gap-4" : "scroll-mt-24 glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6"}>
         <div className="flex flex-col gap-1">
           <h2 id="wird-title" className="font-display text-2xl font-bold text-gold-soft">
             
