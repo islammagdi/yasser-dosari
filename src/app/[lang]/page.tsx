@@ -128,6 +128,8 @@ export default async function HomePage() {
   };
 
   const restStats = sections.filter((s) => s.total > 0 && s.slug !== "rare").map((s) => ({ slug: s.slug, title: s.title, total: s.total }));
+  // رئيسية رمضان: «تلاوات الشيخ طول السنة» فيها كمان المقتطفات كلها (مش مقاطع رمضان بس)
+  const ramadanRest = allClips.length ? [...restStats, { slug: "clips", title: "مقتطفات", total: allClips.length }] : restStats;
 
   return (
     <>
@@ -144,7 +146,7 @@ export default async function HomePage() {
           taraweeh={taraweeh}
           imamate={imamate}
           clips={ramadanClipCards.length ? ramadanClipCards : clipCards}
-          stats={restStats}
+          stats={ramadanRest}
           wirdItems={wirdItems}
         />
       </div>

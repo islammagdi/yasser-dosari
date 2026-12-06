@@ -43,7 +43,7 @@ export function SiteHeader() {
   // رمضان: الانتباه كله للتراويح والمقاطع، وباقي الموقع في قايمة «باقي الأقسام»
   const ramadanLinks = [
     { href: "/nights", label: "الليالي", active: under("/nights") },
-    { href: "/clips/ramadan", label: "مقاطع رمضان", active: under("/clips") },
+    { href: "/clips/ramadan", label: "مقاطع رمضان", active: pathname === "/clips/ramadan" },
     { href: "/#khatma", label: "ختمتي", active: false },
     { href: "/imamate/ramadan", label: "جدول التراويح", active: under("/imamate") },
     { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
@@ -53,6 +53,8 @@ export function SiteHeader() {
     ...categoryItems,
     { href: "/quran", label: "المصحف", icon: null },
     { href: "/surah", label: "السور", icon: null },
+    // «مقاطع رمضان» في الشريط، وكل المقتطفات هنا
+    { href: "/clips", label: "كل المقتطفات", icon: null },
   ];
 
   const pill = (active: boolean) =>

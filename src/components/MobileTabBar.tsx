@@ -182,6 +182,14 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
                 </Link>
               </li>
             )}
+            {/* في رمضان تاب المقاطع بيفتح مقاطع رمضان، فكل المقتطفات هنا */}
+            {ramadan && (
+              <li>
+                <Link href="/clips" onClick={onClose} aria-current={pathname === "/clips" ? "page" : undefined} className={row(pathname === "/clips")}>
+                  {t("كل المقتطفات")}
+                </Link>
+              </li>
+            )}
             <li>
               <Link href="/surah" onClick={onClose} aria-current={under("/surah") ? "page" : undefined} className={row(under("/surah"))}>
                 

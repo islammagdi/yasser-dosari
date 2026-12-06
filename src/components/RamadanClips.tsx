@@ -73,6 +73,9 @@ export function RamadanClips({ clips }: { clips: RamadanClip[] }) {
           )}
         </h1>
         <p className="max-w-[620px] text-[15px] leading-relaxed text-muted sm:text-[17px]">{t("لحظات قصيرة من كل ليلة، جاهزة لحالة واتساب وستوري إنستجرام.")}</p>
+        <Link href="/clips" className="self-start text-sm font-semibold text-gold-soft hover:underline">
+          {t("كل المقتطفات من غير رمضان")} ›
+        </Link>
       </header>
 
       {clips.length === 0 ? (
