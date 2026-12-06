@@ -6,7 +6,8 @@ import { WirdCard } from "@/components/WirdCard";
 import { recordings } from "@/lib/api";
 import { CATEGORIES, getCategory } from "@/lib/categories";
 import { CategoryChips } from "@/components/CategoryChips";
-import { pageMeta, type LangParams } from "@/lib/i18n/server";
+import { FardBrowser } from "@/components/FardBrowser";
+import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
 interface Props {
   params: { category: string } & LangParams;
@@ -24,36 +25,52 @@ export function generateMetadata({ params }: Props): Metadata {
 export default async function CategoryPage({ params }: Props) {
   const category = getCategory(params.category);
   if (!category) notFound();
+  const { t } = pageL(params);
   const all = await recordings.list({ category: category.slug });
   // الفروض والتراويح كبار: بنبعت للمتصفح أحدث سنة بس، والباقي بيتجاب لما الزائر يفتح السنة
   const byYear = category.slug === "fard" || category.slug === "taraweeh";
   const years = byYear ? [...new Set(all.map((r) => r.hijriYear).filter((y): y is number => !!y))].sort((a, b) => b - a) : [];
   const items = byYear && years.length ? all.filter((r) => r.hijriYear === years[0]) : all;
 
+  const list = (
+    <RecordingList
+      title={category.title}
+      items={items}
+      searchable
+      yearTabs={category.slug === "fard" || category.slug === "taraweeh"}
+      groupByMonth={category.slug === "fard"}
+      numbered={category.slug === "taraweeh" || category.slug === "mushaf"}
+      newest={category.slug === "taraweeh" || category.slug === "lectures" || category.slug === "rare"}
+      typeFilter={category.slug === "lectures"}
+      versionTabs={category.slug === "mushaf"}
+      yearSource={byYear && years.length ? { category: category.slug, years } : undefined}
+      extra={
+        category.slug === "mushaf" ? (
+          <>
+            <WirdCard items={items} />
+            <KhatmaProgress items={items} />
+          </>
+        ) : undefined
+      }
+    />
+  );
+
   return (
     <>
       <div aria-hidden className="pattern-stars page-pattern" />
       <CategoryChips active={category.slug} />
-      <RecordingList
-        title={category.title}
-        items={items}
-        searchable
-        yearTabs={category.slug === "fard" || category.slug === "taraweeh"}
-        groupByMonth={category.slug === "fard"}
-        numbered={category.slug === "taraweeh" || category.slug === "mushaf"}
-        newest={category.slug === "taraweeh" || category.slug === "lectures" || category.slug === "rare"}
-        typeFilter={category.slug === "lectures"}
-        versionTabs={category.slug === "mushaf"}
-        yearSource={byYear && years.length ? { category: category.slug, years } : undefined}
-        extra={
-          category.slug === "mushaf" ? (
-            <>
-              <WirdCard items={items} />
-              <KhatmaProgress items={items} />
-            </>
-          ) : undefined
-        }
-      />
+      {category.slug === "fard" ? (
+        <>
+          {/* الموبايل: شهر شهر وفترات الإمامة. الديسكتوب: القايمة زي ما هي */}
+          <div className="xl:hidden">
+            <h1 className="sr-only">{t(category.title)}</h1>
+            <FardBrowser items={items} years={years} />
+          </div>
+          <div className="hidden xl:block">{list}</div>
+        </>
+      ) : (
+        list
+      )}
     </>
   );
 }
