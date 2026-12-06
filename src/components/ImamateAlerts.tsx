@@ -36,7 +36,7 @@ export function ImamateAlerts() {
   };
 
   return (
-    <section aria-labelledby="alerts-title" className="glass-card flex flex-col gap-4 rounded-3xl border border-gold/30 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <section aria-labelledby="alerts-title" className="glass-card flex flex-col gap-4 rounded-3xl border border-gold/30 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:flex-col lg:items-start lg:justify-between">
       <div className="flex items-start gap-4">
         <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill={state === "on" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
