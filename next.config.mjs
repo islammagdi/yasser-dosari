@@ -23,6 +23,11 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/ar", destination: "/", permanent: true },
+      // صفحات موسم رمضان (برانش ui-redesign) لما البرودكشن يرجع للتصميم العادي: كل لينك اتشارك يفضل شغال
+      { source: "/clips/ramadan", destination: "/clips", permanent: true },
+      { source: "/en/clips/ramadan", destination: "/en/clips", permanent: true },
+      { source: "/imamate/ramadan", destination: "/imamate", permanent: true },
+      { source: "/en/imamate/ramadan", destination: "/en/imamate", permanent: true },
       // صور المشاركة المولّدة بتفضل على /ar/... لإن Next بيكتب رابطها بالمسار الداخلي
       { source: "/ar/:path((?!.*opengraph-image$).*)", destination: "/:path", permanent: true },
     ];
