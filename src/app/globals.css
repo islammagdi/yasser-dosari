@@ -285,7 +285,8 @@
     mask-composite: intersect;
   }
   /* وضع القراءة الفاتح (لون الورق) في صفحة السورة: بيغيّر ألوان الجزء ده بس */
-  .reader-light {
+  /* أعلى من «:root[data-theme="dark"] .glass-card» عشان لون الورق ميتغطاش في الوضع الداكن */
+  :root .glass-card.reader-light {
     background: #f6efdf;
     color: #2a2316;
     border-color: rgb(42 35 22 / 0.12);
