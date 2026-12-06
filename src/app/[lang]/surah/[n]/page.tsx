@@ -7,7 +7,7 @@ import { surahIndex } from "@/lib/cachedData";
 import type { Recording } from "@/types";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
-export const revalidate = 86400;
+export const revalidate = 604800; // أسبوع، واللوحة بتمسح الكاش لما تتغير
 
 // الـ ١١٤ سورة بتتبني وقت الـ build (وقت الـ build مش بيتحسب من CPU الـ functions)
 export function generateStaticParams() {

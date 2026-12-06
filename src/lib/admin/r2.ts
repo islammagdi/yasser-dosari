@@ -1,5 +1,8 @@
 import { AwsClient } from "aws4fetch";
 
+/** النشر أسبوعي (الخميس) واللوحة بتمسح الكاش بالـ tags أول ما تحفظ، فمفيش داعي الصفحات تتبني من الأول كل يوم */
+const WEEK = 60 * 60 * 24 * 7;
+
 /**
  * قراءة وكتابة ملفات JSON على R2 من السيرفر بس (لوحة التحكم).
  * بيستخدم متغيرات R2_ENDPOINT و R2_ACCESS_KEY_ID و R2_SECRET_ACCESS_KEY و R2_BUCKET.
@@ -29,7 +32,7 @@ const url = (key: string) => `${endpoint}/${bucket}/${key.replace(/^\//, "")}`;
 export async function getJson<T>(key: string, tags: string[] = []): Promise<T | null> {
   if (!r2Enabled()) return null;
   const req = await r2().sign(url(key), { method: "GET" });
-  const res = await fetch(req, { next: { tags, revalidate: 86400 } });
+  const res = await fetch(req, { next: { tags, revalidate: WEEK } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`R2 GET ${key}: ${res.status}`);
   return (await res.json()) as T;
