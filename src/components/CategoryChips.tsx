@@ -12,8 +12,11 @@ import { CATEGORIES } from "@/lib/categories";
 export function CategoryChips({ active }: { active: string }) {
   const { t } = useL();
   const ref = useRef<HTMLAnchorElement>(null);
-  // الكبسولة المختارة تبان حتى لو في آخر الشريط
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest", inline: "center" }), []);
+  // الكبسولة المختارة تبان حتى لو في آخر الشريط.
+  // بين أقواس: كروم الجديد بيرجّع Promise من scrollIntoView، وReact بيعتبر أي حاجة راجعة من الـ effect دالة تنضيف
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, []);
   const items = [...CATEGORIES.map((c) => ({ href: `/${c.slug}`, key: c.slug, label: c.title })), { href: "/surah", key: "surah", label: "التلاوات بالسور" }];
   return (
     <nav aria-label={t("التلاوات")} className="-mx-4 -mt-2 mb-5 xl:hidden">
