@@ -11,7 +11,7 @@ const RECITER_NAME = "ياسر الدوسري";
 /** اختياري: لو عرفت رقم القارئ عندهم حطه في MP3QURAN_RECITER_ID، الطلب هيبقى أخف بكتير */
 const RECITER_ID = process.env.MP3QURAN_RECITER_ID;
 /** البيانات بتتحدّث مرة في اليوم */
-const REVALIDATE = 60 * 60 * 24;
+const REVALIDATE = 60 * 60 * 24 * 7;
 
 interface Mp3QuranMoshaf {
   id: number;

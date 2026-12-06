@@ -15,7 +15,8 @@ import { siteUrl } from "@/lib/site";
 export const alt = "تلاوة بصوت الشيخ ياسر الدوسري";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const revalidate = 21600;
+// أغلى حاجة في الموقع للمرة الواحدة (~١ ثانية): بتتعمل مرة في الأسبوع
+export const revalidate = 604800;
 
 const C = {
   bg: "#163C30",

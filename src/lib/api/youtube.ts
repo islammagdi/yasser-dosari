@@ -22,7 +22,8 @@ const CHANNEL_ID = process.env.YOUTUBE_CHANNEL_ID ?? "UClncV9OLPto_MinRzGfjr2g";
 /** المصحف المرتل من إنتاج المركز السعودي للتلاوات القرآنية (قناة المركز على يوتيوب) */
 const MUSHAF_PLAYLIST = process.env.YOUTUBE_MUSHAF_PLAYLIST ?? "PLbi9UdPlMRS635t0pMgYJARJGYu4BAhe8";
 /** البيانات بتتحدّث كل ٦ ساعات */
-const REVALIDATE = 60 * 60 * 6;
+// قايمة يوتيوب نادرًا ما بتتغير، والرفع الجديد بيعدّي على اللوحة (revalidateTag)
+const REVALIDATE = 60 * 60 * 24 * 7;
 
 export const youtubeEnabled = () => Boolean(KEY);
 
@@ -295,7 +296,7 @@ export async function audioManifest(): Promise<AudioManifest> {
   }
   try {
     // بيتقري كل ساعة، فإضافة ملفات جديدة مش محتاجة deploy
-    const res = await fetch(`${AUDIO_BASE}/manifest.json`, { next: { revalidate: 86400 } });
+    const res = await fetch(`${AUDIO_BASE}/manifest.json`, { next: { revalidate: REVALIDATE } });
     if (!res.ok) return {};
     return (await res.json()) as AudioManifest;
   } catch {
