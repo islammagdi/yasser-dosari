@@ -1,204 +1,72 @@
 "use client";
 
-import { SyncRow } from "./SyncButton";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
-import { useEffect, useId, useState } from "react";
 import { CATEGORIES } from "@/lib/categories";
-import { lockScroll } from "@/lib/scrollLock";
-import { FEEDBACK_URL, feedbackHref } from "@/lib/site";
-import { useRadioSeen } from "@/lib/useRadioSeen";
 import { usePlayer } from "./PlayerProvider";
 
 /**
- * شريط التابات تحت (موبايل وتابلت، أقل من ١٢٨٠px) زي التطبيقات:
- * الرئيسية، التلاوات (لوحة بالأقسام)، مقتطفات، المصحف، المزيد (لوحة بباقي الصفحات).
+ * شريط التابات تحت (موبايل وتابلت، أقل من ١٢٨٠px) زي التطبيقات، ٥ تابات:
+ * الرئيسية، التلاوات، المصحف، المقتطفات، مكتبتي.
+ * اللي كان في «المزيد» (الإذاعة، الجدول، القوايم، المحفوظ، الربط، عن الموقع) بقى في «مكتبتي».
  * ارتفاعه في --tabbar (globals.css)، وشريط المشغّل والمقتطفات بيترفعوا فوقه بنفس المتغيّر.
  */
-type Sheet = "recitations" | "more" | null;
-
-const MORE_PATHS = ["/surah", "/favorites", "/playlists", "/saved", "/imamate", "/about", "/transfer", "/search"];
+const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/radio"];
 
 export function MobileTabBar() {
-  const { t, href } = useL();
+  const { t } = useL();
   const pathname = usePathname();
-  const [sheet, setSheet] = useState<Sheet>(null);
   const onClips = pathname === "/clips";
-
-  // اللوحة بتتقفل لما تروح صفحة تانية
-  useEffect(() => setSheet(null), [pathname]);
-  useEffect(() => {
-    if (!sheet) return;
-    const unlock = lockScroll();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setSheet(null);
-    document.addEventListener("keydown", esc);
-    return () => {
-      unlock();
-      document.removeEventListener("keydown", esc);
-    };
-  }, [sheet]);
-
   const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
-  const onCategory = CATEGORIES.some((c) => under(`/${c.slug}`));
+  const onCategory = CATEGORIES.some((c) => under(`/${c.slug}`)) || under("/surah");
   const player = usePlayer();
-  const radioSeen = useRadioSeen();
   const radioOnAir = Boolean(player.radio && player.isPlaying);
-  const onMore = MORE_PATHS.some(under);
 
-  const tabs: { key: string; label: string; icon: React.ReactNode; href?: string; sheet?: Sheet; active: boolean }[] = [
-    { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" && !sheet },
-    { key: "rec", label: "التلاوات", icon: <HeadphonesIcon />, sheet: "recitations", active: sheet === "recitations" || (onCategory && !sheet) },
-    { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") && !sheet },
-    { key: "clips", label: "مقتطفات", icon: <ReelIcon />, href: "/clips", active: onClips && !sheet },
-    { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") && !sheet },
-    { key: "more", label: "المزيد", icon: <MoreIcon />, sheet: "more", active: sheet === "more" || (onMore && !sheet) },
+  const tabs: { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }[] = [
+    { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" },
+    // لحد ما صفحة التلاوات الجديدة تتبني: بتفتح على الفروض، وأي قسم بيعلّم التاب
+    { key: "rec", label: "التلاوات", icon: <HeadphonesIcon />, href: "/fard", active: onCategory },
+    { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") },
+    { key: "clips", label: "المقتطفات", icon: <ReelIcon />, href: "/clips", active: onClips },
+    { key: "library", label: "مكتبتي", icon: <LibraryIcon />, href: "/library", active: LIBRARY_PATHS.some(under) },
   ];
 
   // فوق الفيديو في المقتطفات: غامق وشفاف زي ريلز
-  const barTone = onClips && !sheet ? "bg-black/55 text-white/75 backdrop-blur-md border-white/10" : "glass text-muted border-fg/10";
+  const barTone = onClips ? "bg-black/55 text-white/75 backdrop-blur-md border-white/10" : "glass text-muted border-fg/10";
 
   return (
-    <>
-      {sheet && <TabSheet kind={sheet} onClose={() => setSheet(null)} />}
-      <nav
-        aria-label={t("التنقل الرئيسي")}
-        className={`fixed inset-x-0 bottom-0 z-[48] border-t pb-[env(safe-area-inset-bottom)] xl:hidden ${barTone}`}
-      >
-        <ul className="mx-auto grid h-16 max-w-xl grid-cols-6">
-          {tabs.map((tab) => {
-            const inner = (
-              <>
-                <span
-                  className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors sm:w-14 ${
-                    tab.active ? (onClips && !sheet ? "bg-white/20 text-white" : "bg-accent text-[#fff] dark:text-accent-ink") : ""
-                  }`}
-                >
-                  {tab.icon}
-                  {/* الإذاعة: نقطة حمرا وهي شغّالة، وعلامة «جديد» لحد أول تشغيل */}
-                  {tab.key === "radio" && radioOnAir && (
-                    <span aria-hidden className="absolute end-1.5 top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-raised motion-reduce:animate-none" />
-                  )}
-                  {tab.key === "radio" && !radioOnAir && !radioSeen && (
-                    <span className="absolute -end-2 -top-1.5 rounded-full bg-[#CDAA62] px-1.5 text-[9px] font-bold leading-4 text-[#1A1408]">{t("جديد")}</span>
-                  )}
-                </span>
-                <span className={`text-[11px] leading-4 ${tab.active ? (onClips && !sheet ? "font-semibold text-white" : "font-semibold text-text") : ""}`}>{t(tab.label)}</span>
-              </>
-            );
-            const cls = "flex h-16 w-full flex-col items-center justify-center gap-0.5 transition-colors";
-            return (
-              <li key={tab.key}>
-                {tab.href ? (
-                  <Link href={tab.href} aria-current={tab.active ? "page" : undefined} onClick={() => setSheet(null)} className={cls}>
-                    {inner}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    aria-expanded={sheet === tab.sheet}
-                    aria-haspopup="dialog"
-                    onClick={() => setSheet((s) => (s === tab.sheet ? null : tab.sheet!))}
-                    className={cls}
-                  >
-                    {inner}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </>
-  );
-}
-
-function TabSheet({ kind, onClose }: { kind: "recitations" | "more"; onClose: () => void }) {
-  const { t } = useL();
-  const pathname = usePathname();
-  const titleId = useId();
-  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
-  const row = (active: boolean) =>
-    `flex min-h-14 items-center gap-3 rounded-2xl px-4 text-[17px] transition-colors ${active ? "bg-accent/10 font-semibold text-text" : "text-text hover:bg-fg/5"}`;
-
-  return (
-    <>
-      {/* الخلفية: بتغطي الصفحة والمشغّل، وشريط التابات يفضل ظاهر وتقدر تدوس عليه */}
-      <div aria-hidden onClick={onClose} className="fixed inset-x-0 top-0 bottom-[var(--tabbar)] z-[47] bg-black/40 xl:hidden" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed inset-x-0 bottom-[var(--tabbar)] z-[47] max-h-[70dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-fg/10 bg-raised px-3 pb-3 pt-2 text-text shadow-float xl:hidden"
-      >
-        <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-fg/15" />
-        <h2 id={titleId} className="px-4 pb-2 font-display text-xl font-bold">
-          {kind === "recitations" ? t("التلاوات") : t("المزيد")}
-        </h2>
-        {kind === "recitations" ? (
-          <ul className="mx-auto flex max-w-xl flex-col gap-1">
-            {CATEGORIES.map((c) => {
-              const active = under(`/${c.slug}`);
-              return (
-                <li key={c.slug}>
-                  <Link href={`/${c.slug}`} aria-current={active ? "page" : undefined} onClick={onClose} className={row(active)}>
-                    {t(c.title)}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <ul className="mx-auto flex max-w-xl flex-col gap-1">
-            <li>
-              <Link href="/surah" onClick={onClose} aria-current={under("/surah") ? "page" : undefined} className={row(under("/surah"))}>
-                
-                {t("التلاوات بالسور")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/imamate" onClick={onClose} aria-current={under("/imamate") ? "page" : undefined} className={row(under("/imamate"))}>
-                
-                {t("جدول الإمامة")}
-              </Link>
-            </li>
-            <li>
-              {/* المفضلة بقت جوه قوائم التشغيل */}
-              <Link href="/playlists" onClick={onClose} aria-current={under("/playlists") || under("/favorites") ? "page" : undefined} className={row(under("/playlists") || under("/favorites"))}>
-                
-                {t("قوائم التشغيل")}
-              </Link>
-            </li>
-            <li>
-              <SyncRow onClose={onClose} className={row(false)} />
-            </li>
-            <li>
-              <Link href="/saved" onClick={onClose} aria-current={under("/saved") ? "page" : undefined} className={row(under("/saved"))}>
-                
-                {t("المحفوظات (بدون إنترنت)")}
-              </Link>
-            </li>
-            <li aria-hidden className="my-1 h-px bg-fg/10" />
-            <li>
-              <Link href="/about" onClick={onClose} className="flex min-h-12 items-center rounded-2xl px-4 text-[15px] text-muted hover:bg-fg/5 hover:text-text">
-                
-                {t("عن الموقع")}
-              </Link>
-            </li>
-            <li>
-              <a
-                href={feedbackHref}
-                {...(FEEDBACK_URL ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                className="flex min-h-12 items-center rounded-2xl px-4 text-[15px] font-semibold text-gold-soft hover:bg-fg/5"
+    <nav
+      aria-label={t("التنقل الرئيسي")}
+      className={`fixed inset-x-0 bottom-0 z-[48] border-t pb-[env(safe-area-inset-bottom)] xl:hidden ${barTone}`}
+    >
+      <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+        {tabs.map((tab) => (
+          <li key={tab.key}>
+            <Link
+              href={tab.href}
+              aria-current={tab.active ? "page" : undefined}
+              className="flex h-16 w-full flex-col items-center justify-center gap-0.5 transition-colors"
+            >
+              <span
+                className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors sm:w-14 ${
+                  tab.active ? (onClips ? "bg-white/20 text-white" : "bg-accent text-[#fff] dark:text-accent-ink") : ""
+                }`}
               >
-                
-                {t("اقترح تحسينًا")}
-              </a>
-            </li>
-          </ul>
-        )}
-      </div>
-    </>
+                {tab.icon}
+                {/* الإذاعة بقت في «مكتبتي»: نقطة حمرا على التاب وهي شغّالة */}
+                {tab.key === "library" && radioOnAir && (
+                  <span aria-hidden className="absolute end-1.5 top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-raised motion-reduce:animate-none" />
+                )}
+              </span>
+              <span className={`whitespace-nowrap text-[11px] leading-4 ${tab.active ? (onClips ? "font-semibold text-white" : "font-semibold text-text") : ""}`}>
+                {t(tab.label)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -216,12 +84,6 @@ const HeadphonesIcon = () => (
     <rect x="16.5" y="14" width="4" height="6" rx="1.5" />
   </svg>
 );
-const RadioIcon = () => (
-  <svg {...ico}>
-    <circle cx="12" cy="12" r="2" />
-    <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
-  </svg>
-);
 const ReelIcon = () => (
   <svg {...ico}>
     <rect x="5" y="3" width="14" height="18" rx="3" />
@@ -234,11 +96,9 @@ const BookIcon = () => (
     <path d="M12 6.5V20" />
   </svg>
 );
-const MoreIcon = () => (
+const LibraryIcon = () => (
   <svg {...ico}>
-    <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
-    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
-    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
-    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+    <path d="M5 4v16M10 4v16" />
+    <path d="m14.5 4.6 5 14.8" />
   </svg>
 );

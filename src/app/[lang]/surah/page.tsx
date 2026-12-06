@@ -3,6 +3,7 @@ import Link from "@/lib/i18n/nav";
 import { SURAH_NAMES } from "@/lib/quran";
 import { surahIndex } from "@/lib/cachedData";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
+import { CategoryChips } from "@/components/CategoryChips";
 
 export const revalidate = 21600;
 
@@ -21,6 +22,7 @@ export default async function SurahIndexPage({ params }: { params: LangParams })
   return (
     <>
       <div aria-hidden className="pattern-stars page-pattern" />
+      <CategoryChips active="surah" />
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("السور")}</h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useL } from "@/lib/i18n/client";
-import Link from "@/lib/i18n/nav";
+import Link, { usePathname } from "@/lib/i18n/nav";
 import { useEffect, useRef, useState } from "react";
 import { getCategory } from "@/lib/categories";
 import { isPlayable } from "@/lib/labels";
@@ -27,6 +27,7 @@ const iconBtn =
 export function PlayerBar() {
   const { t, formatDuration, toArabicDigits, recTitle, dir } = useL();
   const p = usePlayer();
+  const pathname = usePathname();
   const fav = useFavorites();
   const act = usePlayerActions(p.current);
   const [sleepOpen, setSleepOpen] = useState(false);
@@ -74,10 +75,11 @@ export function PlayerBar() {
         if ((e.target as HTMLElement).closest("button, a, input, [role=menu]")) return;
         setFull(true);
       }}
-      className={`glass fixed inset-x-0 bottom-[var(--tabbar)] z-40 border-t border-fg/10 xl:pb-[env(safe-area-inset-bottom)] ${p.current.youtubeId ? "" : "cursor-pointer"}`}
+      /* موبايل: كارت عايم فوق التابات. في المقتطفات بيختفي عشان ميغطيش المقطع (المقطع بيوقّف التلاوة أصلًا) */
+      className={`glass fixed inset-x-0 bottom-[var(--tabbar)] z-40 border-t border-fg/10 max-md:inset-x-2 max-md:bottom-[calc(var(--tabbar)+0.375rem)] max-md:rounded-2xl max-md:border max-md:shadow-float xl:pb-[env(safe-area-inset-bottom)] ${pathname === "/clips" ? "max-xl:hidden" : ""} ${p.current.youtubeId ? "" : "cursor-pointer"}`}
     >
       {/* خط التقدّم للموبايل */}
-      <div aria-hidden dir="ltr" className="absolute inset-x-0 top-0 h-[2px] bg-fg/5 md:hidden">
+      <div aria-hidden dir="ltr" className="absolute inset-x-4 top-0 h-[2px] bg-fg/5 md:hidden">
         <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${pct}%` }} />
       </div>
 

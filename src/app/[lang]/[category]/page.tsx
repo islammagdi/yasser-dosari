@@ -5,6 +5,7 @@ import { RecordingList } from "@/components/RecordingList";
 import { WirdCard } from "@/components/WirdCard";
 import { recordings } from "@/lib/api";
 import { CATEGORIES, getCategory } from "@/lib/categories";
+import { CategoryChips } from "@/components/CategoryChips";
 import { pageMeta, type LangParams } from "@/lib/i18n/server";
 
 interface Props {
@@ -32,6 +33,7 @@ export default async function CategoryPage({ params }: Props) {
   return (
     <>
       <div aria-hidden className="pattern-stars page-pattern" />
+      <CategoryChips active={category.slug} />
       <RecordingList
         title={category.title}
         items={items}
