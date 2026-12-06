@@ -556,6 +556,7 @@ export const EN: Record<string, string> = {
   "جدول إمامة الشيخ": "The Sheikh’s imamate schedule",
   "مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام حسب الجدول الأسبوعي المعلن. الأوقات المذكورة هي وقت الأذان بتوقيت مكة المكرمة، وتُقام الصلاة بعده بدقائق.": "Sheikh Yasser Al-Dosari’s imamate times at the Grand Mosque, per the announced weekly schedule. Times shown are the adhan time in Makkah; the prayer starts a few minutes later.",
   "اشترك في التقويم": "Subscribe to the calendar",
+  "أعلى السورة": "Back to the top of the surah",
   "جدول إمامة الشيخ ياسر الدوسري اليوم | الحرم المكي": "Sheikh Yasser Al-Dosari Imamate Schedule Today | Masjid al-Haram, Makkah",
   "مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام بمكة: الفروض والجمعة والتراويح، مع تنبيه أول ما الصلاة تبدأ وتسجيلاتها كاملة.": "When Sheikh Yasser Al-Dosari leads prayers at Masjid al-Haram in Makkah: daily prayers, Jumuah and Taraweeh, with an alert when the prayer starts and full recordings afterwards.",
   "الصلاة الجاية: {p}، {d}، {c} بتوقيت مكة.": "Next prayer: {p}, {d}, {c} Makkah time.",
