@@ -35,6 +35,8 @@ interface PlayerContextValue {
   moveInQueue: (from: number, to: number) => void;
   /** شيل تلاوة جاية من قايمة الاستماع */
   removeFromQueue: (i: number) => void;
+  /** «شغّلها بعد اللي شغّال»: تدخل قايمة الاستماع بعد الحالية على طول (ولو مفيش حاجة شغالة بتشتغل) */
+  playNext: (r: Recording) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -558,6 +560,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setQueue((q) => q.filter((_, k) => k !== i));
   }, [index]);
 
+  const playNext = useCallback((r: Recording) => {
+    if (!current) return playQueue([r], 0);
+    if (r.id === current.id) return;
+    setQueue((q) => {
+      // لو كانت جاية في القايمة بتتنقل لأول الجاي بدل ما تتكرر
+      const nq = q.filter((x, k) => k <= index || x.id !== r.id);
+      nq.splice(index + 1, 0, r);
+      return nq;
+    });
+  }, [current, index, playQueue]);
+
   const toggle = useCallback(() => {
     const m = media();
     if (!m) return;
@@ -740,7 +753,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<PlayerContextValue>(() => {
     const base: PlayerContextValue = {
       current, queue, isPlaying, isLoading, currentTime, duration, rate, error,
-      playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
+      playQueue, queueIndex: index, playFromQueue, moveInQueue, removeFromQueue, playNext, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat,
       volume, muted, setVolume, toggleMute, sleep, setSleepTimer, radio, startRadio, elsewhere: false,
     };
     if (!remote) return base;
@@ -769,7 +782,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       moveInQueue: (a, b) => send({ cmd: "moveInQueue", arg: [a, b] }),
       setRate: (r) => send({ cmd: "setRate", arg: r }),
     };
-  }, [remote, send, radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
+  }, [remote, send, radio, startRadio, current, queue, isPlaying, isLoading, currentTime, duration, rate, error, playQueue, index, playFromQueue, moveInQueue, removeFromQueue, playNext, toggle, next, prev, seek, skip, setRate, repeat, repeatLeft, setRepeat, volume, muted, setVolume, toggleMute, sleep, setSleepTimer]);
 
   return (
     <PlayerContext.Provider value={value}>

@@ -34,7 +34,8 @@ const GripIcon = () => (
  * قايمة الاستماع (زي «التالي» في أنغامي): التلاوة الشغالة، واللي هيشتغل بعدها بالترتيب.
  * الزائر بيقدر يغيّر الترتيب بالسحب من المقبض (أو بالأسهم من الكيبورد)، يشغّل أي واحدة، أو يشيلها.
  */
-export function PlayerQueue({ className = "", label = true }: { className?: string; label?: boolean }) {
+/** children: شكل مختلف للزرار (زي «التالي» تحت المشغّل الكبير) بدل الأيقونة والكلمة */
+export function PlayerQueue({ className = "", label = true, children }: { className?: string; label?: boolean; children?: React.ReactNode }) {
   const { t, toArabicDigits } = useL();
   const p = usePlayer();
   const [open, setOpen] = useState(false);
@@ -50,8 +51,8 @@ export function PlayerQueue({ className = "", label = true }: { className?: stri
         aria-label={label ? undefined : t("قايمة الاستماع")}
         className={className}
       >
-        <QueueIcon />
-        {label && (
+        {children ?? <QueueIcon />}
+        {!children && label && (
           <>
             
             {t("التالي")}

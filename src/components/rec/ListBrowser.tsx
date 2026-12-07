@@ -5,6 +5,7 @@ import { useL } from "@/lib/i18n/client";
 import { newestAdded } from "@/lib/sort";
 import type { LectureType, Recording } from "@/types";
 import { usePlayer } from "../PlayerProvider";
+import { useLongPress, useRecordingMenu } from "../RecordingMenu";
 import { RecordingCover } from "../RecordingCover";
 import { PauseIcon, PlayIcon } from "../icons";
 
@@ -18,6 +19,8 @@ const NEW_DAYS = 14;
 export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectures" | "rare" }) {
   const { t, lang, toArabicDigits, recTitle, recSubtitle, formatDuration, formatDate } = useL();
   const player = usePlayer();
+  const menu = useRecordingMenu();
+  const longPress = useLongPress();
   const [type, setType] = useState<LectureType | null>(null);
   const sorted = useMemo(() => newestAdded(items), [items]);
   const types = useMemo(() => Array.from(new Set(items.map((r) => r.lectureType).filter(Boolean))) as LectureType[], [items]);
@@ -62,6 +65,7 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
         <button
           type="button"
           onClick={() => play(0)}
+          {...longPress(() => menu.open(featured))}
           className="relative flex h-[190px] flex-col justify-end gap-1 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#7A2B45] via-[#5A1F33] to-[#2A0E18] p-[18px] text-start text-[#F4EEE1] shadow-float"
         >
           <span aria-hidden className="pattern-stars absolute inset-0 opacity-10" />
@@ -76,6 +80,7 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
 
       {list.length === 0 && <p className="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-muted">{t("لا توجد تسجيلات هنا بعد.")}</p>}
 
+      {menu.node}
       <ul className="flex flex-col">
         {rows.map((r) => {
           const i = list.indexOf(r);
@@ -84,7 +89,7 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
           const meta = [kind === "lectures" && r.date ? formatDate(r.date) : recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ");
           return (
             <li key={r.id} className="border-b border-line last:border-0">
-              <button type="button" onClick={() => play(i)} className="flex w-full items-center gap-3 py-2.5 text-start">
+              <button type="button" onClick={() => play(i)} {...longPress(() => menu.open(r))} className="flex w-full items-center gap-3 py-2.5 text-start select-none [-webkit-touch-callout:none]">
                 <RecordingCover recording={r} className="h-14 w-14 flex-none rounded-[14px]" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-1.5">

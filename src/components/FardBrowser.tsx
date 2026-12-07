@@ -7,6 +7,7 @@ import { PRAYER_LABELS, PRAYER_LABELS_EN } from "@/lib/categories";
 import { lockScroll } from "@/lib/scrollLock";
 import type { Prayer, Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
+import { useLongPress, useRecordingMenu } from "./RecordingMenu";
 import { PauseIcon, PlayIcon, PrayerIcon, SearchIcon } from "./icons";
 
 /**
@@ -25,6 +26,8 @@ const MAX_GAP = 3;
 export function FardBrowser({ items, years }: { items: Recording[]; years: number[] }) {
   const { t, lang, toArabicDigits, hijriMonthName, formatDuration, recSubtitle } = useL();
   const player = usePlayer();
+  const menu = useRecordingMenu();
+  const longPress = useLongPress();
   const [year, setYear] = useState<number | null>(years[0] ?? null);
   const [byYear, setByYear] = useState<Record<number, Recording[]>>(() => (years[0] != null ? { [years[0]]: items } : {}));
   const [month, setMonth] = useState<number | null>(null);
@@ -194,8 +197,9 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
                         <button
                           type="button"
                           onClick={() => (current ? player.toggle() : playRun(run.items.indexOf(rec)))}
+                          {...longPress(() => menu.open(rec))}
                           aria-label={playing ? t("إيقاف مؤقت") : t("تشغيل")}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-start"
+                          className="flex min-w-0 flex-1 items-center gap-3 text-start select-none [-webkit-touch-callout:none]"
                         >
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="truncate text-[14px] font-semibold leading-5">{recSubtitle(rec) || prayerName(rec.prayer)}</span>
@@ -221,6 +225,7 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
         );
       })}
 
+      {menu.node}
       {sheet && (
         <MonthSheet
           years={years}

@@ -1,33 +1,30 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import type { Recording } from "@/types";
 import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
 import { useCoverTint } from "@/lib/coverTint";
-import { surahsMentioned } from "@/lib/surahIndex";
 import { SOURCE_CHANNEL, isFromChannel } from "@/lib/site";
 import { isPlayable } from "@/lib/labels";
-import { lockScroll } from "@/lib/scrollLock";
 import { useFavorites } from "@/lib/useFavorites";
 import { useProgressTime } from "@/lib/useProgress";
 import { track } from "@/lib/stats/track";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { AddToPlaylist } from "./AddToPlaylist";
-import { SaveOffline } from "./SaveOffline";
-import { ReportProblem } from "./ReportProblem";
+import { RecordingMenu } from "./RecordingMenu";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
 
 /**
  * رأس صفحة التلاوة على الموبايل (أقل من md):
  * خلفية بلون الغلاف بتبهت لحد لون الصفحة، الغلاف في النص، والعنوان وجنبه «شارك» و«⋯»،
- * وبعدها «استمع» والمفضلة والقايمة. الحاجات الأقل استخدامًا (الحفظ، والسور، ونسخ اللينك، والإبلاغ) في «⋯».
+ * وبعدها «استمع» والمفضلة والقايمة. الحاجات الأقل استخدامًا في «⋯» (RecordingMenu، نفس قايمة الضغطة الطويلة).
  * من md وفوق: RecordingDetail زي ما هو.
  */
 export function RecordingHeroMobile({ recording: r, queue }: { recording: Recording; queue: Recording[] }) {
-  const { formatDuration, toArabicDigits, t, surahName, recTitle, recSubtitle, en } = useL();
+  const { formatDuration, toArabicDigits, t, recTitle, recSubtitle, en } = useL();
   const [startAt, setStartAt] = useState(0);
   useEffect(() => {
     setStartAt(Math.max(0, Number(new URLSearchParams(window.location.search).get("t")) || 0));
@@ -144,102 +141,8 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
         <AddToPlaylist recording={r} buttonClassName="grid h-14 w-14 flex-none place-items-center rounded-full border border-line-strong" />
       </div>
 
-      {menu && (
-        <MoreSheet
-          recording={r}
-          title={title}
-          url={url}
-          onClose={() => setMenu(false)}
-          surahs={r.category === "mushaf" ? [] : surahsMentioned(r)}
-          surahName={surahName}
-          position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)}
-        />
-      )}
+      {menu && <RecordingMenu recording={r} onPage onClose={() => setMenu(false)} position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)} />}
     </article>
-  );
-}
-
-function MoreSheet({
-  recording: r,
-  title,
-  url,
-  surahs,
-  surahName,
-  position,
-  onClose,
-}: {
-  recording: Recording;
-  title: string;
-  url: () => string;
-  surahs: number[];
-  surahName: (n: number) => string;
-  position: () => number;
-  onClose: () => void;
-}) {
-  const { t, en } = useL();
-  const titleId = useId();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const unlock = lockScroll();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => {
-      unlock();
-      document.removeEventListener("keydown", esc);
-    };
-  }, [onClose]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url());
-      track({ type: "share", id: r.id });
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* المتصفح منع النسخ */
-    }
-  };
-  const row = "flex min-h-[52px] w-full items-center gap-3.5 text-start text-[15px] font-semibold";
-  const ico = "grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-gold";
-
-  return (
-    <>
-      <div aria-hidden onClick={onClose} className="fixed inset-0 z-[60] bg-black/50" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed inset-x-0 bottom-0 z-[61] flex max-h-[85dvh] flex-col gap-1 overflow-y-auto rounded-t-[28px] bg-raised px-[18px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2.5 text-text shadow-float"
-      >
-        <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-fg/15" />
-        <div className="mb-1.5 flex items-center gap-3 border-b border-line pb-3.5">
-          <RecordingCover recording={r} className="h-12 w-12 flex-none rounded-xl" />
-          <h2 id={titleId} className="line-clamp-2 text-[15px] font-bold">
-            {title}
-          </h2>
-        </div>
-        {surahs.map((n) => (
-          <Link key={n} href={`/surah/${n}`} onClick={onClose} className={row}>
-            <span className={ico}>
-              <BookIcon />
-            </span>
-            {en ? `All recitations of Surah ${surahName(n)}` : `كل تلاوات سورة ${surahName(n)}`}
-          </Link>
-        ))}
-        <button type="button" onClick={copy} className={row}>
-          <span className={ico}>
-            <LinkIcon />
-          </span>
-          {copied ? t("اتنسخ") : t("انسخ الرابط")}
-        </button>
-        <div className="py-2">
-          <SaveOffline recording={r} />
-        </div>
-        <div className="py-1">
-          <ReportProblem id={r.id} category={r.category} position={position} />
-        </div>
-      </div>
-    </>
   );
 }
 
@@ -257,17 +160,5 @@ const MoreIcon = () => (
     <circle cx="5" cy="12" r="1.8" />
     <circle cx="12" cy="12" r="1.8" />
     <circle cx="19" cy="12" r="1.8" />
-  </svg>
-);
-const BookIcon = () => (
-  <svg {...svg} className="h-5 w-5">
-    <path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z" />
-    <path d="M12 6.5v13" />
-  </svg>
-);
-const LinkIcon = () => (
-  <svg {...svg} className="h-5 w-5">
-    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
-    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </svg>
 );

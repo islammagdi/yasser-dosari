@@ -5,6 +5,7 @@ import { useL } from "@/lib/i18n/client";
 import { useInProgress } from "@/lib/useProgress";
 import type { Recording } from "@/types";
 import { usePlayer } from "../PlayerProvider";
+import { useLongPress, useRecordingMenu } from "../RecordingMenu";
 import { PauseIcon, PlayIcon } from "../icons";
 
 const STAR =
@@ -17,6 +18,8 @@ const STAR =
 export function MushafBrowser({ items }: { items: Recording[] }) {
   const { t, lang, toArabicDigits, surahName, formatDuration } = useL();
   const player = usePlayer();
+  const menu = useRecordingMenu();
+  const longPress = useLongPress();
   const versionOf = (r: Recording) => r.versionLabel ?? "المصحف المرتل";
   const versions = useMemo(() => Array.from(new Set(items.map(versionOf))), [items]);
   const [version, setVersion] = useState<string | null>(null);
@@ -90,6 +93,7 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
         )}
       </div>
 
+      {menu.node}
       <ul className="grid grid-cols-3 gap-2">
         {list.map((r, i) => {
           const current = player.current?.id === r.id;
@@ -98,7 +102,8 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
               <button
                 type="button"
                 onClick={() => (current ? player.toggle() : playFrom(i))}
-                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start ${current ? "border-gold bg-gold/10" : "border-line bg-surface"}`}
+                {...longPress(() => menu.open(r))}
+                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start select-none [-webkit-touch-callout:none] ${current ? "border-gold bg-gold/10" : "border-line bg-surface"}`}
               >
                 <span className="relative grid h-[30px] w-[30px] flex-none place-items-center">
                   <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">

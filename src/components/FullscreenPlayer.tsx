@@ -21,6 +21,8 @@ import { useCoverTint } from "@/lib/coverTint";
  */
 /** مدة الطلوع والنزول (لازم تساوي duration-[420ms] في الكلاسات) */
 const SHEET_MS = 420;
+/** السرعات اللي زرار السرعة بيلف عليها */
+const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const { t, formatDuration, toArabicDigits, recTitle, recSubtitle } = useL();
@@ -149,6 +151,8 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const pct = max ? (p.currentTime / max) * 100 : 0;
   const atEnd = p.queue.indexOf(r) >= p.queue.length - 1;
   const favorite = fav.isFavorite(r.id);
+  const upNext = p.queue[p.queueIndex + 1];
+  const upcoming = Math.max(0, p.queue.length - p.queueIndex - 1);
   const big = "flex items-center justify-center rounded-full text-text transition-colors hover:bg-fg/10 disabled:opacity-30";
   // أزرار التقديم والتأخير: بإطار ذهبي عشان تبان
   const skipBtn = "flex h-14 w-14 items-center justify-center rounded-full border border-gold/40 bg-fg/5 text-gold-soft transition-colors hover:bg-gold/10 disabled:opacity-30";
@@ -247,14 +251,14 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
 
         {/* الأزرار: المفضلة على الطرف زي أنغامي، وبعدين رجوع وتشغيل وتقديم والتالي */}
         <div dir="ltr" className="flex shrink-0 items-center justify-between">
+          {/* السرعة على الطرف (زي تطبيقات البودكاست)، والمفضلة نزلت للصف اللي تحت */}
           <button
             type="button"
-            onClick={() => fav.toggle(r.id)}
-            aria-pressed={favorite}
-            aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
-            className={`${big} h-12 w-12 ${favorite ? "text-[#E5636B]" : "text-muted"}`}
+            onClick={() => p.setRate(RATES[(RATES.indexOf(p.rate) + 1) % RATES.length] ?? 1)}
+            aria-label={t("سرعة التشغيل")}
+            className={`${big} h-12 w-12 text-sm font-bold tabular-nums ${p.rate !== 1 ? "text-gold" : "text-muted"}`}
           >
-            <HeartIcon filled={favorite} className="h-6 w-6" />
+            {toArabicDigits(p.rate)}×
           </button>
           <button type="button" onClick={() => p.skip(-10)} disabled={!max} aria-label={t("رجوع ١٠ ثواني")} className={skipBtn}>
             <SkipIcon dir={-1} />
@@ -315,7 +319,16 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </div>
-          <PlayerQueue className={tool} />
+          <button
+            type="button"
+            onClick={() => fav.toggle(r.id)}
+            aria-pressed={favorite}
+            aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
+            className={`${tool} ${favorite ? "text-[#E5636B]" : ""}`}
+          >
+            <HeartIcon filled={favorite} className="h-5 w-5" />
+            {t("المفضلة")}
+          </button>
           {act.canOffline && (
             <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} className={`${tool} ${act.saved ? "text-gold" : ""}`}>
               <DownloadIcon done={act.saved} />
@@ -323,6 +336,18 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </div>
+
+        {/* «التالي»: أول تلاوة جاية، والضغط بيفتح قايمة الاستماع كلها */}
+        {upNext && (
+          <PlayerQueue className="flex min-h-14 w-full shrink-0 items-center gap-3 rounded-2xl border border-fg/10 bg-fg/5 px-3 text-start">
+            <RecordingCover recording={upNext} sizes="40px" className="h-10 w-10 flex-none rounded-lg" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[11px] font-semibold text-gold">{t("التالي")}</span>
+              <span className="truncate text-sm font-semibold">{recTitle(upNext)}</span>
+            </span>
+            {upcoming > 1 && <span className="flex-none rounded-full bg-fg/10 px-2 py-0.5 text-xs font-semibold tabular-nums">+{toArabicDigits(upcoming - 1)}</span>}
+          </PlayerQueue>
+        )}
       </div>
     </div>
     </>,
