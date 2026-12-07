@@ -4,13 +4,15 @@ import { cache } from "react";
 import type { Recording } from "@/types";
 import { AyahFollow } from "@/components/AyahFollow";
 import { RecordingDetail } from "@/components/RecordingDetail";
+import { RecordingHeroMobile } from "@/components/RecordingHeroMobile";
+import { RecordingCover } from "@/components/RecordingCover";
 import { surahText, surahTimings, type AyahTiming, type SurahText } from "@/lib/api/quranText";
 import { RecordingList } from "@/components/RecordingList";
 import { recordings } from "@/lib/api";
 import { listRecordings, surahIndex } from "@/lib/cachedData";
 import { surahsMentioned } from "@/lib/surahIndex";
 import Link from "@/lib/i18n/nav";
-import { getCategory, type CategoryInfo } from "@/lib/categories";
+import { PRAYER_LABELS, PRAYER_LABELS_EN, getCategory, type CategoryInfo } from "@/lib/categories";
 import { siteUrl } from "@/lib/site";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
@@ -219,7 +221,13 @@ export default async function RecordingPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(recording, category, description, l) }} />
       <div aria-hidden className="pattern-stars page-pattern" />
       <div className="flex flex-col gap-14">
-        <RecordingDetail recording={recording} queue={[recording, ...more]} />
+        {/* الموبايل: رأس بخلفية من لون الغلاف و«⋯». من md وفوق: زي ما هو */}
+        <div className="md:hidden">
+          <RecordingHeroMobile recording={recording} queue={[recording, ...more]} />
+        </div>
+        <div className="hidden md:block">
+          <RecordingDetail recording={recording} queue={[recording, ...more]} />
+        </div>
         {text && (
           <AyahFollow
             recording={recording}
@@ -229,7 +237,13 @@ export default async function RecordingPage({ params }: Props) {
           />
         )}
         {(prev || next) && (
-          <nav aria-label={l.t("التنقل بين التلاوات")} className="grid gap-3 sm:grid-cols-2">
+          <nav aria-label={l.t("التنقل بين التلاوات")} className="-mt-6 grid grid-cols-2 gap-2 md:hidden">
+            <NeighborPill r={prev} dir="prev" l={l} />
+            <NeighborPill r={next} dir="next" l={l} />
+          </nav>
+        )}
+        {(prev || next) && (
+          <nav aria-label={l.t("التنقل بين التلاوات")} className="hidden gap-3 md:grid md:grid-cols-2">
             <NeighborCard r={prev} dir="prev" category={category} l={l} />
             <NeighborCard r={next} dir="next" category={category} l={l} />
           </nav>
@@ -245,7 +259,20 @@ export default async function RecordingPage({ params }: Props) {
                 {l.t("عرض الكل")}
               </Link>
             </div>
-            <RecordingList items={sameSurah} />
+            {/* الموبايل: شريط أفقي صغير. من md وفوق: القايمة */}
+            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
+              {sameSurah.map((x) => (
+                <li key={x.id} className="w-[132px] flex-none snap-start">
+                  <Link href={`/${x.category}/${x.id}`} className="flex flex-col gap-2">
+                    <RecordingCover recording={x} sizes="132px" className="aspect-square w-full rounded-2xl" />
+                    <span className="line-clamp-2 text-[13px] font-semibold leading-5">{l.recTitle(x)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
+              <RecordingList items={sameSurah} />
+            </div>
           </section>
         )}
         {more.length > 0 && (
@@ -285,3 +312,38 @@ function NeighborCard({ r, dir, category, l }: { r?: Recording; dir: "prev" | "n
     </Link>
   );
 }
+
+/** اسم قصير للتلاوة اللي قبلها/بعدها على الموبايل: «العشاء ٢٢»، «ليلة ١٥»، «سورة مريم» */
+function shortName(r: Recording, l: L): string {
+  if (r.category === "fard" && r.prayer) {
+    const name = l.en ? PRAYER_LABELS_EN[r.prayer] : PRAYER_LABELS[r.prayer];
+    return r.hijriDay ? `${name} ${l.toArabicDigits(r.hijriDay)}` : name;
+  }
+  if (r.night) return `${l.t("ليلة")} ${l.toArabicDigits(r.night)}`;
+  if (r.surah) return l.surahTitle(r.surah);
+  return l.recTitle(r);
+}
+
+/** الموبايل: «قبلها» و«بعدها» في كبسولتين صغيرين جنب بعض */
+function NeighborPill({ r, dir, l }: { r?: Recording; dir: "prev" | "next"; l: L }) {
+  if (!r) return <span />;
+  return (
+    <Link
+      href={`/${r.category}/${r.id}`}
+      className={`flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface px-3 ${dir === "next" ? "justify-end text-end" : ""}`}
+    >
+      {dir === "prev" && <Chev dir="prev" />}
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[10px] font-semibold text-gold">{dir === "prev" ? l.t("قبلها") : l.t("بعدها")}</span>
+        <span className="truncate text-[13px] font-semibold">{shortName(r, l)}</span>
+      </span>
+      {dir === "next" && <Chev dir="next" />}
+    </Link>
+  );
+}
+
+const Chev = ({ dir }: { dir: "prev" | "next" }) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={`h-4 w-4 flex-none text-muted ${dir === "prev" ? "ltr:rotate-180" : "rtl:rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
