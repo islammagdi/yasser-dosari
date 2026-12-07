@@ -1,0 +1,133 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useL } from "@/lib/i18n/client";
+import { useInProgress } from "@/lib/useProgress";
+import type { Recording } from "@/types";
+import { usePlayer } from "../PlayerProvider";
+import { PauseIcon, PlayIcon } from "../icons";
+
+const STAR =
+  "M12 1.5 14.6 5.7 19.4 4.6 18.3 9.4 22.5 12 18.3 14.6 19.4 19.4 14.6 18.3 12 22.5 9.4 18.3 4.6 19.4 5.7 14.6 1.5 12 5.7 9.4 4.6 4.6 9.4 5.7Z";
+
+/**
+ * المصحف المرتل على الموبايل: كارت «كمّل من حيث وقفت» لآخر سورة اتسمعت ومخلصتش،
+ * وبعدها شبكة السور. دوسة على سورة بتشغّل المصحف من عندها لآخره.
+ */
+export function MushafBrowser({ items }: { items: Recording[] }) {
+  const { t, lang, toArabicDigits, surahName, formatDuration } = useL();
+  const player = usePlayer();
+  const versionOf = (r: Recording) => r.versionLabel ?? "المصحف المرتل";
+  const versions = useMemo(() => Array.from(new Set(items.map(versionOf))), [items]);
+  const [version, setVersion] = useState<string | null>(null);
+  const active = versions.length > 1 ? version ?? versions[0] : null;
+  const list = useMemo(
+    () => items.filter((r) => !active || versionOf(r) === active).sort((a, b) => (a.surah ?? 999) - (b.surah ?? 999)),
+    [items, active],
+  );
+
+  // آخر سورة من المصحف اتسمعت ومخلصتش
+  const inProgress = useInProgress(30);
+  const resume = inProgress.find((e) => e.rec.category === "mushaf" && e.d > 0 && e.t < e.d - 5);
+  const resumeIdx = resume ? list.findIndex((r) => r.id === resume.rec.id) : -1;
+  const next = resumeIdx >= 0 ? list[resumeIdx + 1] : undefined;
+
+  const playFrom = (i: number, at?: number) => player.playQueue(list, i, at);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {resume && resumeIdx >= 0 && (
+        <button
+          type="button"
+          onClick={() => (player.current?.id === resume.rec.id ? player.toggle() : playFrom(resumeIdx, resume.t))}
+          className="relative flex flex-col gap-3.5 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#6A4F1C] via-[#3D2D0F] to-[#241A08] p-4 text-start text-[#F4EEE1] shadow-float"
+        >
+          <span aria-hidden className="pattern-stars absolute inset-0 opacity-10" />
+          <span className="relative flex items-center gap-3.5">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#E7CD94]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E7CD94] shadow-[0_0_0_3px_rgba(231,205,148,.25)]" />
+                {t("كمّل من حيث وقفت")}
+              </span>
+              <span className="font-display text-[34px] font-bold leading-tight">{resume.rec.surah ? (lang === "en" ? `Surah ${surahName(resume.rec.surah)}` : `سورة ${surahName(resume.rec.surah)}`) : resume.rec.title}</span>
+            </span>
+            <Ring ratio={resume.t / resume.d} playing={player.current?.id === resume.rec.id && player.isPlaying} />
+          </span>
+          <span className="relative flex flex-col gap-1.5">
+            <span dir="ltr" className="relative h-1 overflow-hidden rounded-full bg-[#F4EEE1]/20">
+              <span className="absolute inset-y-0 rounded-full bg-[#E7CD94] rtl:right-0 ltr:left-0" style={{ width: `${Math.min(100, (resume.t / resume.d) * 100)}%` }} />
+            </span>
+            <span className="flex justify-between text-[11px] tabular-nums text-[#F4EEE1]/75">
+              <span>{formatDuration(resume.t)}</span>
+              <span>{lang === "en" ? `${formatDuration(resume.d - resume.t)} left` : `باقي ${formatDuration(resume.d - resume.t)}`}</span>
+            </span>
+          </span>
+          {next?.surah && (
+            <span className="relative border-t border-[#E7CD94]/20 pt-2.5 text-xs text-[#F4EEE1]/75">
+              {lang === "en" ? "Next: " : "بعدها: "}
+              <b className="font-semibold text-[#F4EEE1]">{lang === "en" ? `Surah ${surahName(next.surah)}` : `سورة ${surahName(next.surah)}`}</b>
+            </span>
+          )}
+        </button>
+      )}
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[13px] text-muted">{lang === "en" ? `${list.length} surahs` : `${toArabicDigits(list.length)} سورة`}</span>
+        {versions.length > 1 && (
+          <span role="group" aria-label={t("النسخة")} className="flex overflow-hidden rounded-full border border-line text-xs font-semibold">
+            {versions.map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVersion(v)}
+                aria-pressed={v === active}
+                className={`px-3 py-1.5 ${v === active ? "bg-accent text-[#fff] dark:text-accent-ink" : ""}`}
+              >
+                {t(v)}
+              </button>
+            ))}
+          </span>
+        )}
+      </div>
+
+      <ul className="grid grid-cols-3 gap-2">
+        {list.map((r, i) => {
+          const current = player.current?.id === r.id;
+          return (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => (current ? player.toggle() : playFrom(i))}
+                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start ${current ? "border-gold bg-gold/10" : "border-line bg-surface"}`}
+              >
+                <span className="relative grid h-[30px] w-[30px] flex-none place-items-center">
+                  <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">
+                    <path d={STAR} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" strokeOpacity=".75" />
+                  </svg>
+                  <span className="relative text-[10px] font-bold text-gold-soft">{r.surah ? toArabicDigits(r.surah) : ""}</span>
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{r.surah ? surahName(r.surah) : r.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Ring({ ratio, playing }: { ratio: number; playing: boolean }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative grid h-16 w-16 flex-none place-items-center">
+      <svg aria-hidden viewBox="0 0 64 64" className="absolute inset-0 h-full w-full -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(244,238,225,.18)" strokeWidth="3" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#E7CD94" strokeWidth="3" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, ratio))} />
+      </svg>
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#E7CD94] text-[#2A1E08]">
+        {playing ? <PauseIcon className="h-[18px] w-[18px]" /> : <PlayIcon className="h-[18px] w-[18px]" />}
+      </span>
+    </span>
+  );
+}

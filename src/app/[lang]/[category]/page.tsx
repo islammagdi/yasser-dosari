@@ -7,6 +7,9 @@ import { recordings } from "@/lib/api";
 import { CATEGORIES, getCategory } from "@/lib/categories";
 import { CategoryChips } from "@/components/CategoryChips";
 import { FardBrowser } from "@/components/FardBrowser";
+import { ListBrowser } from "@/components/rec/ListBrowser";
+import { MushafBrowser } from "@/components/rec/MushafBrowser";
+import { TaraweehBrowser } from "@/components/rec/TaraweehBrowser";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
 interface Props {
@@ -59,18 +62,23 @@ export default async function CategoryPage({ params }: Props) {
     <>
       <div aria-hidden className="pattern-stars page-pattern" />
       <CategoryChips active={category.slug} />
-      {category.slug === "fard" ? (
-        <>
-          {/* الموبايل: شهر شهر وفترات الإمامة. الديسكتوب: القايمة زي ما هي */}
-          <div className="xl:hidden">
-            <h1 className="sr-only">{t(category.title)}</h1>
-            <FardBrowser items={items} years={years} />
+      {/* الموبايل والتابلت: شكل التطبيق لكل قسم. الديسكتوب: القايمة زي ما هي */}
+      <div className="xl:hidden">
+        <h1 className="sr-only">{t(category.title)}</h1>
+        {category.slug === "fard" ? (
+          <FardBrowser items={items} years={years} />
+        ) : category.slug === "taraweeh" ? (
+          <TaraweehBrowser items={items} years={years} />
+        ) : category.slug === "mushaf" ? (
+          <div className="flex flex-col gap-4">
+            <WirdCard items={items} />
+            <MushafBrowser items={items} />
           </div>
-          <div className="hidden xl:block">{list}</div>
-        </>
-      ) : (
-        list
-      )}
+        ) : (
+          <ListBrowser items={items} kind={category.slug} />
+        )}
+      </div>
+      <div className="hidden xl:block">{list}</div>
     </>
   );
 }
