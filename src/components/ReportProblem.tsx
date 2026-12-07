@@ -35,7 +35,20 @@ type State = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind:
  * «بلّغ عن مشكلة» في صفحة التلاوة: لوحة بأسباب جاهزة وخانة تفاصيل اختيارية.
  * position: الثانية اللي الزائر واقف عندها دلوقتي، بتتبعت مع البلاغ لو وافق.
  */
-export function ReportProblem({ id, category, position }: { id: string; category: string; position: () => number }) {
+/** buttonClassName + children: شكل تاني للزرار (صف في قايمة الخيارات على الموبايل) */
+export function ReportProblem({
+  id,
+  category,
+  position,
+  buttonClassName,
+  children,
+}: {
+  id: string;
+  category: string;
+  position: () => number;
+  buttonClassName?: string;
+  children?: React.ReactNode;
+}) {
   const { t, formatDuration, en } = useL();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
@@ -116,12 +129,19 @@ export function ReportProblem({ id, category, position }: { id: string; category
         type="button"
         onClick={show}
         disabled={done}
-        className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted underline-offset-4 transition-colors hover:text-text hover:underline disabled:no-underline disabled:opacity-70"
+        className={
+          buttonClassName ??
+          "inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted underline-offset-4 transition-colors hover:text-text hover:underline disabled:no-underline disabled:opacity-70"
+        }
       >
-        <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
-        </svg>
-        {done ? t("وصلنا بلاغك عن التلاوة دي، شكرًا") : t("بلّغ عن مشكلة في التلاوة")}
+        {children ?? (
+          <>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+            </svg>
+            {done ? t("وصلنا بلاغك عن التلاوة دي، شكرًا") : t("بلّغ عن مشكلة في التلاوة")}
+          </>
+        )}
       </button>
 
       {open && (

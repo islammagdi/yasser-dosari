@@ -11,18 +11,19 @@ import { usePlaylists } from "@/lib/usePlaylists";
 import { track } from "@/lib/stats/track";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
-import { SaveOffline } from "./SaveOffline";
+import { usePlayerActions } from "./PlayerMore";
 import { ReportProblem } from "./ReportProblem";
 
 /**
  * قايمة خيارات التلاوة (موبايل): نفسها في «⋯» في صفحة التلاوة، وفي الضغطة الطويلة على أي تلاوة في القوايم.
- * شغّلها بعد اللي شغّال، أضف لقايمة، صفحة التلاوة، سور التلاوة، انسخ الرابط، الحفظ بدون نت، والإبلاغ.
+ * زي التصميم: شغّلها بعد اللي شغّال، أضف لقايمة، روح للسورة في المصحف، انسخ اللينك، احفظها بدون نت، وبلّغ (بالأحمر).
  */
 export function RecordingMenu({
   recording: r,
   onClose,
   onPage = false,
   position,
+  startOnLists = false,
 }: {
   recording: Recording;
   onClose: () => void;
@@ -30,12 +31,15 @@ export function RecordingMenu({
   onPage?: boolean;
   /** الدقيقة للإبلاغ عن مشكلة */
   position?: () => number;
+  /** تفتح على «إضافة لقايمة» على طول (زرار «لقايمة» في صفحة التلاوة) */
+  startOnLists?: boolean;
 }) {
-  const { t, en, recTitle, recSubtitle, surahName } = useL();
+  const { t, en, recTitle, recSubtitle, surahName, formatDuration, toArabicDigits } = useL();
+  const act = usePlayerActions(r);
   const p = usePlayer();
   const pl = usePlaylists();
   const titleId = useId();
-  const [view, setView] = useState<"main" | "lists">("main");
+  const [view, setView] = useState<"main" | "lists">(startOnLists ? "lists" : "main");
   const [note, setNote] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
 
@@ -70,12 +74,12 @@ export function RecordingMenu({
   const surahs = r.category === "mushaf" ? [] : surahsMentioned(r);
   const inLists = pl.lists.filter((l) => l.items.some((x) => x.id === r.id)).length;
 
-  const row = "flex min-h-[52px] w-full items-center gap-3.5 text-start text-[15px] font-semibold";
+  const row = "flex h-[54px] w-full items-center gap-3.5 px-1 text-start text-[15px] font-semibold leading-[21px]";
   const ico = "grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-gold";
 
   return createPortal(
     <>
-      <div aria-hidden onClick={onClose} className="fixed inset-0 z-[70] bg-black/50" />
+      <div aria-hidden onClick={onClose} className="fixed inset-0 z-[70] bg-[rgba(8,14,11,.55)]" />
       <div
         role="dialog"
         aria-modal="true"
@@ -84,12 +88,14 @@ export function RecordingMenu({
       >
         <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 flex-none rounded-full bg-fg/15" />
         <div className="mb-1.5 flex items-center gap-3 border-b border-line pb-3.5">
-          <RecordingCover recording={r} className="h-12 w-12 flex-none rounded-xl" />
+          <RecordingCover recording={r} className="h-[52px] w-[52px] flex-none rounded-xl" />
           <span className="flex min-w-0 flex-col">
-            <h2 id={titleId} className="line-clamp-2 text-[15px] font-bold">
+            <h2 id={titleId} className="line-clamp-2 text-[15px] font-bold leading-[21px]">
               {recTitle(r)}
             </h2>
-            {recSubtitle(r) && <span className="truncate text-xs text-muted">{recSubtitle(r)}</span>}
+            {(recSubtitle(r) || r.durationSec) && (
+              <span className="truncate text-xs leading-4 text-muted">{[recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ")}</span>
+            )}
           </span>
         </div>
 
@@ -116,37 +122,49 @@ export function RecordingMenu({
               <span className={ico}>
                 <ListIcon />
               </span>
-              <span className="flex-1">{t("إضافة لقايمة تشغيل")}</span>
+              <span className="flex-1">{t("أضف لقايمة")}</span>
               {inLists > 0 && <span className="text-xs text-gold">✓</span>}
             </button>
-            {!onPage && (
-              <Link href={`/${r.category}/${r.id}`} onClick={onClose} className={row}>
-                <span className={ico}>
-                  <OpenIcon />
-                </span>
-                {t("صفحة التلاوة")}
-              </Link>
-            )}
             {surahs.map((n) => (
-              <Link key={n} href={`/surah/${n}`} onClick={onClose} className={row}>
+              <Link key={n} href={`/quran/${n}`} onClick={onClose} className={row}>
                 <span className={ico}>
                   <BookIcon />
                 </span>
-                {en ? `All recitations of Surah ${surahName(n)}` : `كل تلاوات سورة ${surahName(n)}`}
+                {en ? `Go to Surah ${surahName(n)} in the Mushaf` : `روح لسورة ${surahName(n)} في المصحف`}
               </Link>
             ))}
             <button type="button" onClick={copy} className={row}>
               <span className={ico}>
                 <LinkIcon />
               </span>
-              {t("انسخ الرابط")}
+              {t("انسخ اللينك")}
             </button>
-            <div className="py-2">
-              <SaveOffline recording={r} />
-            </div>
-            <div className="py-1">
-              <ReportProblem id={r.id} category={r.category} position={position ?? (() => (isCurrent ? p.currentTime : 0))} />
-            </div>
+            {act.canOffline && (
+              <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} className={row}>
+                <span className={ico}>
+                  <DownIcon done={act.saved} />
+                </span>
+                <span className="flex-1">
+                  {act.saving !== null
+                    ? `${toArabicDigits(Math.round(act.saving))}${t("٪")}`
+                    : act.saved
+                      ? t("محفوظة بدون نت (دوس للمسح)")
+                      : t("احفظها بدون نت")}
+                </span>
+              </button>
+            )}
+            {act.note && <p className="px-1 text-sm text-gold-soft">{act.note}</p>}
+            <ReportProblem
+              id={r.id}
+              category={r.category}
+              position={position ?? (() => (isCurrent ? p.currentTime : 0))}
+              buttonClassName={`${row} text-[#B4452F] disabled:opacity-60`}
+            >
+              <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-[#B4452F]">
+                <FlagIcon />
+              </span>
+              {t("بلّغ عن مشكلة في الصوت")}
+            </ReportProblem>
           </>
         ) : (
           <div className="flex flex-col gap-1">
@@ -255,9 +273,15 @@ const ListIcon = () => (
     <path d="M4 6h11M4 11h11M4 16h7M17 14v6M14 17h6" />
   </svg>
 );
-const OpenIcon = () => (
+const DownIcon = ({ done }: { done: boolean }) => (
   <svg {...svg} className="h-5 w-5">
-    <path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    <circle cx="12" cy="12" r="9" />
+    {done ? <path d="m8 12.5 3 3 5-6" /> : <path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" />}
+  </svg>
+);
+const FlagIcon = () => (
+  <svg {...svg} className="h-5 w-5">
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
   </svg>
 );
 const BookIcon = () => (

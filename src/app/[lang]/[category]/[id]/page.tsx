@@ -6,6 +6,7 @@ import { AyahFollow } from "@/components/AyahFollow";
 import { RecordingDetail } from "@/components/RecordingDetail";
 import { RecordingHeroMobile } from "@/components/RecordingHeroMobile";
 import { RecordingCover } from "@/components/RecordingCover";
+import { PlayIcon } from "@/components/icons";
 import { surahText, surahTimings, type AyahTiming, type SurahText } from "@/lib/api/quranText";
 import { RecordingList } from "@/components/RecordingList";
 import { recordings } from "@/lib/api";
@@ -195,9 +196,10 @@ export default async function RecordingPage({ params }: Props) {
   // تلاوات تانية لنفس السورة من كل الأقسام (أول سورة في التلاوة)، الأحدث الأول
   const surahs = recording.category === "mushaf" ? [] : surahsMentioned(recording);
   const firstSurah = surahs[0];
+  const surahAll = firstSurah ? ((await surahIndex()).get(firstSurah) ?? []).filter((x) => x.id !== recording.id) : [];
   const sameSurah = firstSurah
-    ? ((await surahIndex()).get(firstSurah) ?? [])
-        .filter((x) => x.id !== recording.id && !more.some((m) => m.id === x.id))
+    ? surahAll
+        .filter((x) => !more.some((m) => m.id === x.id))
         .sort((a, b) => Number(a.category === "mushaf") - Number(b.category === "mushaf") || compareTime(b, a))
         .slice(0, 6)
     : [];
@@ -220,7 +222,7 @@ export default async function RecordingPage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(recording, category, description, l) }} />
       <div aria-hidden className="pattern-stars page-pattern" />
-      <div className="flex flex-col gap-14">
+      <div className="flex flex-col gap-[22px] md:gap-14">
         {/* الموبايل: رأس بخلفية من لون الغلاف و«⋯». من md وفوق: زي ما هو */}
         <div className="md:hidden">
           <RecordingHeroMobile recording={recording} queue={[recording, ...more]} />
@@ -237,7 +239,7 @@ export default async function RecordingPage({ params }: Props) {
           />
         )}
         {(prev || next) && (
-          <nav aria-label={l.t("التنقل بين التلاوات")} className="-mt-6 grid grid-cols-2 gap-2 md:hidden">
+          <nav aria-label={l.t("التنقل بين التلاوات")} className="grid grid-cols-2 gap-2 md:hidden">
             <NeighborPill r={prev} dir="prev" l={l} />
             <NeighborPill r={next} dir="next" l={l} />
           </nav>
@@ -249,8 +251,17 @@ export default async function RecordingPage({ params }: Props) {
           </nav>
         )}
         {sameSurah.length > 0 && (
-          <section aria-labelledby="same-surah-title" className="flex flex-col gap-4">
-            <div className="flex items-center gap-4 px-1">
+          <section aria-labelledby="same-surah-title" className="flex flex-col gap-1 md:gap-4">
+            {/* الموبايل: «يونس في صلوات تانية» وعدد تلاواتها */}
+            <div className="flex items-baseline justify-between md:hidden">
+              <h2 className="text-[19px] font-bold leading-[26px]">
+                {l.en ? `${l.surahName(firstSurah)} in other prayers` : `${l.surahName(firstSurah)} في صلوات تانية`}
+              </h2>
+              <Link href={`/surah/${firstSurah}`} className="text-[13px] font-semibold text-gold-soft">
+                {l.recitationsLabel(surahAll.length)}
+              </Link>
+            </div>
+            <div className="hidden items-center gap-4 px-1 md:flex">
               <h2 id="same-surah-title" className="font-display text-2xl font-bold text-gold-soft">
                 {l.t("تلاوات أخرى لـ{x}", { x: l.surahTitle(firstSurah) })}
               </h2>
@@ -259,13 +270,19 @@ export default async function RecordingPage({ params }: Props) {
                 {l.t("عرض الكل")}
               </Link>
             </div>
-            {/* الموبايل: شريط أفقي صغير. من md وفوق: القايمة */}
-            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
+            {/* الموبايل: صفوف صغيرة زي التصميم. من md وفوق: القايمة */}
+            <ul className="flex flex-col md:hidden">
               {sameSurah.map((x) => (
-                <li key={x.id} className="w-[132px] flex-none snap-start">
-                  <Link href={`/${x.category}/${x.id}`} className="flex flex-col gap-2">
-                    <RecordingCover recording={x} sizes="132px" className="aspect-square w-full rounded-2xl" />
-                    <span className="line-clamp-2 text-[13px] font-semibold leading-5">{l.recTitle(x)}</span>
+                <li key={x.id}>
+                  <Link href={`/${x.category}/${x.id}`} className="flex items-center gap-3 py-2">
+                    <RecordingCover recording={x} sizes="48px" className="h-12 w-12 flex-none rounded-xl" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold leading-5">{l.recTitle(x)}</span>
+                      <span className="truncate text-xs text-muted">{[l.recSubtitle(x), l.formatDuration(x.durationSec)].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span aria-hidden className="grid h-9 w-9 flex-none place-items-center rounded-full border border-line-strong">
+                      <PlayIcon className="h-[13px] w-[13px]" />
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -276,7 +293,7 @@ export default async function RecordingPage({ params }: Props) {
           </section>
         )}
         {more.length > 0 && (
-          <section aria-labelledby="more-title" className="flex flex-col gap-4">
+          <section aria-labelledby="more-title" className="hidden flex-col gap-4 md:flex">
             <div className="flex items-center gap-4 px-1">
               <h2 id="more-title" className="font-display text-2xl font-bold text-gold-soft">
                 {l.t("من {x} أيضًا", { x: l.t(category.title) })}
@@ -330,12 +347,12 @@ function NeighborPill({ r, dir, l }: { r?: Recording; dir: "prev" | "next"; l: L
   return (
     <Link
       href={`/${r.category}/${r.id}`}
-      className={`flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface px-3 ${dir === "next" ? "justify-end text-end" : ""}`}
+      className={`flex h-14 items-center gap-2 rounded-2xl border border-line bg-surface px-3 ${dir === "next" ? "justify-end text-end" : ""}`}
     >
       {dir === "prev" && <Chev dir="prev" />}
-      <span className="flex min-w-0 flex-col">
-        <span className="text-[10px] font-semibold text-gold">{dir === "prev" ? l.t("قبلها") : l.t("بعدها")}</span>
-        <span className="truncate text-[13px] font-semibold">{shortName(r, l)}</span>
+      <span className={`flex min-w-0 flex-col ${dir === "next" ? "items-end" : ""}`}>
+        <span className="text-[10px] leading-[13px] text-muted">{dir === "prev" ? l.t("قبلها") : l.t("بعدها")}</span>
+        <span className="truncate text-sm font-semibold leading-[19px]">{shortName(r, l)}</span>
       </span>
       {dir === "next" && <Chev dir="next" />}
     </Link>
@@ -343,7 +360,7 @@ function NeighborPill({ r, dir, l }: { r?: Recording; dir: "prev" | "next"; l: L
 }
 
 const Chev = ({ dir }: { dir: "prev" | "next" }) => (
-  <svg aria-hidden viewBox="0 0 24 24" className={`h-4 w-4 flex-none text-muted ${dir === "prev" ? "ltr:rotate-180" : "rtl:rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg aria-hidden viewBox="0 0 24 24" className={`h-[18px] w-[18px] flex-none text-gold ${dir === "prev" ? "ltr:rotate-180" : "rtl:rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
     <path d="m9 6 6 6-6 6" />
   </svg>
 );

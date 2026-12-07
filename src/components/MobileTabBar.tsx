@@ -32,36 +32,32 @@ export function MobileTabBar() {
     { key: "library", label: "مكتبتي", icon: <LibraryIcon />, href: "/library", active: LIBRARY_PATHS.some(under) },
   ];
 
-  // فوق الفيديو في المقتطفات: غامق وشفاف زي ريلز
-  const barTone = onClips ? "bg-black/55 text-white/75 backdrop-blur-md border-white/10" : "glass text-muted border-fg/10";
+  // فوق الفيديو في المقتطفات: غامق زي ريلز. غير كده: لون الصفحة وخط رفيع فوق (زي التصميم)
+  const barTone = onClips ? "bg-[#0B1310] border-white/[0.08]" : "bg-ink border-line";
 
   return (
     <nav
       aria-label={t("التنقل الرئيسي")}
       className={`fixed inset-x-0 bottom-0 z-[48] border-t pb-[env(safe-area-inset-bottom)] xl:hidden ${barTone}`}
     >
-      <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+      <ul className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-1">
         {tabs.map((tab) => (
           <li key={tab.key}>
             <Link
               href={tab.href}
               aria-current={tab.active ? "page" : undefined}
-              className="flex h-16 w-full flex-col items-center justify-center gap-0.5 transition-colors"
+              className={`flex w-full flex-col items-center gap-[3px] py-1 text-[11px] leading-[14px] transition-colors ${
+                tab.active ? (onClips ? "font-bold text-white" : "font-bold text-gold-soft") : onClips ? "text-white/60" : "text-muted"
+              }`}
             >
-              <span
-                className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors sm:w-14 ${
-                  tab.active ? (onClips ? "bg-white/20 text-white" : "bg-accent text-[#fff] dark:text-accent-ink") : ""
-                }`}
-              >
+              <span className="relative" data-on={tab.active || undefined}>
                 {tab.icon}
                 {/* الإذاعة بقت في «مكتبتي»: نقطة حمرا على التاب وهي شغّالة */}
                 {tab.key === "library" && radioOnAir && (
-                  <span aria-hidden className="absolute end-1.5 top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-raised motion-reduce:animate-none" />
+                  <span aria-hidden className="absolute -end-1 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-ink motion-reduce:animate-none" />
                 )}
               </span>
-              <span className={`whitespace-nowrap text-[11px] leading-4 ${tab.active ? (onClips ? "font-semibold text-white" : "font-semibold text-text") : ""}`}>
-                {t(tab.label)}
-              </span>
+              <span className="whitespace-nowrap">{t(tab.label)}</span>
             </Link>
           </li>
         ))}
@@ -70,35 +66,44 @@ export function MobileTabBar() {
   );
 }
 
-const ico = { "aria-hidden": true, viewBox: "0 0 24 24", className: "h-[22px] w-[22px]", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+/* الأيقونات زي التصميم: خط ١٫٧، والتاب المختار ٢ */
+const ico = {
+  "aria-hidden": true,
+  viewBox: "0 0 24 24",
+  className: "h-[22px] w-[22px] [stroke-width:1.7] [[data-on]>&]:[stroke-width:2]",
+  fill: "none",
+  stroke: "currentColor",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
 
 const HomeIcon = () => (
   <svg {...ico}>
-    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
   </svg>
 );
 const HeadphonesIcon = () => (
   <svg {...ico}>
-    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
-    <rect x="3.5" y="14" width="4" height="6" rx="1.5" />
-    <rect x="16.5" y="14" width="4" height="6" rx="1.5" />
+    <path d="M9 18V5l11-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="17" cy="16" r="3" />
   </svg>
 );
 const ReelIcon = () => (
   <svg {...ico}>
-    <rect x="5" y="3" width="14" height="18" rx="3" />
-    <path d="M10.5 9.5v5l4-2.5z" fill="currentColor" />
+    <rect x="6" y="3" width="12" height="18" rx="3" />
+    <path d="m10.5 9.5 4 2.5-4 2.5z" />
   </svg>
 );
 const BookIcon = () => (
   <svg {...ico}>
-    <path d="M12 6.5C10.2 5 7.6 4.5 4 4.8v13.4c3.6-.3 6.2.2 8 1.8 1.8-1.6 4.4-2.1 8-1.8V4.8c-3.6-.3-6.2.2-8 1.7z" />
-    <path d="M12 6.5V20" />
+    <path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z" />
+    <path d="M12 6.5v13" />
   </svg>
 );
 const LibraryIcon = () => (
   <svg {...ico}>
-    <path d="M5 4v16M10 4v16" />
-    <path d="m14.5 4.6 5 14.8" />
+    <path d="M4 4v16M9 4v16" />
+    <path d="m13.5 4.5 5.5 15" />
   </svg>
 );

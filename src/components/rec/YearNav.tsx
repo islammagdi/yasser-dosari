@@ -15,7 +15,7 @@ export function YearNav({ years, year, onYear, title, sub }: { years: number[]; 
         <Arrow dir="prev" />
       </button>
       <div className="flex flex-col items-center">
-        <span className="font-display text-[26px] font-bold leading-9 text-gold-soft">{title}</span>
+        <span className="whitespace-nowrap font-ruqaa text-[26px] font-bold leading-[1.25] text-gold-soft">{title}</span>
         <span className="text-xs text-muted">{sub}</span>
       </div>
       <button type="button" onClick={() => newer != null && onYear(newer)} disabled={newer == null} aria-label={t("السنة اللي بعدها")} className={btn}>

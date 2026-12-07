@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useL } from "@/lib/i18n/client";
 import { newestAdded } from "@/lib/sort";
 import type { LectureType, Recording } from "@/types";
@@ -13,21 +14,52 @@ const NEW_DAYS = 14;
 
 /**
  * الخطب والدروس، والنادرة على الموبايل: الأحدث فوق.
- * - الخطب والدروس: كبسولات «الكل / خطب / دروس».
+ * - الخطب والدروس: كبسولتين منفصلين فوق (الخطب / الدروس) زي التصميم، والنوع من الرابط.
  * - النادرة: آخر تلاوة اتضافت في كارت كبير، والباقي صفوف عادية (مفيش تصنيفات).
  */
-export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectures" | "rare" }) {
+export function ListBrowser(props: { items: Recording[]; kind: "lectures" | "rare" }) {
+  if (props.kind === "rare") return <List {...props} type={null} />;
+  // الخطب والدروس: النوع من الرابط (?type=khutbah أو lesson)، والكبسولات اللي فوق هي اللي بتغيّره
+  return (
+    <Suspense fallback={<List {...props} type="khutbah" />}>
+      <WithType {...props} />
+    </Suspense>
+  );
+}
+
+function WithType(props: { items: Recording[]; kind: "lectures" | "rare" }) {
+  const v = useSearchParams()?.get("type");
+  return <List {...props} type={v === "lesson" ? "lesson" : "khutbah"} />;
+}
+
+function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "rare"; type: LectureType | null }) {
   const { t, lang, toArabicDigits, recTitle, recSubtitle, formatDuration, formatDate } = useL();
   const player = usePlayer();
   const menu = useRecordingMenu();
   const longPress = useLongPress();
-  const [type, setType] = useState<LectureType | null>(null);
   const sorted = useMemo(() => newestAdded(items), [items]);
-  const types = useMemo(() => Array.from(new Set(items.map((r) => r.lectureType).filter(Boolean))) as LectureType[], [items]);
-  const list = useMemo(() => (type ? sorted.filter((r) => r.lectureType === type) : sorted), [sorted, type]);
+  // الخطب: أي حاجة مش درس (القديمة اللي من غير نوع بتتحسب خطب)
+  const list = useMemo(
+    () => (type === "lesson" ? sorted.filter((r) => r.lectureType === "lesson") : type ? sorted.filter((r) => r.lectureType !== "lesson") : sorted),
+    [sorted, type],
+  );
+
+  // الخطب: بالسنة الهجرية زي التصميم (أحدث سنة مختارة)
+  const khutbahYears = useMemo(() => {
+    if (type !== "khutbah") return [];
+    const m = new Map<number, number>();
+    for (const r of list) {
+      const y = hijriYear(r.date);
+      if (y) m.set(y, (m.get(y) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[0] - a[0]);
+  }, [list, type]);
+  const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const activeYear = khutbahYears.some(([y]) => y === pickedYear) ? pickedYear : (khutbahYears[0]?.[0] ?? null);
+  const shownList = useMemo(() => (activeYear ? list.filter((r) => hijriYear(r.date) === activeYear) : list), [list, activeYear]);
 
   const featured = kind === "rare" ? list[0] : undefined;
-  const rows = featured ? list.slice(1) : list;
+  const rows = featured ? list.slice(1) : shownList;
   const now = Date.now();
   const isNew = (r: Recording) => !!r.addedAt && now - new Date(r.addedAt).getTime() < NEW_DAYS * 864e5;
 
@@ -40,26 +72,31 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
 
   return (
     <div className="flex flex-col gap-4">
-      {kind === "lectures" && types.length > 1 && (
-        <div role="group" aria-label={t("النوع")} className="flex gap-2">
-          {([null, ...types] as (LectureType | null)[]).map((v) => {
-            const on = v === type;
+      {khutbahYears.length > 1 && (
+        <div role="group" aria-label={t("السنة")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {khutbahYears.map(([y, n]) => {
+            const on = y === activeYear;
             return (
               <button
-                key={v ?? "all"}
+                key={y}
                 type="button"
-                onClick={() => setType(v)}
+                onClick={() => setPickedYear(y)}
                 aria-pressed={on}
-                className={`h-9 rounded-full px-4 text-[13px] font-semibold ${on ? "bg-text text-ink" : "border border-line"}`}
+                className={`flex h-[54px] w-[76px] flex-none flex-col items-center justify-center gap-px rounded-2xl ${on ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-surface"}`}
               >
-                {v === null ? t("الكل") : v === "khutbah" ? t("خطبة جمعة") : t("درس ديني")}
+                <b className="text-[15px] leading-[19px]">{lang === "en" ? y : toArabicDigits(y)}</b>
+                <span className="text-[10px] leading-[13px] opacity-75">{lang === "en" ? `${n} ${n === 1 ? "khutbah" : "khutbahs"}` : `${toArabicDigits(n)} ${n >= 3 && n <= 10 ? "خطب" : "خطبة"}`}</span>
               </button>
             );
           })}
         </div>
       )}
-
-      {kind === "rare" && <span className="text-[13px] text-muted">{countLabel}</span>}
+      {kind === "rare" && (
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] text-muted">{countLabel}</span>
+          <span className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold">{t("الأحدث")}</span>
+        </div>
+      )}
 
       {featured && (
         <button
@@ -70,7 +107,7 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
         >
           <span aria-hidden className="pattern-stars absolute inset-0 opacity-10" />
           <span className="relative text-[11px] font-semibold text-[#E7CD94]">{t("أُضيفت حديثًا")}</span>
-          <span className="relative font-display text-[30px] font-bold leading-tight">{recTitle(featured)}</span>
+          <span className="relative font-ruqaa text-[32px] font-bold leading-[1.2]">{recTitle(featured)}</span>
           {recSubtitle(featured) && <span className="relative line-clamp-1 text-xs text-[#F4EEE1]/75">{recSubtitle(featured)}</span>}
           <span className="absolute bottom-[18px] end-[18px] grid h-[52px] w-[52px] place-items-center rounded-full bg-[#E7CD94] text-[#2A0E18]">
             {player.current?.id === featured.id && player.isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
@@ -86,11 +123,24 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
           const i = list.indexOf(r);
           const current = player.current?.id === r.id;
           const playing = current && player.isPlaying;
-          const meta = [kind === "lectures" && r.date ? formatDate(r.date) : recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ");
+          const khutbah = type === "khutbah";
+          const meta = khutbah
+            ? [t("خطبة الجمعة"), formatDuration(r.durationSec)].filter(Boolean).join(" · ")
+            : [kind === "lectures" && r.date ? formatDate(r.date) : recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ");
+          const hijri = khutbah ? hijriParts(r.date, lang) : null;
           return (
             <li key={r.id} className="border-b border-line last:border-0">
               <button type="button" onClick={() => play(i)} {...longPress(() => menu.open(r))} className="flex w-full items-center gap-3 py-2.5 text-start select-none [-webkit-touch-callout:none]">
-                <RecordingCover recording={r} className="h-14 w-14 flex-none rounded-[14px]" />
+                {hijri ? (
+                  // الخطب: التاريخ هو الغلاف (اليوم بالرقعة والشهر بالدهبي)
+                  <span className="relative flex h-[60px] w-[60px] flex-none flex-col items-center justify-center overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1F4258] to-[#0E2130] shadow-float">
+                    <span aria-hidden className="pattern-stars absolute inset-0 opacity-20" />
+                    <b className="relative font-ruqaa text-[22px] leading-[1.1] text-[#F4EEE1]">{hijri.day}</b>
+                    <span className="relative whitespace-nowrap text-[9px] font-semibold leading-3 text-[#E7CD94]">{hijri.month}</span>
+                  </span>
+                ) : (
+                  <RecordingCover recording={r} className="h-14 w-14 flex-none rounded-[14px]" />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-1.5">
                     <span className={`truncate text-[15px] font-bold leading-6 ${current ? "text-gold-soft" : ""}`}>{recTitle(r)}</span>
@@ -108,4 +158,33 @@ export function ListBrowser({ items, kind }: { items: Recording[]; kind: "lectur
       </ul>
     </div>
   );
+}
+
+/** اليوم والشهر الهجري من التاريخ الميلادي (تقويم أم القرى): «٢٥» و«جمادى الآخرة» */
+function hijriParts(iso: string | undefined, lang: string): { day: string; month: string } | null {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat(lang === "en" ? "en-u-ca-islamic-umalqura" : "ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", timeZone: "UTC" }).formatToParts(d);
+    const day = parts.find((p) => p.type === "day")?.value ?? "";
+    const month = parts.find((p) => p.type === "month")?.value ?? "";
+    return day ? { day, month } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** السنة الهجرية من التاريخ الميلادي */
+function hijriYear(iso: string | undefined): number | null {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const y = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric", timeZone: "UTC" }).formatToParts(d).find((p) => p.type === "year")?.value;
+    const n = y ? parseInt(y, 10) : NaN;
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
 }

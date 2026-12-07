@@ -7,7 +7,8 @@ import type { Recording } from "@/types";
 import { getCategory } from "@/lib/playerLabels";
 import { canSaveOffline, removeOffline, saveOffline, useOffline } from "@/lib/offline";
 import { usePlaylists } from "@/lib/usePlaylists";
-import { usePlayer } from "./PlayerProvider";
+import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
+import { ReportProblem } from "./ReportProblem";
 import { RecordingCover } from "./RecordingCover";
 
 /** المشاركة والتحميل من غير نت: مشتركين بين المشغّل الكبير وشريط الديسكتوب */
@@ -102,12 +103,13 @@ export function PlayerMenu({
   onNavigate?: () => void;
   className?: string;
 }) {
-  const { t, recTitle, recSubtitle, toArabicDigits } = useL();
+  const { t, recTitle, toArabicDigits, formatDuration, en } = useL();
   const p = usePlayer();
   const pl = usePlaylists();
   const r = p.current;
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"main" | "playlists">("main");
+  const [view, setView] = useState<"main" | "playlists" | "sleep">("main");
+  const [copied, setCopied] = useState(false);
   const [newName, setNewName] = useState("");
   const box = useRef<HTMLDivElement>(null);
 
@@ -133,6 +135,9 @@ export function PlayerMenu({
     onNavigate?.();
   };
   const row = "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[15px] transition-colors hover:bg-fg/5";
+  // الموبايل (sheet): صفوف التصميم ٥٤px بأيقونة في مربع
+  const srow = "flex h-[54px] w-full items-center gap-3.5 px-1 text-start text-[15px] font-semibold leading-[21px]";
+  const sico = "grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-gold";
   const inLists = pl.lists.filter((l) => l.items.some((x) => x.id === r.id)).length;
 
   const panel = (
@@ -140,29 +145,132 @@ export function PlayerMenu({
       role="menu"
       className={
         variant === "sheet"
-          ? "fixed inset-x-0 bottom-0 z-[70] max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-fg/10 bg-raised p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-float"
+          ? "fixed inset-x-0 bottom-0 z-[70] max-h-[85dvh] overflow-y-auto rounded-t-[28px] bg-raised px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-2.5 text-text shadow-float"
           : "absolute bottom-full end-0 z-50 mb-3 max-h-[70vh] w-72 overflow-y-auto rounded-2xl border border-fg/10 bg-raised p-2 shadow-float"
       }
     >
       {variant === "sheet" && (
-        <div className="mb-2 flex items-center gap-3 border-b border-fg/10 px-2 pb-3">
-          <RecordingCover recording={r} sizes="56px" className="h-14 w-14 shrink-0 rounded-xl" />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate font-semibold">{recTitle(r)}</span>
-            {recSubtitle(r) && <span className="truncate text-sm text-muted">{recSubtitle(r)}</span>}
+        <>
+          <span aria-hidden className="mx-auto mb-3.5 block h-[5px] w-10 rounded-full bg-fg/15" />
+          <div className="mb-1.5 flex items-center gap-3 border-b border-line pb-3.5">
+            <RecordingCover recording={r} sizes="52px" className="h-[52px] w-[52px] shrink-0 rounded-xl" />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-[15px] font-bold leading-[21px]">{recTitle(r)}</span>
+              <span className="truncate text-xs leading-4 text-muted">
+                {p.isPlaying ? t("بتسمع دلوقتي") : t("متوقفة")} · {formatDuration(p.currentTime) || t("٠:٠٠")} {t("من")} {formatDuration(p.duration) || t("٠:٠٠")}
+              </span>
+            </div>
           </div>
+        </>
+      )}
+
+      {view === "main" && variant === "sheet" && (
+        <>
+          <Link href={`/${r.category}/${r.id}`} role="menuitem" onClick={go} className={srow}>
+            <span className={sico}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+              </svg>
+            </span>
+            {t("افتح صفحة التلاوة")}
+          </Link>
+          <button type="button" role="menuitem" onClick={() => setView("playlists")} className={srow}>
+            <span className={sico}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M4 6h11M4 11h11M4 16h7M17 14v6M14 17h6" />
+              </svg>
+            </span>
+            <span className="flex-1">{t("أضف لقايمة")}</span>
+            {inLists > 0 && <span className="text-xs text-gold">✓</span>}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(`${window.location.origin}${en ? "/en" : ""}/${r.category}/${r.id}`);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              } catch {
+                /* المتصفح منع النسخ */
+              }
+            }}
+            className={srow}
+          >
+            <span className={sico}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+                <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+              </svg>
+            </span>
+            {copied ? t("اتنسخ") : t("انسخ اللينك")}
+          </button>
+          <button type="button" role="menuitem" onClick={() => p.setRate(SPEEDS[(SPEEDS.indexOf(p.rate) + 1) % SPEEDS.length] ?? 1)} className={srow}>
+            <span className={sico}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M4 17a8 8 0 1 1 16 0" />
+                <path d="m12 15 4-5" />
+              </svg>
+            </span>
+            <span className="flex-1">{t("السرعة")}</span>
+            <span className="text-[13px] font-normal tabular-nums text-muted">{toArabicDigits(p.rate)}×</span>
+          </button>
+          <button type="button" role="menuitem" onClick={() => setView("sleep")} className={srow}>
+            <span className={sico}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
+              </svg>
+            </span>
+            <span className="flex-1">{t("مؤقّت النوم")}</span>
+            <span className="text-[13px] font-normal text-muted">{p.sleep ? t("شغال") : t("مقفول")}</span>
+          </button>
+          <ReportProblem id={r.id} category={r.category} position={() => p.currentTime} buttonClassName={`${srow} text-[#B4452F] disabled:opacity-60`}>
+            <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-[#B4452F]">
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+              </svg>
+            </span>
+            {t("بلّغ عن مشكلة في الصوت")}
+          </ReportProblem>
+        </>
+      )}
+
+      {view === "sleep" && (
+        <div className="flex flex-col gap-1">
+          <button type="button" onClick={() => setView("main")} className="flex min-h-10 items-center text-sm font-semibold text-gold-soft">
+            {t("← رجوع")}
+          </button>
+          {SLEEP_OPTIONS.map((o) => (
+            <button
+              key={String(o.value)}
+              type="button"
+              onClick={() => {
+                p.setSleepTimer(o.value);
+                setOpen(false);
+              }}
+              className="flex min-h-12 w-full items-center rounded-xl px-1 text-start text-[15px] hover:bg-fg/5"
+            >
+              {t(o.label)}
+            </button>
+          ))}
+          {p.sleep && (
+            <button
+              type="button"
+              onClick={() => {
+                p.setSleepTimer(null);
+                setOpen(false);
+              }}
+              className="flex min-h-12 w-full items-center rounded-xl border-t border-line px-1 text-start text-[15px] text-gold-soft"
+            >
+              {t("إلغاء التايمر")}
+            </button>
+          )}
         </div>
       )}
 
-      {view === "main" && (
+      {view === "main" && variant === "popover" && (
         <>
-          {variant === "sheet" && (
-          <button type="button" role="menuitemcheckbox" aria-checked={repeating} onClick={() => p.setRepeat(repeating ? 0 : Infinity)} className={row}>
-            <RepeatIcon className={`h-5 w-5 ${repeating ? "text-gold" : "text-muted"}`} />
-            <span className="flex-1">{t("تكرار التلاوة")}</span>
-            <span className={`text-xs font-semibold ${repeating ? "text-gold" : "text-muted"}`}>{repeating ? t("شغال") : t("مقفول")}</span>
-          </button>
-          )}
           <button type="button" role="menuitem" onClick={() => setView("playlists")} className={row}>
             <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M4 6h11M4 11h11M4 16h7M17 13v6M14 16h6" />
@@ -249,3 +357,6 @@ export function PlayerMenu({
     </div>
   );
 }
+
+/** السرعات اللي «السرعة» في قايمة المشغّل بتلف عليها */
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];

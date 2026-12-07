@@ -33,6 +33,8 @@ export default async function CategoryPage({ params }: Props) {
   // الفروض والتراويح كبار: بنبعت للمتصفح أحدث سنة بس، والباقي بيتجاب لما الزائر يفتح السنة
   const byYear = category.slug === "fard" || category.slug === "taraweeh";
   const years = byYear ? [...new Set(all.map((r) => r.hijriYear).filter((y): y is number => !!y))].sort((a, b) => b - a) : [];
+  const yearCounts: Record<number, number> = {};
+  for (const r of all) if (r.hijriYear) yearCounts[r.hijriYear] = (yearCounts[r.hijriYear] ?? 0) + 1;
   const items = byYear && years.length ? all.filter((r) => r.hijriYear === years[0]) : all;
 
   const list = (
@@ -66,14 +68,11 @@ export default async function CategoryPage({ params }: Props) {
       <div className="xl:hidden">
         <h1 className="sr-only">{t(category.title)}</h1>
         {category.slug === "fard" ? (
-          <FardBrowser items={items} years={years} />
+          <FardBrowser items={items} years={years} yearCounts={yearCounts} />
         ) : category.slug === "taraweeh" ? (
           <TaraweehBrowser items={items} years={years} />
         ) : category.slug === "mushaf" ? (
-          <div className="flex flex-col gap-4">
-            <WirdCard items={items} />
-            <MushafBrowser items={items} />
-          </div>
+          <MushafBrowser items={items} />
         ) : (
           <ListBrowser items={items} kind={category.slug} />
         )}

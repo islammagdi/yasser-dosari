@@ -12,8 +12,7 @@ import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
-import { CATEGORY_COVERS } from "@/lib/categories";
-import { useCoverTint } from "@/lib/coverTint";
+import { getCategory } from "@/lib/categories";
 
 /**
  * وضع الاستماع بملء الشاشة: غلاف كبير وأزرار كبيرة، ونص الآية الحالية في سور المصحف.
@@ -122,7 +121,6 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   }, [requestClose]);
 
   // لون الخلفية من غلاف التلاوة (نفس الصورة اللي في الغلاف)
-  const tint = useCoverTint(r ? r.imageUrl ?? CATEGORY_COVERS[r.category] : undefined);
 
   // نص السورة وتوقيتها: لسور المصحف الصوتية بس (التوقيت متاح لتلاوة mp3quran)
   const surah = r?.category === "mushaf" && r.surah && r.audioUrl.includes("mp3quran") ? r.surah : null;
@@ -153,13 +151,13 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const favorite = fav.isFavorite(r.id);
   const upNext = p.queue[p.queueIndex + 1];
   const upcoming = Math.max(0, p.queue.length - p.queueIndex - 1);
-  const big = "flex items-center justify-center rounded-full text-text transition-colors hover:bg-fg/10 disabled:opacity-30";
-  // أزرار التقديم والتأخير: بإطار ذهبي عشان تبان
-  const skipBtn = "flex h-14 w-14 items-center justify-center rounded-full border border-gold/40 bg-fg/5 text-gold-soft transition-colors hover:bg-gold/10 disabled:opacity-30";
-  // الصف اللي تحت (زي أنغامي): أيقونة وجنبها كلمة صغيرة
-  const tool = "flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted transition-colors hover:bg-fg/5 hover:text-text disabled:opacity-30";
+  const category = getCategory(r.category);
+  const source = p.radio ? t("الإذاعة") : category ? t(category.title) : "";
+  const played = Math.round((pct / 100) * WAVE.length);
+  const remaining = max ? Math.max(0, max - p.currentTime) : 0;
+  const cb = "grid place-items-center text-[#F4EEE1] transition-opacity hover:opacity-80 disabled:opacity-30";
+  const tool = "flex h-14 w-14 flex-col items-center justify-center gap-[3px] text-[10px] font-semibold text-[#F4EEE1]/85 disabled:opacity-30";
 
-  // بيترسم في body مباشرة: المشغّل اللي تحت عليه blur، وده بيحبس أي عنصر fixed جواه في حدوده
   return createPortal(
     <>
     {/* تعتيم خفيف ورا الشاشة وهي طالعة ونازلة */}
@@ -173,121 +171,136 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label={t("المشغّل بملء الشاشة")}
-      className={`fixed inset-0 z-[60] flex h-[100dvh] flex-col overflow-hidden overscroll-contain bg-ink transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none ${
+      className={`fixed inset-0 z-[60] flex h-[100dvh] flex-col overflow-hidden overscroll-contain bg-[linear-gradient(180deg,#245A49_0%,#163C30_40%,#0D1512_100%)] text-[#F4EEE1] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none ${
         shown ? "translate-y-0" : "translate-y-full"
       }`}
-      style={
-        {
-          paddingTop: "env(safe-area-inset-top)",
-          paddingBottom: "env(safe-area-inset-bottom)",
-          "--tint-h": tint.h,
-          "--tint-s": `${tint.s}%`,
-        } as React.CSSProperties
-      }
+      style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" } as React.CSSProperties}
     >
-      {/* الخلفية بلون غلاف التلاوة (زي سبوتيفاي)، وبتتبدّل بالتدريج مع كل تلاوة */}
-      <div aria-hidden className="player-tint" />
-      <div className="flex shrink-0 items-center px-3 pt-2">
-        <button type="button" onClick={requestClose} aria-label={t("إغلاق ملء الشاشة")} className={`${big} h-12 w-12`}>
-          <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      </div>
+      {/* أخضر الموقع ثابت (زي التصميم)، ونقشة النجوم خفيفة */}
+      <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
 
-      {/* المساحة كلها بتتوزع على الشاشة من غير سكرول (الغلاف بيصغر في الشاشات القصيرة) */}
-      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-evenly gap-3 px-6 pb-3">
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col px-5 pt-3">
+        {/* فوق: تصغير، و«بتسمع من …»، و⋯ */}
+        <header className="flex shrink-0 items-center justify-between">
+          <button type="button" onClick={requestClose} aria-label={t("إغلاق ملء الشاشة")} className={`${cb} h-11 w-11`}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div className="min-w-0 text-center">
+            <span className="block text-[11px] leading-[15px] text-[#F4EEE1]/65">{t("بتسمع من")}</span>
+            <b className="block truncate text-[13px] font-semibold leading-[18px]">{source}</b>
+          </div>
+          <PlayerMenu variant="sheet" onNavigate={requestClose} className="shrink-0 [&>button]:text-[#F4EEE1]" />
+        </header>
+
+        {/* الغلاف (أو الآية الحالية في سور المصحف) */}
+        <div className="mt-[22px] flex min-h-0 flex-1 items-center justify-center">
           {current ? (
-            // الآية اللي بتتقري دلوقتي مكان الغلاف
             <p dir="rtl" lang="ar" key={current.n} className="rise text-center font-quran text-3xl leading-[2.1] sm:text-4xl">
-              {current.text} <span className="text-gold/80">﴿{toArabicDigits(current.n)}﴾</span>
+              {current.text} <span className="text-[#E7CD94]/80">﴿{toArabicDigits(current.n)}﴾</span>
             </p>
           ) : (
             <RecordingCover
               recording={r}
-              sizes="380px"
+              sizes="310px"
               size="lg"
-              className="aspect-square w-[min(80vw,42dvh,380px)] rounded-3xl shadow-soft"
+              className="aspect-square w-[min(80vw,40dvh,310px)] rounded-[30px] shadow-[0_30px_60px_-30px_rgba(15,42,33,.9)]"
             />
           )}
         </div>
 
-        {/* العنوان على اليمين، والمشاركة والمزيد على الشمال (زي أنغامي). الضغط على العنوان بيفتح صفحة التلاوة */}
-        <div className="flex w-full shrink-0 items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Link href={`/${r.category}/${r.id}`} onClick={requestClose} className="line-clamp-2 font-display text-2xl font-bold leading-snug hover:text-gold-soft">
+        {/* العنوان والمفضلة */}
+        <div className="mt-[26px] flex shrink-0 items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <Link href={`/${r.category}/${r.id}`} onClick={requestClose} className="line-clamp-2 text-[22px] font-bold leading-[30px]">
               {recTitle(r)}
             </Link>
-            {recSubtitle(r) && <p className="truncate text-sm text-muted">{recSubtitle(r)}</p>}
-            {(p.error || act.note) && <p className="text-sm text-gold-soft">{p.error ?? act.note}</p>}
+            {(p.error || act.note || recSubtitle(r)) && (
+              <p className={`truncate text-[13px] leading-[18px] ${p.error || act.note ? "text-[#E7CD94]" : "text-[#F4EEE1]/70"}`}>{p.error ?? (act.note || recSubtitle(r))}</p>
+            )}
           </div>
-          <button type="button" onClick={act.share} aria-label={t("مشاركة")} className={`${big} h-11 w-11 shrink-0 bg-fg/5 text-muted`}>
-            <ShareIcon />
+          <button
+            type="button"
+            onClick={() => fav.toggle(r.id)}
+            aria-pressed={favorite}
+            aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
+            className={`${cb} h-11 w-11 !text-[#E7CD94]`}
+          >
+            <HeartIcon filled={favorite} className="h-6 w-6" />
           </button>
-          <PlayerMenu variant="sheet" onNavigate={requestClose} className="shrink-0" />
         </div>
 
-        {/* التقدّم */}
-        <div dir="ltr" className="flex w-full shrink-0 flex-col gap-1.5">
-          <input
-            type="range"
-            min={0}
-            max={max || 1}
-            step={1}
-            value={Math.min(p.currentTime, max || 1)}
-            onChange={(e) => p.seek(Number(e.target.value))}
-            disabled={!max}
-            aria-label={t("التقدّم")}
-            aria-valuetext={t("{a} من {b}", { a: formatDuration(p.currentTime), b: formatDuration(max) })}
-            className="progress w-full"
-            style={{ "--pct": `${pct}%`, height: "6px" } as React.CSSProperties}
-          />
-          <div className="flex justify-between text-sm tabular-nums text-muted">
+        {/* موجات الصوت = شريط التقدّم (input شفاف فوقها للسحب) */}
+        <div className="mt-[18px] flex shrink-0 flex-col gap-1.5">
+          <div className="relative h-9">
+            <div aria-hidden dir="ltr" className="flex h-full items-end gap-0.5 rtl:-scale-x-100">
+              {WAVE.map((h, i) => (
+                <span key={i} className="flex-1 rounded-sm" style={{ height: h, background: i < played ? "#E7CD94" : "rgba(244,238,225,.22)" }} />
+              ))}
+            </div>
+            <input
+              type="range"
+              dir="ltr"
+              min={0}
+              max={max || 1}
+              step={1}
+              value={Math.min(p.currentTime, max || 1)}
+              onChange={(e) => p.seek(Number(e.target.value))}
+              disabled={!max}
+              data-no-drag
+              aria-label={t("التقدّم")}
+              aria-valuetext={t("{a} من {b}", { a: formatDuration(p.currentTime), b: formatDuration(max) })}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 rtl:-scale-x-100"
+            />
+          </div>
+          <div className="flex justify-between text-[11px] leading-[14px] tabular-nums text-[#F4EEE1]/70">
             <span>{formatDuration(p.currentTime) || t("٠:٠٠")}</span>
-            <span>{formatDuration(max) || t("٠:٠٠")}</span>
+            <span>{max ? `-${formatDuration(remaining) || t("٠:٠٠")}` : t("٠:٠٠")}</span>
           </div>
         </div>
 
-        {/* الأزرار: المفضلة على الطرف زي أنغامي، وبعدين رجوع وتشغيل وتقديم والتالي */}
-        <div dir="ltr" className="flex shrink-0 items-center justify-between">
-          {/* السرعة على الطرف (زي تطبيقات البودكاست)، والمفضلة نزلت للصف اللي تحت */}
+        {/* السرعة، رجوع ١٥، تشغيل، تقديم ١٥، التالي */}
+        <div className="mt-3.5 flex shrink-0 items-center justify-between">
           <button
             type="button"
             onClick={() => p.setRate(RATES[(RATES.indexOf(p.rate) + 1) % RATES.length] ?? 1)}
             aria-label={t("سرعة التشغيل")}
-            className={`${big} h-12 w-12 text-sm font-bold tabular-nums ${p.rate !== 1 ? "text-gold" : "text-muted"}`}
+            className={`${cb} h-12 w-12 text-[13px] font-bold tabular-nums ${p.rate !== 1 ? "!text-[#E7CD94]" : ""}`}
           >
             {toArabicDigits(p.rate)}×
           </button>
-          <button type="button" onClick={() => p.skip(-10)} disabled={!max} aria-label={t("رجوع ١٠ ثواني")} className={skipBtn}>
+          <button type="button" onClick={() => p.skip(-15)} disabled={!max} aria-label={t("ارجع ١٥ ثانية")} className={`${cb} relative h-[52px] w-[52px]`}>
             <SkipIcon dir={-1} />
           </button>
           <button
             type="button"
             onClick={p.toggle}
             aria-label={p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
-            className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover"
+            className="grid h-[76px] w-[76px] place-items-center rounded-full bg-[#E7CD94] text-[#1A1408] shadow-[0_14px_30px_-10px_rgba(231,205,148,.6)]"
           >
-            {p.isPlaying ? <PauseIcon className="h-9 w-9" /> : <PlayIcon className="h-9 w-9" />}
+            {p.isPlaying ? <PauseIcon className="h-7 w-7" /> : <PlayIcon className="h-7 w-7" />}
           </button>
-          <button type="button" onClick={() => p.skip(10)} disabled={!max} aria-label={t("تقديم ١٠ ثواني")} className={skipBtn}>
+          <button type="button" onClick={() => p.skip(15)} disabled={!max} aria-label={t("قدّم ١٥ ثانية")} className={`${cb} relative h-[52px] w-[52px]`}>
             <SkipIcon dir={1} />
           </button>
-          <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={`${big} h-12 w-12 text-gold`}>
-            <NextIcon className="h-7 w-7" />
+          <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={`${cb} h-12 w-12`}>
+            <NextIcon className="h-6 w-6" />
           </button>
         </div>
 
-        {/* الصف اللي تحت: التايمر، وقايمة الاستماع (التالي)، والتحميل. الإضافة لقايمة تشغيل في ⋮ */}
-        <div className="flex shrink-0 items-center justify-between">
+        {/* المؤقّت، حفظ، شارك */}
+        <div className="mt-auto flex shrink-0 justify-around pt-4">
           <div className="relative">
-            <button type="button" onClick={() => setSleepOpen((o) => !o)} aria-expanded={sleepOpen} className={`${tool} ${p.sleep ? "text-gold" : ""}`}>
-              <span className="text-sm font-bold">zZ</span>
-              {p.sleep ? t("شغال") : t("إيقاف بعد")}
+            <button type="button" onClick={() => setSleepOpen((o) => !o)} aria-expanded={sleepOpen} aria-label={t("مؤقّت النوم")} className={`${tool} ${p.sleep ? "!text-[#E7CD94]" : ""}`}>
+              <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
+              </svg>
+              {t("المؤقّت")}
             </button>
             {sleepOpen && (
-              <div role="menu" className="absolute bottom-full start-0 z-10 mb-2 w-48 rounded-2xl border border-fg/10 bg-raised p-1.5 shadow-float">
+              <div role="menu" className="absolute bottom-full start-0 z-10 mb-2 w-48 rounded-2xl border border-fg/10 bg-raised p-1.5 text-text shadow-float">
                 {SLEEP_OPTIONS.map((o) => (
                   <button
                     key={String(o.value)}
@@ -312,60 +325,60 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
                     }}
                     className="mt-1 flex min-h-10 w-full items-center rounded-xl border-t border-fg/10 px-3 text-start text-sm text-gold-soft hover:bg-fg/5"
                   >
-                    
                     {t("إلغاء التايمر")}
                   </button>
                 )}
               </div>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => fav.toggle(r.id)}
-            aria-pressed={favorite}
-            aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
-            className={`${tool} ${favorite ? "text-[#E5636B]" : ""}`}
-          >
-            <HeartIcon filled={favorite} className="h-5 w-5" />
-            {t("المفضلة")}
-          </button>
           {act.canOffline && (
-            <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} className={`${tool} ${act.saved ? "text-gold" : ""}`}>
+            <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} aria-label={t("حفظ بدون إنترنت")} className={`${tool} ${act.saved ? "!text-[#E7CD94]" : ""}`}>
               <DownloadIcon done={act.saved} />
-              {act.saving !== null ? `${toArabicDigits(Math.round(act.saving))}${t("٪")}` : act.saved ? t("محفوظة") : t("من غير نت")}
+              {act.saving !== null ? `${toArabicDigits(Math.round(act.saving))}${t("٪")}` : act.saved ? t("محفوظة") : t("حفظ")}
             </button>
           )}
+          <button type="button" onClick={act.share} aria-label={t("مشاركة")} className={tool}>
+            <ShareIcon />
+            {t("شارك")}
+          </button>
         </div>
-
-        {/* «التالي»: أول تلاوة جاية، والضغط بيفتح قايمة الاستماع كلها */}
-        {upNext && (
-          <PlayerQueue className="flex min-h-14 w-full shrink-0 items-center gap-3 rounded-2xl border border-fg/10 bg-fg/5 px-3 text-start">
-            <RecordingCover recording={upNext} sizes="40px" className="h-10 w-10 flex-none rounded-lg" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[11px] font-semibold text-gold">{t("التالي")}</span>
-              <span className="truncate text-sm font-semibold">{recTitle(upNext)}</span>
-            </span>
-            {upcoming > 1 && <span className="flex-none rounded-full bg-fg/10 px-2 py-0.5 text-xs font-semibold tabular-nums">+{toArabicDigits(upcoming - 1)}</span>}
-          </PlayerQueue>
-        )}
       </div>
+
+      {/* «التالي»: كارت صغير تحت زي ورقة طالعة، والضغط بيفتح قايمة الاستماع كلها */}
+      {upNext ? (
+        <PlayerQueue className="relative mt-2.5 flex w-full shrink-0 flex-col gap-2 rounded-t-3xl bg-[#F4EEE1]/[0.08] px-5 pb-[26px] pt-2.5 text-start text-[#F4EEE1]">
+          <span aria-hidden className="h-1 w-9 self-center rounded-full bg-[#F4EEE1]/30" />
+          <span className="flex w-full items-center gap-2.5">
+            <span className="flex-none text-[11px] font-bold leading-[15px] text-[#E7CD94]">{t("التالي")}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-[18px]">
+              {[recTitle(upNext), recSubtitle(upNext)].filter(Boolean).join(" · ")}
+            </span>
+            {upcoming > 1 && <span className="flex-none text-[11px] text-[#F4EEE1]/60">+{toArabicDigits(upcoming - 1)}</span>}
+          </span>
+        </PlayerQueue>
+      ) : (
+        <div className="h-7 shrink-0" />
+      )}
     </div>
     </>,
     document.body,
   );
 }
 
-/** سهم دايري ورقم ١٠ جواه: dir = -1 رجوع، 1 تقديم */
+/** أطوال ثابتة لموجات الصوت (شكل بس، مش من الملف) */
+const WAVE = [8, 14, 22, 12, 26, 18, 30, 20, 12, 24, 28, 16, 22, 34, 18, 26, 14, 20, 30, 24, 16, 12, 22, 28, 18, 26, 20, 14, 24, 30, 16, 22, 18, 12, 26, 20, 28, 14, 22, 16, 10, 18, 24, 14];
+
+/** سهم دايري ورقم ١٥ جواه: dir = -1 رجوع، 1 تقديم */
 function SkipIcon({ dir }: { dir: -1 | 1 }) {
   
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden viewBox="0 0 24 24" className="h-[30px] w-[30px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <g transform={dir === 1 ? "translate(24 0) scale(-1 1)" : undefined}>
         <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
         <path d="M4 3.5v4h4" />
       </g>
       <text x="12" y="15.2" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="currentColor" stroke="none" fontFamily="system-ui, sans-serif">
-        10
+        {"١٥"}
       </text>
     </svg>
   );

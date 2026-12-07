@@ -25,7 +25,7 @@ const iconBtn =
   "relative flex h-11 w-11 items-center justify-center rounded-full text-text transition-colors hover:bg-fg/5 hover:text-gold-soft disabled:opacity-30 disabled:hover:bg-transparent";
 
 export function PlayerBar() {
-  const { t, formatDuration, toArabicDigits, recTitle, dir } = useL();
+  const { t, formatDuration, toArabicDigits, recTitle, recSubtitle, dir } = useL();
   const p = usePlayer();
   const pathname = usePathname();
   const fav = useFavorites();
@@ -76,25 +76,25 @@ export function PlayerBar() {
         setFull(true);
       }}
       /* موبايل: كارت عايم فوق التابات. في المقتطفات بيختفي عشان ميغطيش المقطع (المقطع بيوقّف التلاوة أصلًا) */
-      className={`glass fixed inset-x-0 bottom-[var(--tabbar)] z-40 border-t border-fg/10 max-md:inset-x-2 max-md:bottom-[calc(var(--tabbar)+0.375rem)] max-md:rounded-2xl max-md:border max-md:shadow-float xl:pb-[env(safe-area-inset-bottom)] ${pathname === "/clips" ? "max-xl:hidden" : ""} ${p.current.youtubeId ? "" : "cursor-pointer"}`}
+      className={`glass fixed inset-x-0 bottom-[var(--tabbar)] z-40 border-t border-fg/10 max-md:inset-x-2 max-md:bottom-[calc(var(--tabbar)+0.375rem)] max-md:overflow-hidden max-md:rounded-2xl max-md:border-0 max-md:!bg-[#1E4A3C] max-md:text-[#F1EEE6] max-md:shadow-[0_12px_30px_-16px_rgba(0,0,0,.5)] max-md:![backdrop-filter:none] xl:pb-[env(safe-area-inset-bottom)] ${pathname === "/clips" ? "max-xl:hidden" : ""} ${p.current.youtubeId ? "" : "cursor-pointer"}`}
     >
       {/* خط التقدّم للموبايل */}
-      <div aria-hidden dir="ltr" className="absolute inset-x-4 top-0 h-[2px] bg-fg/5 md:hidden">
-        <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${pct}%` }} />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] md:hidden">
+        <div className="h-full bg-[#E7CD94] transition-[width] duration-200" style={{ width: `${pct}%` }} />
       </div>
 
       {/*
         موبايل: الغلاف والعنوان (بيفتحوا المشغّل الكبير)، والمفضلة، والتشغيل، والتالي.
         ديسكتوب (زي أنغامي): التسجيل وأدواته | التحكم والتقدّم في النص | الصوت وملء الشاشة
       */}
-      <div className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:gap-6">
+      <div className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 py-2 sm:px-6 md:gap-3 md:py-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:gap-6">
         {/* التسجيل */}
         <div className="flex min-w-0 items-center gap-1">
           {p.current.youtubeId ? (
-            <RecordingCover recording={p.current} sizes="48px" className="me-2 h-12 w-12 shrink-0 rounded-xl border border-gold/30" />
+            <RecordingCover recording={p.current} sizes="48px" className="me-2 h-10 w-10 shrink-0 rounded-lg md:h-12 md:w-12 md:rounded-xl md:border md:border-gold/30" />
           ) : (
             <button type="button" onClick={() => setFull(true)} aria-label={t("فتح المشغّل بملء الشاشة")} className="me-2 shrink-0 rounded-xl">
-              <RecordingCover recording={p.current} sizes="48px" className="h-12 w-12 rounded-xl border border-gold/30" />
+              <RecordingCover recording={p.current} sizes="48px" className="h-10 w-10 rounded-lg md:h-12 md:w-12 md:rounded-xl md:border md:border-gold/30" />
             </button>
           )}
           <span className="flex min-w-0 flex-1 flex-col">
@@ -103,10 +103,22 @@ export function PlayerBar() {
                 {recTitle(p.current)}
               </Link>
             ) : (
-              <span className="truncate text-[15px] font-semibold">{recTitle(p.current)}</span>
+              <span className="truncate text-xs font-semibold leading-4 md:text-[15px] md:leading-normal">{recTitle(p.current)}</span>
             )}
-            <span className={`truncate text-xs ${p.error || act.note || p.elsewhere ? "text-gold-soft" : "text-muted"}`}>
-              {p.error ?? (act.note || (p.elsewhere ? t("شغّالة في تاب تاني") : p.radio ? `${t("الإذاعة")} · ${section}` : section))}
+            <span className={`truncate text-xs leading-4 ${p.error || act.note || p.elsewhere ? "text-gold-soft" : "max-md:text-[#C9D3CC] md:text-muted"}`}>
+              {p.error ??
+                (act.note ||
+                  (p.elsewhere
+                    ? t("شغّالة في تاب تاني")
+                    : p.radio
+                      ? `${t("الإذاعة")} · ${section}`
+                      : (
+                          <>
+                            {/* الموبايل: السطر الوصفي (السورة) زي التصميم، والكمبيوتر: القسم */}
+                            <span className="md:hidden">{recSubtitle(p.current) || section}</span>
+                            <span className="max-md:hidden">{section}</span>
+                          </>
+                        )))}
             </span>
           </span>
           <button
@@ -114,7 +126,7 @@ export function PlayerBar() {
             onClick={() => p.current && fav.toggle(p.current.id)}
             aria-pressed={favorite}
             aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
-            className={`${iconBtn} ${favorite ? "!text-[#E5636B]" : ""}`}
+            className={`${iconBtn} max-md:hidden ${favorite ? "!text-[#E5636B]" : ""}`}
           >
             <HeartIcon filled={favorite} className="h-5 w-5" />
           </button>
@@ -156,11 +168,11 @@ export function PlayerBar() {
               onClick={p.toggle}
               disabled={!isPlayable(p.current)}
               aria-label={p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
-              className="mx-1 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#F1EEE6] transition-colors disabled:opacity-40 md:mx-1 md:h-12 md:w-12 md:bg-accent md:text-accent-ink md:hover:bg-accent-hover"
             >
               {p.isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
             </button>
-            <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={iconBtn}>
+            <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={`${iconBtn} max-md:hidden`}>
               <NextIcon className="h-5 w-5" />
             </button>
             {/* تايمر الإيقاف */}

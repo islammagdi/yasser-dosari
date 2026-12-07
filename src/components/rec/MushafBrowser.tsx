@@ -8,6 +8,9 @@ import { usePlayer } from "../PlayerProvider";
 import { useLongPress, useRecordingMenu } from "../RecordingMenu";
 import { PauseIcon, PlayIcon } from "../icons";
 
+/** أطوال ثابتة لموجات الصوت في كارت «كمّل» (شكل بس، مش من الملف) */
+const WAVE = [10, 16, 22, 14, 26, 18, 30, 20, 12, 24, 28, 16, 22, 34, 18, 26, 14, 20, 30, 24, 16, 12, 22, 28, 18, 26, 20, 14, 24, 30, 16, 22, 18, 12, 26, 20, 28, 14, 22, 16];
+
 const STAR =
   "M12 1.5 14.6 5.7 19.4 4.6 18.3 9.4 22.5 12 18.3 14.6 19.4 19.4 14.6 18.3 12 22.5 9.4 18.3 4.6 19.4 5.7 14.6 1.5 12 5.7 9.4 4.6 4.6 9.4 5.7Z";
 
@@ -52,13 +55,16 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-[#E7CD94] shadow-[0_0_0_3px_rgba(231,205,148,.25)]" />
                 {t("كمّل من حيث وقفت")}
               </span>
-              <span className="font-display text-[34px] font-bold leading-tight">{resume.rec.surah ? (lang === "en" ? `Surah ${surahName(resume.rec.surah)}` : `سورة ${surahName(resume.rec.surah)}`) : resume.rec.title}</span>
+              <span className="font-ruqaa text-[40px] font-bold leading-[1.15]">{resume.rec.surah ? (lang === "en" ? `Surah ${surahName(resume.rec.surah)}` : `سورة ${surahName(resume.rec.surah)}`) : resume.rec.title}</span>
             </span>
             <Ring ratio={resume.t / resume.d} playing={player.current?.id === resume.rec.id && player.isPlaying} />
           </span>
           <span className="relative flex flex-col gap-1.5">
-            <span dir="ltr" className="relative h-1 overflow-hidden rounded-full bg-[#F4EEE1]/20">
-              <span className="absolute inset-y-0 rounded-full bg-[#E7CD94] rtl:right-0 ltr:left-0" style={{ width: `${Math.min(100, (resume.t / resume.d) * 100)}%` }} />
+            {/* موجات الصوت: الجزء اللي اتسمع دهبي (زي التصميم) */}
+            <span aria-hidden className="flex h-[34px] items-end gap-0.5">
+              {WAVE.map((h, i) => (
+                <span key={i} className="flex-1 rounded-sm" style={{ height: h, background: i < Math.round((resume.t / resume.d) * WAVE.length) ? "#E7CD94" : "rgba(244,238,225,.22)" }} />
+              ))}
             </span>
             <span className="flex justify-between text-[11px] tabular-nums text-[#F4EEE1]/75">
               <span>{formatDuration(resume.t)}</span>
@@ -103,7 +109,7 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
                 type="button"
                 onClick={() => (current ? player.toggle() : playFrom(i))}
                 {...longPress(() => menu.open(r))}
-                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start select-none [-webkit-touch-callout:none] ${current ? "border-gold bg-gold/10" : "border-line bg-surface"}`}
+                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start select-none [-webkit-touch-callout:none] ${current ? "border-gold bg-surface" : "border-line bg-surface"}`}
               >
                 <span className="relative grid h-[30px] w-[30px] flex-none place-items-center">
                   <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">

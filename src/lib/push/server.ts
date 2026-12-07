@@ -15,7 +15,11 @@ const PREFIX = "push/subs/";
 export interface StoredSub {
   subscription: webpush.PushSubscription;
   /** الأنواع اللي الجهاز مشترك فيها */
-  topics: { recitations?: boolean; imamate?: boolean };
+  /**
+   * الأنواع: chosen = الزائر اختارها بنفسه من الإعدادات. من غيرها بيوصله كل حاجة
+   * (المشتركين القدام اتسجلوا والإشعارات عامة، فمنقطعش عنهم حاجة كانت بتوصلهم).
+   */
+  topics: { recitations?: boolean; imamate?: boolean; ramadan?: boolean; chosen?: boolean };
   /** لغة الموقع وقت الاشتراك (الاشتراكات القديمة من غيرها = عربي) */
   lang?: PushLang;
   createdAt: string;
@@ -115,7 +119,7 @@ function configure() {
 }
 
 /** بيبعت لكل المشتركين في النوع ده، وبيمسح الاشتراكات اللي انتهت (الزائر لغى أو مسح المتصفح) */
-export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
+export async function broadcast(topic: "recitations" | "imamate" | "ramadan", msg: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
   configure();
   const keys = await listKeys(PREFIX);
   const { en, ...ar } = msg;
@@ -130,10 +134,9 @@ export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessa
     await Promise.all(
       keys.slice(i, i + 50).map(async (key) => {
         const s = await getFresh<StoredSub>(key);
-        // الإشعارات عامة: أي مشترك بيوصله كل جديد (التلاوات، وبداية صلاة الشيخ، وأي تحديث).
-        // topic بيفضل للتسجيل بس، وعشان لو حبينا نرجّع الاختيار بعدين
-        void topic;
         if (!s?.subscription) return;
+        // اللي اختار الأنواع من الإعدادات: بيوصله اللي سايبه مفتوح بس. غير كده: كل حاجة
+        if (s.topics?.chosen && s.topics[topic] === false) return;
         try {
           // high: بيوصل على طول حتى لو الموبايل في وضع توفير البطارية (Doze)، بدل ما يستنى لحد ما يصحى
           await webpush.sendNotification(s.subscription, isEnKey(key) ? payloadEn : payload, { TTL: 60 * 60 * 24, urgency: "high" });
@@ -358,7 +361,7 @@ export async function sendDueRamadanReminders(now = new Date()): Promise<{ slot?
   const night = (slot.ramadanNight ?? 0).toLocaleString("ar-EG");
   const [h, m] = (slot.start ?? "0:0").split(":").map(Number);
   const time = `${(h % 12 || 12).toLocaleString("ar-EG")}:${m.toString().padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d])} ${h < 12 ? "ص" : "م"}`;
-  const result = await broadcast("imamate", {
+  const result = await broadcast("ramadan", {
     title: `الليلة ${night} من رمضان: الشيخ ياسر الدوسري يؤم ${prayerTitle(slot.prayer)}`,
     body: `بعد حوالي نص ساعة، الساعة ${time} بتوقيت مكة. وهيوصلك إشعار تاني برابط البث أول ما الصلاة تبدأ.`,
     url: "/imamate",

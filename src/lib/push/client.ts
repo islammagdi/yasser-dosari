@@ -54,8 +54,10 @@ function syncLang(sub: PushSubscription) {
 export interface PushTopics {
   /** تلاوة جديدة اتضافت */
   recitations: boolean;
-  /** صلاة بإمامة الشيخ بدأت في الحرم، مع رابط البث */
+  /** قبل صلاة الشيخ في الحرم */
   imamate: boolean;
+  /** ليالي رمضان */
+  ramadan: boolean;
 }
 const TOPICS_KEY = "yd-push-topics";
 
@@ -63,13 +65,13 @@ const TOPICS_KEY = "yd-push-topics";
 export function pushTopics(): PushTopics {
   try {
     const v = JSON.parse(localStorage.getItem(TOPICS_KEY) ?? "null");
-    if (v && typeof v.recitations === "boolean" && typeof v.imamate === "boolean") return v;
+    if (v && typeof v.recitations === "boolean" && typeof v.imamate === "boolean") return { ramadan: true, ...v };
   } catch {
     /* تجاهل */
   }
-  return { recitations: true, imamate: true };
+  return { recitations: true, imamate: true, ramadan: true };
 }
-// الإشعارات بقت عامة: الأنواع اتشالت من الواجهة، والسيرفر بيبعت كل حاجة لكل مشترك
+// الأنواع بتتختار من الإعدادات (مكتبتي ← الترس). اللي مختارش بيوصله كل حاجة
 
 /** الزائر اختار الأنواع بنفسه قبل كده؟ (المشتركين قبل إضافة إشعار الإمامة: لأ) */
 export function hasChosenTopics(): boolean {
@@ -93,7 +95,7 @@ export async function setPushTopics(topics: PushTopics): Promise<void> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), topics, lang: siteLang() }),
+    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...topics, chosen: true }, lang: siteLang() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
 }

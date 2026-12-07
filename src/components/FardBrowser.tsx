@@ -2,13 +2,12 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
-import Link from "@/lib/i18n/nav";
 import { PRAYER_LABELS, PRAYER_LABELS_EN } from "@/lib/categories";
 import { lockScroll } from "@/lib/scrollLock";
 import type { Prayer, Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
 import { useLongPress, useRecordingMenu } from "./RecordingMenu";
-import { PauseIcon, PlayIcon, PrayerIcon, SearchIcon } from "./icons";
+import { PauseIcon, PlayIcon, PrayerIcon } from "./icons";
 
 /**
  * الفروض على الموبايل (تاب التلاوات): شهر واحد في المرة.
@@ -23,7 +22,7 @@ const PRAYER_ORDER: Record<Prayer, number> = { fajr: 0, maghrib: 1, isha: 2, ist
 /** أيام فاضية جوه نفس الفترة: لو الفرق بين تسجيلين أكتر من كده يبقوا فترتين */
 const MAX_GAP = 3;
 
-export function FardBrowser({ items, years }: { items: Recording[]; years: number[] }) {
+export function FardBrowser({ items, years, yearCounts = {} }: { items: Recording[]; years: number[]; yearCounts?: Record<number, number> }) {
   const { t, lang, toArabicDigits, hijriMonthName, formatDuration, recSubtitle } = useL();
   const player = usePlayer();
   const menu = useRecordingMenu();
@@ -81,18 +80,10 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
 
   const prayerName = (p?: Prayer) => (p ? (lang === "en" ? PRAYER_LABELS_EN[p] : PRAYER_LABELS[p]) : t("الصلاة"));
   const total = monthItems.length;
-  const yLabel = year != null ? (lang === "en" ? `${year} AH` : `${toArabicDigits(year)} هـ`) : "";
+  const yLabel = year != null ? (lang === "en" ? `${year}` : toArabicDigits(year)) : "";
 
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        href="/search"
-        className="flex h-12 items-center gap-2.5 rounded-full border border-line bg-surface px-4 text-[14px] text-muted transition-colors hover:border-gold/50"
-      >
-        <SearchIcon className="h-[18px] w-[18px] text-text" />
-        {t("سورة، صلاة، تاريخ…")}
-      </Link>
-
       {/* الشهر: السهمين ودوسة على الاسم بتفتح لوحة السنين والشهور */}
       <div className="flex items-center justify-between">
         <button
@@ -106,7 +97,7 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
         </button>
         <button type="button" onClick={() => setSheet(true)} aria-haspopup="dialog" className="flex flex-col items-center rounded-2xl px-3 py-1">
           <span className="flex items-center gap-1.5">
-            <span className="font-display text-[26px] font-bold leading-9 text-gold-soft">
+            <span className="whitespace-nowrap font-ruqaa text-[26px] font-bold leading-[1.25] text-gold-soft">
               {activeMonth ? `${hijriMonthName(activeMonth)} ${yLabel}` : yLabel}
             </span>
             <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 text-gold" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
@@ -152,7 +143,7 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
                   {run.prayer ? <PrayerIcon prayer={run.prayer} className="h-5 w-5" /> : null}
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  {run.days.length > 1 && <span className="text-[11px] font-semibold leading-4 text-gold">{t("فترة الإمامة")}</span>}
+                  {run.days.length > 1 && <span className="text-[11px] font-semibold leading-4 text-gold">{t("أسبوع الإمامة")}</span>}
                   <span className="text-[16px] font-bold leading-6">{lang === "en" ? `${prayerName(run.prayer)} Prayer` : `صلاة ${prayerName(run.prayer)}`}</span>
                   <span className="text-xs text-muted">{range}</span>
                 </span>
@@ -161,9 +152,10 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
                 <button
                   type="button"
                   onClick={() => playRun()}
+                  aria-label={t("شغّل الأسبوع كله")}
                   className="flex h-9 flex-none items-center gap-1.5 rounded-full border border-line-strong bg-raised px-3 text-xs font-semibold"
                 >
-                  <PlayIcon className="h-3 w-3" />
+                  <PlayIcon className="h-[11px] w-[11px]" />
                   {t("الكل")}
                 </button>
               ) : (
@@ -181,17 +173,17 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
                   const playing = current && player.isPlaying;
                   const pill = (
                     <span
-                      className={`relative z-[1] flex h-11 w-12 flex-none flex-col items-center justify-center rounded-[14px] ${
-                        !rec ? "border border-dashed border-line-strong text-muted" : current ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-raised"
+                      className={`relative z-[1] flex h-11 w-11 flex-none flex-col items-center justify-center rounded-[14px] ${
+                        !rec ? "border border-dashed border-line-strong text-muted/70" : current ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-raised"
                       }`}
                     >
-                      <span className="text-[9px] leading-3 opacity-80">{d.weekday}</span>
-                      <span className="text-base font-bold leading-5">{toArabicDigits(d.day)}</span>
+                      <span className="text-[9px] leading-[11px] opacity-80">{shortDay(d.weekday)}</span>
+                      <span className="text-base font-bold leading-[19px]">{toArabicDigits(d.day)}</span>
                     </span>
                   );
                   return (
                     <li key={d.day} className="relative flex items-center gap-3 py-1.5">
-                      {!lastRow && <span aria-hidden className="absolute bottom-[-8px] top-[52px] start-[23px] w-0.5 bg-line" />}
+                      {!lastRow && <span aria-hidden className="absolute bottom-[-8px] top-[52px] start-[21px] w-0.5 bg-line" />}
                       {pill}
                       {rec ? (
                         <button
@@ -210,11 +202,11 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
                               current ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line-strong"
                             }`}
                           >
-                            {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
+                            {playing ? <PauseIcon className="h-[13px] w-[13px]" /> : <PlayIcon className="h-[13px] w-[13px]" />}
                           </span>
                         </button>
                       ) : (
-                        <span className="flex-1 text-xs text-muted">{t("مفيش تسجيل")}</span>
+                        <span className="flex-1 text-xs text-muted/70">{t("مفيش تسجيل")}</span>
                       )}
                     </li>
                   );
@@ -229,6 +221,7 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
       {sheet && (
         <MonthSheet
           years={years}
+          yearCounts={yearCounts}
           year={year}
           counts={counts}
           loading={!yearItems}
@@ -251,6 +244,7 @@ export function FardBrowser({ items, years }: { items: Recording[]; years: numbe
 
 function MonthSheet({
   years,
+  yearCounts,
   year,
   counts,
   loading,
@@ -260,6 +254,7 @@ function MonthSheet({
   onClose,
 }: {
   years: number[];
+  yearCounts: Record<number, number>;
   year: number | null;
   counts: Map<number, number>;
   loading: boolean;
@@ -284,7 +279,7 @@ function MonthSheet({
 
   return (
     <>
-      <div aria-hidden onClick={onClose} className="fixed inset-0 z-[60] bg-black/45" />
+      <div aria-hidden onClick={onClose} className="fixed inset-0 z-[60] bg-[rgba(10,16,13,.5)]" />
       <div
         role="dialog"
         aria-modal="true"
@@ -295,7 +290,8 @@ function MonthSheet({
         <h2 id={titleId} className="text-lg font-bold">
           {t("اختار الشهر")}
         </h2>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative -mx-4">
+        <div className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {years.map((y) => {
             const on = y === year;
             return (
@@ -304,12 +300,16 @@ function MonthSheet({
                 type="button"
                 onClick={() => onYear(y)}
                 aria-pressed={on}
-                className={`h-12 min-w-[76px] flex-none rounded-2xl px-3 text-[15px] font-bold ${on ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-surface"}`}
+                className={`flex h-[54px] w-[76px] flex-none flex-col items-center justify-center gap-px rounded-2xl ${on ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-surface"}`}
               >
-                {lang === "en" ? y : toArabicDigits(y)}
+                <b className="text-[15px] font-bold leading-[19px]">{lang === "en" ? y : toArabicDigits(y)}</b>
+                {yearCounts[y] ? <span className="text-[10px] leading-[13px] opacity-75">{prayersCount(yearCounts[y], lang, toArabicDigits)}</span> : null}
               </button>
             );
           })}
+        </div>
+        {/* إن فيه سنين تانية لو سحبت */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 end-0 w-14 bg-gradient-to-r from-raised to-transparent ltr:bg-gradient-to-l" />
         </div>
         <div className="grid grid-cols-3 gap-2">
           {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
@@ -321,7 +321,7 @@ function MonthSheet({
               return (
                 <span
                   key={m}
-                  className={`flex h-16 flex-col items-center justify-center rounded-2xl text-[13px] text-muted ${m > latest ? "border border-dashed border-line" : "bg-surface opacity-70"}`}
+                  className={`flex h-16 flex-col items-center justify-center rounded-2xl text-[13px] text-muted/70 ${m > latest ? "border border-dashed border-line" : "bg-surface opacity-70"}`}
                 >
                   {hijriMonthName(m)}
                   <span className="text-[10px]">{m > latest ? t("لسه") : t("مفيش")}</span>
@@ -333,7 +333,7 @@ function MonthSheet({
                 type="button"
                 onClick={() => onMonth(m)}
                 aria-pressed={on}
-                className={`flex h-16 flex-col items-center justify-center gap-px rounded-2xl ${on ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-surface"}`}
+                className={`flex h-16 flex-col items-center justify-center gap-px rounded-2xl ${on ? "bg-accent text-[#fff] dark:text-accent-ink" : "border border-line bg-raised"}`}
               >
                 <span className="text-[13px] font-bold">{hijriMonthName(m)}</span>
                 <span className="text-[11px] opacity-75">{prayersCount(n, lang, toArabicDigits)}</span>
@@ -393,6 +393,11 @@ function buildRuns(list: Recording[], lang: string): Run[] {
     }
     return { ...run, days };
   });
+}
+
+/** اسم اليوم في الكبسولة: «أحد» بدل «الأحد» (زي التصميم)، والإنجليزي زي ما هو */
+function shortDay(d: string) {
+  return d.startsWith("ال") ? d.slice(2) : d;
 }
 
 function prayersCount(n: number, lang: string, digits: (n: number) => string) {
