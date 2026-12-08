@@ -982,4 +982,9 @@ export const EN: Record<string, string> = {
   "المتصفح ده مش بيدعم الإشعارات": "This browser doesn't support notifications",
   "الميعاد": "Time",
   "الإذاعة هتوطّي صوتها شوية بشوية وتقف": "The radio will fade out gradually and stop",
+  // المقتطفات (موبايل)
+  "تصنيفات المقتطفات": "Clip categories",
+  "حمّل": "Download",
+  "من {x}": "From {x}",
+  "طريقة التشغيل": "Playback",
 };

@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -118,7 +120,7 @@ function fmtTime(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; startId?: string; tag?: string }) {
+export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: FeedClip[]; startId?: string; tag?: string; tags?: string[] }) {
   const { t } = useL();
   /**
    * الترتيب العشوائي بيتعمل هنا في المتصفح، مع كل فتحة للتاب.
@@ -246,34 +248,28 @@ export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; 
 
   return (
     <div className="fixed inset-0 z-[45] bg-[#0E1F19] font-sans text-[#F6F1E6]">
-      {/* شريط فوق: رجوع واسم القسم وكتم الصوت */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-[#0A1612]/60 to-transparent px-4 pb-8 pt-[calc(0.875rem+env(safe-area-inset-top))]">
-        <Link href="/" aria-label={t("رجوع للرئيسية")} className="clip-glass pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full">
-          <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </Link>
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-[17px] font-semibold leading-6">{t("مقتطفات")}</span>
-          {/* لما المقاطع متفلترة بتصنيف: اسمه، والضغط عليه بيرجّع كل المقاطع */}
-          {tag && (
-            <Link
-              href="/clips"
-              aria-label={t("عرض كل المقاطع بدل «{x}»", { x: tag })}
-              className="clip-glass pointer-events-auto flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#E7CD94]"
-            >
-              {tag}
-              <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </Link>
-          )}
-        </div>
+      {/* شريط فوق (زي التصميم): التصنيفات على اليمين («الكل» + الأكتر استخدامًا)، وكتم الصوت على الشمال */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-[#0A1612]/60 to-transparent px-4 pb-8 pt-[calc(0.875rem+env(safe-area-inset-top))]">
+        <nav aria-label={t("تصنيفات المقتطفات")} className="clip-glass pointer-events-auto flex min-w-0 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[null, ...tags].map((x) => {
+            const on = (x ?? undefined) === tag;
+            return (
+              <Link
+                key={x ?? "all"}
+                href={x ? `/clips?tag=${encodeURIComponent(x)}` : "/clips"}
+                aria-current={on ? "page" : undefined}
+                className={`flex h-[34px] flex-none items-center whitespace-nowrap rounded-full px-3.5 text-[13px] ${on ? "bg-[#F4EEE1]/95 font-bold text-[#0F2A21]" : "font-semibold text-[#F4EEE1]/85"}`}
+              >
+                {x ?? t("الكل")}
+              </Link>
+            );
+          })}
+        </nav>
         <button
           type="button"
           onClick={() => setMuted((m) => !m)}
           aria-label={muted ? t("تشغيل الصوت") : t("كتم الصوت")}
-          className="clip-glass pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full"
+          className="clip-glass pointer-events-auto flex h-11 w-11 flex-none items-center justify-center rounded-full"
         >
           <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
@@ -349,6 +345,7 @@ function ClipSlide({
   const [ready, setReady] = useState<"file" | "link" | null>(null);
   const fileRef = useRef<File | null>(null);
   const [note, setNote] = useState("");
+  const [more, setMore] = useState(false);
   // قلب الضغطتين: بيظهر مكان الصباع، والـ key بيخلّي كل ضغطتين يعملوا قلب جديد
   const [heart, setHeart] = useState<{ x: number; y: number; key: number } | null>(null);
   const fav = useFavorites();
@@ -556,8 +553,8 @@ function ClipSlide({
     }
   };
 
-  const act = "flex flex-col items-center gap-1 text-[11px] font-medium leading-[14px] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
-  const actIcon = "clip-glass flex h-12 w-12 items-center justify-center rounded-full transition-colors";
+  const act = "flex flex-col items-center gap-1 text-[11px] font-semibold leading-[14px] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
+  const actIcon = "flex h-12 w-12 items-center justify-center rounded-full bg-[#0F1412]/35 backdrop-blur-[6px] transition-colors";
   const modeInfo: Record<PlayMode, { label: string; aria: string }> = {
     auto: { label: t("تلقائي"), aria: t("التشغيل التلقائي مفعّل: اضغط للتكرار") },
     repeat: { label: t("تكرار"), aria: t("تكرار المقطع مفعّل: اضغط للإيقاف بعد المقطع") },
@@ -624,132 +621,213 @@ function ClipSlide({
         </span>
       )}
 
-      {/* الجزء اللي تحت: الأزرار على اليمين فوق الكلام، والكلام واخد العرض كله */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#0A1612]/[.97] via-[#0A1612]/80 to-transparent pb-[calc(0.5rem+var(--tabbar))] pt-24">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4">
-          <div className="pointer-events-auto flex flex-col items-center gap-3.5 self-start">
-            <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={act}>
-              <span className={`${actIcon} ${saved ? "!border-[#E7CD94]/60 !bg-[#E7CD94]/20" : ""}`}>
-                <HeartIcon filled={saved} className={`h-[22px] w-[22px] ${saved ? "text-[#E7CD94]" : ""}`} />
-              </span>
-              {t("المفضلة")}
-            </button>
-            <button type="button" onClick={share} disabled={!!busy} aria-label={t("مشاركة على حالة واتساب")} className={act}>
-              <span className={actIcon}>
-                {busy === "share" ? (
-                  pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
-                ) : (
-                  <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" />
-                    <path d="M9 8.6c0 3.5 2.9 6.4 6.4 6.4l1-1.6-2-1-1 .9c-1-.5-2-1.5-2.6-2.6l.9-1-1-2z" />
-                  </svg>
-                )}
-              </span>
-              {t("حالة واتساب")}
-            </button>
-            <button type="button" onClick={download} disabled={!!busy} aria-label={t("تحميل")} className={act}>
-              <span className={actIcon}>
-                {busy === "download" ? (
-                  pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
-                ) : (
-                  <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" />
-                  </svg>
-                )}
-              </span>
-              {t("تحميل")}
-            </button>
-            <button type="button" onClick={copyLink} aria-label={t("نسخ الرابط")} className={act}>
-              <span className={actIcon}>
-                <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
-                  <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-                </svg>
-              </span>
-              {t("الرابط")}
-            </button>
-            {/* طريقة التشغيل: زرار واحد بيلف بين تلقائي ← تكرار ← مقطع واحد */}
-            <button type="button" onClick={onCycleMode} aria-label={modeInfo[mode].aria} className={act}>
-              <span className={`${actIcon} ${mode !== "once" ? "!border-[#E7CD94]/55 !bg-[#E7CD94]/20 text-[#E7CD94]" : ""}`}>
-                <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  {mode === "auto" ? (
-                    <>
-                      <path d="M5 5.5v13l9-6.5z" />
-                      <path d="M18 5.5v13" />
-                    </>
-                  ) : mode === "repeat" ? (
-                    <>
-                      <path d="M17 3l3 3-3 3" />
-                      <path d="M4 12V9a3 3 0 0 1 3-3h13" />
-                      <path d="M7 21l-3-3 3-3" />
-                      <path d="M20 12v3a3 3 0 0 1-3 3H4" />
-                    </>
+      {/* الجزء اللي تحت (زي التصميم): الأزرار عمود على اليمين، والكلام جنبها، وتحتهم «استمع للمقطع الكامل» وشريط التقدّم */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#060A08]/[.92] via-[#060A08]/60 to-transparent pb-[calc(var(--tabbar)+var(--fab-lift))] pt-40">
+        <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 pb-3">
+          <div className="flex items-end gap-3">
+            <div className="pointer-events-auto flex flex-none flex-col items-center gap-4">
+              <button type="button" onClick={() => fav.toggle(favKey)} aria-pressed={saved} aria-label={saved ? t("إزالة من المفضلة") : t("حفظ في المفضلة")} className={`${act} ${saved ? "text-[#E7CD94]" : ""}`}>
+                <span className={actIcon}>
+                  <HeartIcon filled={saved} className={`h-[26px] w-[26px] ${saved ? "text-[#E7CD94]" : ""}`} />
+                </span>
+                {t("المفضلة")}
+              </button>
+              <button type="button" onClick={share} disabled={!!busy} aria-label={t("مشاركة على حالة واتساب")} className={act}>
+                <span className={actIcon}>
+                  {busy === "share" ? (
+                    pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
                   ) : (
-                    <path d="M7 4.5v15l12-7.5z" />
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="18" cy="5.5" r="2.5" />
+                      <circle cx="6" cy="12" r="2.5" />
+                      <circle cx="18" cy="18.5" r="2.5" />
+                      <path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" />
+                    </svg>
                   )}
-                </svg>
-              </span>
-              {modeInfo[mode].label}
-            </button>
-          </div>
+                </span>
+                {t("شارك")}
+              </button>
+              <button type="button" onClick={download} disabled={!!busy} aria-label={t("تحميل")} className={act}>
+                <span className={actIcon}>
+                  {busy === "download" ? (
+                    pct !== null && pct >= 0 ? <span className="text-xs font-bold tabular-nums">{pct}%</span> : spinner
+                  ) : (
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" />
+                    </svg>
+                  )}
+                </span>
+                {t("حمّل")}
+              </button>
+              <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-label={t("المزيد")} className={act}>
+                <span className={actIcon}>
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="currentColor">
+                    <circle cx="12" cy="5" r="1.8" />
+                    <circle cx="12" cy="12" r="1.8" />
+                    <circle cx="12" cy="19" r="1.8" />
+                  </svg>
+                </span>
+                {t("المزيد")}
+              </button>
+            </div>
 
-          <div className="pointer-events-auto flex flex-col items-start gap-2.5">
-            {clip.tag && (
-              <Link
-                href={`/clips?tag=${encodeURIComponent(clip.tag)}&c=${clip.id}`}
-                aria-label={t("كل مقاطع «{x}»", { x: clip.tag })}
-                className="flex min-h-7 items-center rounded-full border border-[#E7CD94]/45 px-2.5 text-[11px] font-semibold leading-[14px] text-[#E7CD94] transition-colors hover:bg-[#E7CD94]/15"
+            <div className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-2.5 pb-1">
+              <h2
+                className={
+                  /[\uFD3E\uFD3F]|[\u064B-\u0652]/.test(clip.title)
+                    ? "font-quran text-2xl leading-[2] [text-shadow:0_2px_12px_rgba(0,0,0,.5)] [text-wrap:pretty]"
+                    : "text-xl font-bold leading-8 [text-shadow:0_2px_12px_rgba(0,0,0,.5)] [text-wrap:pretty]"
+                }
               >
-                {clip.tag}
-              </Link>
-            )}
-            <div className="flex gap-2.5">
-              <span aria-hidden className="w-[3px] flex-none rounded-full bg-[#E7CD94]" />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <h2 className="text-lg font-semibold leading-7 [text-wrap:pretty]">{clip.title}</h2>
-                {clip.description && <p className="line-clamp-2 text-[13px] leading-5 text-[#F6F1E6]/75">{clip.description}</p>}
-              </div>
+                {clip.title}
+              </h2>
+              {clip.tag && (
+                <Link
+                  href={`/clips?tag=${encodeURIComponent(clip.tag)}&c=${clip.id}`}
+                  aria-label={t("كل مقاطع «{x}»", { x: clip.tag })}
+                  className="self-start text-[13px] font-bold leading-[18px] text-[#E7CD94]"
+                >
+                  {clip.tag}
+                </Link>
+              )}
+              {(clip.full || clip.description) && (
+                <p className="line-clamp-2 text-xs leading-4 text-[#F4EEE1]/75">{clip.full ? t("من {x}", { x: clip.full.title }) : clip.description}</p>
+              )}
             </div>
           </div>
 
           {clip.full && (
             <Link href={clip.full.href} className="clip-glass pointer-events-auto flex h-11 items-center gap-2.5 rounded-[14px] px-3 text-[13px] font-semibold">
               <span className="flex-1">{t("استمع للمقطع الكامل")}</span>
-              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m15 6-6 6 6 6" />
               </svg>
             </Link>
           )}
           {note && <p className="text-sm text-[#E7CD94]">{note}</p>}
           <span className="sr-only">{SITE}</span>
+        </div>
 
-          {/* شريط التقدّم: الوقت على الجنبين، وتقدر تسحبه تقدّم أو ترجع */}
-          <div dir="ltr" className="pointer-events-auto flex h-6 items-center gap-2.5 text-[11px] tabular-nums text-[#F6F1E6]/75">
-            <span>{fmtTime(active ? time : 0)}</span>
-            {active && dur > 0 ? (
-              <input
-                type="range"
-                min={0}
-                max={dur}
-                step={0.1}
-                value={Math.min(time, dur)}
-                onChange={(e) => {
-                  const el = v.current;
-                  const to = Number(e.target.value);
-                  setTime(to);
-                  if (el) el.currentTime = to;
-                }}
-                aria-label={t("التقدّم في المقطع")}
-                className="clip-progress flex-1"
-                style={{ "--pct": `${(Math.min(time, dur) / dur) * 100}%` } as React.CSSProperties}
-              />
-            ) : (
-              <span className="h-[3px] flex-1 rounded-full bg-white/20" />
-            )}
-            <span>{dur ? fmtTime(dur) : "–:––"}</span>
-          </div>
+        {/* شريط التقدّم: خط رفيع بعرض الشاشة فوق التابات، وتقدر تسحبه */}
+        <div dir="ltr" className="pointer-events-auto relative h-[3px]">
+          {active && dur > 0 ? (
+            <input
+              type="range"
+              min={0}
+              max={dur}
+              step={0.1}
+              value={Math.min(time, dur)}
+              onChange={(e) => {
+                const el = v.current;
+                const to = Number(e.target.value);
+                setTime(to);
+                if (el) el.currentTime = to;
+              }}
+              aria-label={t("التقدّم في المقطع")}
+              aria-valuetext={`${fmtTime(time)} / ${fmtTime(dur)}`}
+              className="clip-progress clip-progress-thin absolute inset-x-0 -top-[7px] w-full"
+              style={{ "--pct": `${(Math.min(time, dur) / dur) * 100}%` } as React.CSSProperties}
+            />
+          ) : (
+            <span className="absolute inset-0 bg-white/20" />
+          )}
         </div>
       </div>
+
+      {more && (
+        <ClipMoreSheet
+          onClose={() => setMore(false)}
+          onCopy={() => {
+            setMore(false);
+            copyLink();
+          }}
+          onWhatsapp={() => {
+            setMore(false);
+            share();
+          }}
+          mode={mode}
+          modeLabel={modeInfo[mode].label}
+          onCycleMode={onCycleMode}
+        />
+      )}
     </section>
+  );
+}
+
+/** «المزيد» في المقتطف: حالة واتساب، نسخ الرابط، وطريقة التشغيل */
+function ClipMoreSheet({
+  onClose,
+  onCopy,
+  onWhatsapp,
+  mode,
+  modeLabel,
+  onCycleMode,
+}: {
+  onClose: () => void;
+  onCopy: () => void;
+  onWhatsapp: () => void;
+  mode: PlayMode;
+  modeLabel: string;
+  onCycleMode: () => void;
+}) {
+  const { t } = useL();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const row = "flex h-[54px] w-full items-center gap-3 px-1 text-start text-[15px] font-semibold";
+  const ico = "grid h-9 w-9 flex-none place-items-center rounded-xl bg-[#F4EEE1]/[0.08] text-[#E7CD94]";
+  // على الـ body: الفيد نفسه طبقة لوحده، فلو اللوحة جواه التابات بتغطيها
+  return createPortal(
+    <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={t("المزيد")}>
+      <button type="button" aria-label={t("إغلاق")} onClick={onClose} className="absolute inset-0 bg-black/55" />
+      <div className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[26px] border-t border-white/10 bg-[#15211C] px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2.5 text-[#F4EEE1]">
+        <span aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/20" />
+        <button type="button" onClick={onWhatsapp} className={row}>
+          <span className={ico}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" />
+              <path d="M9 8.6c0 3.5 2.9 6.4 6.4 6.4l1-1.6-2-1-1 .9c-1-.5-2-1.5-2.6-2.6l.9-1-1-2z" />
+            </svg>
+          </span>
+          {t("حالة واتساب")}
+        </button>
+        <button type="button" onClick={onCopy} className={`${row} border-t border-white/[0.08]`}>
+          <span className={ico}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+              <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+            </svg>
+          </span>
+          {t("انسخ الرابط")}
+        </button>
+        <button type="button" onClick={onCycleMode} className={`${row} border-t border-white/[0.08]`}>
+          <span className={ico}>
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              {mode === "auto" ? (
+                <>
+                  <path d="M5 5.5v13l9-6.5z" />
+                  <path d="M18 5.5v13" />
+                </>
+              ) : mode === "repeat" ? (
+                <>
+                  <path d="M17 3l3 3-3 3" />
+                  <path d="M4 12V9a3 3 0 0 1 3-3h13" />
+                  <path d="M7 21l-3-3 3-3" />
+                  <path d="M20 12v3a3 3 0 0 1-3 3H4" />
+                </>
+              ) : (
+                <path d="M7 4.5v15l12-7.5z" />
+              )}
+            </svg>
+          </span>
+          <span className="flex-1">{t("طريقة التشغيل")}</span>
+          <span className="text-[13px] font-normal text-[#F4EEE1]/65">{modeLabel}</span>
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }

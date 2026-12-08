@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClipsFeed, type FeedClip } from "@/components/ClipsFeed";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
-import { clipFileUrl, loadClips } from "@/lib/clips";
+import { clipFileUrl, clipTags, loadClips } from "@/lib/clips";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
 const DEFAULT_DESC = "مقاطع قصيرة من تلاوات الشيخ ياسر الدوسري وخطبه ودروسه.";
@@ -71,5 +71,8 @@ export default async function ClipsPage({ params, searchParams }: { params: Lang
 
   // الترتيب العشوائي بيتعمل في ClipsFeed مع كل فتحة للتاب.
   // الـ key بيتغيّر مع كل مرة السيرفر يعرض الصفحة (زي الرجوع من مقطع مشارك لـ /clips)، فالفيد بيتخلط من جديد
-  return <ClipsFeed key={Date.now()} clips={feed} startId={searchParams.c} tag={tag} />;
+  // التصنيفات اللي فوق: «الكل» + أكتر ٣ مستخدمين (ولو المفتوح دلوقتي مش منهم بيتضاف)
+  const top = clipTags(visible).slice(0, 3);
+  const tags = tag && !top.includes(tag) ? [...top, tag] : top;
+  return <ClipsFeed key={Date.now()} clips={feed} startId={searchParams.c} tag={tag} tags={tags} />;
 }

@@ -338,6 +338,15 @@
   width: 12px; height: 12px; border: 0; border-radius: 50%;
   background: #E7CD94; box-shadow: 0 0 0 4px rgb(231 205 148 / 0.22);
 }
+/* شريط التقدّم الرفيع تحت المقطع (زي التصميم): الدايرة بتظهر بس وانت بتسحب */
+.clip-progress-thin {
+  height: 17px;
+  background-size: 100% 3px;
+  background-position: bottom;
+  background-image: linear-gradient(to right, #F4EEE1 var(--pct, 0%), rgb(244 238 225 / 0.2) var(--pct, 0%));
+}
+.clip-progress-thin::-webkit-slider-thumb { opacity: 0; transform: translateY(7px); }
+.clip-progress-thin:active::-webkit-slider-thumb { opacity: 1; }
 /* الزجاج الغامق بتاع أزرار المقتطفات */
 .clip-glass {
   background: rgb(14 31 25 / 0.42);
