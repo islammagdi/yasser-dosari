@@ -20,15 +20,15 @@ const DISMISS_KEY = "yd-wird-dismissed";
 const durationLabel = (d: number, { t, toArabicDigits }: L) =>
   d === 7 ? t("أسبوع") : d === 10 ? t("١٠ أيام") : d === 30 ? t("شهر") : d === 60 ? t("شهرين") : t("{n} يومًا", { n: toArabicDigits(d) });
 
-const EDITION_KEY = "yd-wird-edition";
-const MURATTAL = "المصحف المرتل";
-const editionOf = (r: Recording) => r.versionLabel || MURATTAL;
+export const EDITION_KEY = "yd-wird-edition";
+export const MURATTAL = "المصحف المرتل";
+export const editionOf = (r: Recording) => r.versionLabel || MURATTAL;
 
 /**
  * طابور ورد اليوم: كل سورة في النصيب كتسجيل، والسور الناقصة (أول وآخر النصيب) كمقطع
  * من وقت أول آية لآخر آية، من توقيت الآيات بتاع mp3quran. لو التوقيت مش متاح بنشغّل السورة كاملة.
  */
-async function buildQueue(portion: WirdPortion, bySurah: Map<number, Recording>): Promise<Recording[]> {
+export async function buildQueue(portion: WirdPortion, bySurah: Map<number, Recording>): Promise<Recording[]> {
   const out: Recording[] = [];
   const last = portion.segments.length - 1;
   for (const [i, seg] of portion.segments.entries()) {

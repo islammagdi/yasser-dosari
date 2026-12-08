@@ -13,6 +13,8 @@ import { SurahMap } from "@/components/SurahMap";
 import { homeCollections, surahStats } from "@/lib/homeCollections";
 import { buildSurahIndex } from "@/lib/surahIndex";
 import { InstallCard } from "@/components/InstallCard";
+import { HomeMobile } from "@/components/HomeMobile";
+import { newestAdded } from "@/lib/sort";
 import { RamadanCard } from "@/components/RamadanCard";
 import { HomeBrowser, type HomeSection } from "@/components/HomeBrowser";
 import { recordings } from "@/lib/api";
@@ -101,8 +103,15 @@ export default async function HomePage() {
   // مقتطف اليوم: من آخر ٣٠ مقطع، والاختيار بيحصل في المتصفح بتاريخ مكة
   const clipCards = (await loadClips()).slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
 
+  const newest = newestAdded(allLists.flat()).slice(0, 5);
+
   return (
-    <div className="flex flex-col gap-12">
+    <>
+    {/* الموبايل: الرئيسية الجديدة (زي التطبيق). من md وفوق: زي ما هي */}
+    <div className="md:hidden">
+      <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} />
+    </div>
+    <div className="hidden flex-col gap-12 md:flex">
       {/* إعلان واحد فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم»: ربط الأجهزة أو الإذاعة (HomePromo) */}
       <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<HomePromo />} />
       <div className="empty:hidden lg:hidden">
@@ -122,5 +131,6 @@ export default async function HomePage() {
       <HomeBrowser sections={sections.filter((s) => s.total > 0)} />
       <InstallCard />
     </div>
+    </>
   );
 }
