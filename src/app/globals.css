@@ -38,10 +38,16 @@
 /* قارئ السورة على الموبايل من غير تابات: المشغّل والكارت العايم بينزلوا لتحت */
 :root:has(.no-tabbar) {
   --tabbar: env(safe-area-inset-bottom, 0px);
+  --fab-lift: 0px;
+}
+/* زرار الإذاعة طالع فوق الشريط بـ ٣٠px: المشغّل الصغير بيترفع فوقه */
+:root {
+  --fab-lift: 1.75rem;
 }
 @media (min-width: 1280px) {
   :root {
     --tabbar: 0px;
+    --fab-lift: 0px;
   }
 }
 :root[data-theme="dark"] {
@@ -344,6 +350,8 @@
 .eq-bar { transform-origin: center bottom; animation: eq 0.9s ease-in-out infinite alternate; }
 .eq-bar:nth-child(2) { animation-delay: -0.3s; }
 .eq-bar:nth-child(3) { animation-delay: -0.6s; }
+/* موجة زرار الإذاعة في الشريط وهي على الهواء */
+@keyframes fab-wave { 0% { transform: scale(0.92); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
 @keyframes eq { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
 
 /* حركة الدخول — في الـ hero بس */

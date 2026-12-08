@@ -76,7 +76,7 @@ export function PlayerBar() {
         setFull(true);
       }}
       /* موبايل: كارت عايم فوق التابات. في المقتطفات بيختفي عشان ميغطيش المقطع (المقطع بيوقّف التلاوة أصلًا) */
-      className={`glass fixed inset-x-0 bottom-[var(--tabbar)] z-40 border-t border-fg/10 max-md:inset-x-2 max-md:bottom-[calc(var(--tabbar)+0.375rem)] max-md:overflow-hidden max-md:rounded-2xl max-md:border-0 max-md:!bg-[#1E4A3C] max-md:text-[#F1EEE6] max-md:shadow-[0_12px_30px_-16px_rgba(0,0,0,.5)] max-md:![backdrop-filter:none] xl:pb-[env(safe-area-inset-bottom)] ${pathname === "/clips" ? "max-xl:hidden" : ""} ${p.current.youtubeId ? "" : "cursor-pointer"}`}
+      className={`glass fixed inset-x-0 bottom-[calc(var(--tabbar)+var(--fab-lift))] z-40 border-t border-fg/10 max-md:inset-x-2 max-md:bottom-[calc(var(--tabbar)+var(--fab-lift)+0.375rem)] max-md:overflow-hidden max-md:rounded-2xl max-md:border-0 max-md:!bg-[#1E4A3C] max-md:text-[#F1EEE6] max-md:shadow-[0_12px_30px_-16px_rgba(0,0,0,.5)] max-md:![backdrop-filter:none] xl:pb-[env(safe-area-inset-bottom)] ${pathname === "/clips" || (p.radio && pathname === "/radio") ? "max-xl:hidden" : ""} ${p.current.youtubeId ? "" : "cursor-pointer"}`}
     >
       {/* خط التقدّم للموبايل */}
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] md:hidden">
@@ -103,7 +103,12 @@ export function PlayerBar() {
                 {recTitle(p.current)}
               </Link>
             ) : (
-              <span className="truncate text-xs font-semibold leading-4 md:text-[15px] md:leading-normal">{recTitle(p.current)}</span>
+              <span className="truncate text-xs font-semibold leading-4 md:text-[15px] md:leading-normal">
+                {p.radio && (
+                  <span className="me-1.5 rounded bg-[#E5484D] px-[5px] py-px align-[1px] text-[9px] font-bold leading-[15px] text-white md:hidden">{t("الإذاعة")}</span>
+                )}
+                {recTitle(p.current)}
+              </span>
             )}
             <span className={`truncate text-xs leading-4 ${p.error || act.note || p.elsewhere ? "text-gold-soft" : "max-md:text-[#C9D3CC] md:text-muted"}`}>
               {p.error ??
@@ -111,7 +116,13 @@ export function PlayerBar() {
                   (p.elsewhere
                     ? t("شغّالة في تاب تاني")
                     : p.radio
-                      ? `${t("الإذاعة")} · ${section}`
+                      ? (
+                          <>
+                            {/* الموبايل: «الإذاعة» علامة حمرا جنب العنوان، فالسطر ده القسم بس */}
+                            <span className="max-md:hidden">{t("الإذاعة")} · </span>
+                            {section}
+                          </>
+                        )
                       : (
                           <>
                             {/* الموبايل: السطر الوصفي (السورة) زي التصميم، والكمبيوتر: القسم */}

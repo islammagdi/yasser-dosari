@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageMeta, type LangParams } from "@/lib/i18n/server";
 import { RadioView } from "@/components/RadioView";
+import { RadioMobile } from "@/components/RadioMobile";
 import { recordings } from "@/lib/api";
 import type { Category, Recording } from "@/types";
 
@@ -26,8 +27,14 @@ export default async function RadioPage() {
 
   return (
     <>
-      <div aria-hidden className="pattern-stars page-pattern" />
-      <RadioView pool={pool} />
+      {/* الموبايل: تاب الإذاعة الجديد (القنوات وشاشة على الهواء). الكمبيوتر زي ما هو */}
+      <div className="md:hidden">
+        <RadioMobile pool={pool} />
+      </div>
+      <div className="hidden md:block">
+        <div aria-hidden className="pattern-stars page-pattern" />
+        <RadioView pool={pool} />
+      </div>
     </>
   );
 }

@@ -12,7 +12,7 @@ import { usePlayer } from "./PlayerProvider";
  * اللي كان في «المزيد» (الإذاعة، الجدول، القوايم، المحفوظ، الربط، عن الموقع) بقى في «مكتبتي».
  * ارتفاعه في --tabbar (globals.css)، وشريط المشغّل والمقتطفات بيترفعوا فوقه بنفس المتغيّر.
  */
-const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/radio", "/settings"];
+const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings"];
 
 export function MobileTabBar() {
   const { t } = useL();
@@ -27,16 +27,18 @@ export function MobileTabBar() {
     { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" },
     // لحد ما صفحة التلاوات الجديدة تتبني: بتفتح على الفروض، وأي قسم بيعلّم التاب
     { key: "rec", label: "التلاوات", icon: <HeadphonesIcon />, href: "/fard", active: onCategory },
+    // الإذاعة في النص كزرار دهبي طالع فوق الشريط (FAB)، والمقتطفات اتنقلت للرئيسية والتلاوات
+    { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") },
     { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") },
-    { key: "clips", label: "المقتطفات", icon: <ReelIcon />, href: "/clips", active: onClips },
     { key: "library", label: "مكتبتي", icon: <LibraryIcon />, href: "/library", active: LIBRARY_PATHS.some(under) },
   ];
 
-  // فوق الفيديو في المقتطفات: غامق زي ريلز. غير كده: لون الصفحة وخط رفيع فوق (زي التصميم)
   // قارئ السورة على الموبايل: شاشة قراءة كاملة من غير التابات (زي التصميم)، والرجوع من الهيدر
   if (/^\/quran\/\d+/.test(pathname)) return null;
 
-  const barTone = onClips ? "bg-[#0B1310] border-white/[0.08]" : "bg-ink border-line";
+  // فوق الفيديو في المقتطفات، وشاشة الإذاعة وهي على الهواء: غامق. غير كده: لون الصفحة وخط رفيع فوق (زي التصميم)
+  const dark = onClips || (under("/radio") && Boolean(player.radio));
+  const barTone = dark ? "bg-[#0B1310] border-white/[0.08]" : "bg-ink border-line";
 
   return (
     <nav
@@ -44,26 +46,58 @@ export function MobileTabBar() {
       className={`fixed inset-x-0 bottom-0 z-[48] border-t pb-[env(safe-area-inset-bottom)] xl:hidden ${barTone}`}
     >
       <ul className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-1">
-        {tabs.map((tab) => (
-          <li key={tab.key}>
-            <Link
-              href={tab.href}
-              aria-current={tab.active ? "page" : undefined}
-              className={`flex w-full flex-col items-center gap-[3px] py-1 text-[11px] leading-[14px] transition-colors ${
-                tab.active ? (onClips ? "font-bold text-white" : "font-bold text-gold-soft") : onClips ? "text-white/60" : "text-muted"
-              }`}
-            >
-              <span className="relative" data-on={tab.active || undefined}>
-                {tab.icon}
-                {/* الإذاعة بقت في «مكتبتي»: نقطة حمرا على التاب وهي شغّالة */}
-                {tab.key === "library" && radioOnAir && (
-                  <span aria-hidden className="absolute -end-1 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-[#E5484D] ring-2 ring-ink motion-reduce:animate-none" />
-                )}
-              </span>
-              <span className="whitespace-nowrap">{t(tab.label)}</span>
-            </Link>
-          </li>
-        ))}
+        {tabs.map((tab) =>
+          tab.key === "radio" ? (
+            <li key={tab.key} className="self-end">
+              <Link
+                href={tab.href}
+                aria-current={tab.active ? "page" : undefined}
+                aria-label={radioOnAir ? `${t("الإذاعة")} · ${t("مباشر")}` : t("الإذاعة")}
+                className={`flex w-full flex-col items-center gap-[3px] pb-1 text-[11px] leading-[14px] ${
+                  tab.active ? (dark ? "font-bold text-[#E7CD94]" : "font-bold text-gold-soft") : dark ? "text-white/60" : "text-muted"
+                }`}
+              >
+                <span
+                  className={`relative -mt-[30px] grid h-[58px] w-[58px] place-items-center rounded-full bg-[linear-gradient(160deg,#F0D9A4,#CDAA62)] text-[#2A1E08] shadow-[0_0_0_5px_var(--fab-ring),0_14px_26px_-8px_rgba(205,170,98,.65)] ${
+                    dark ? "[--fab-ring:#0B1310]" : "[--fab-ring:rgb(var(--c-ink))]"
+                  }`}
+                >
+                  {radioOnAir && (
+                    <>
+                      <span aria-hidden className="absolute -inset-[7px] animate-[fab-wave_2.4s_ease-out_infinite] rounded-full border-2 border-[#E7CD94]/45 motion-reduce:animate-none" />
+                      <span aria-hidden className="absolute -inset-[14px] animate-[fab-wave_2.4s_ease-out_1.2s_infinite] rounded-full border border-[#E7CD94]/20 motion-reduce:animate-none" />
+                    </>
+                  )}
+                  <RadioIcon big />
+                  {radioOnAir && (
+                    <span
+                      aria-hidden
+                      className={`absolute -start-0.5 -top-0.5 h-4 rounded-full bg-[#E5484D] px-[5px] text-[8px] font-bold leading-4 text-white ring-2 ${dark ? "ring-[#0B1310]" : "ring-ink"}`}
+                    >
+                      {t("مباشر")}
+                    </span>
+                  )}
+                </span>
+                <span className="whitespace-nowrap">{t(tab.label)}</span>
+              </Link>
+            </li>
+          ) : (
+            <li key={tab.key}>
+              <Link
+                href={tab.href}
+                aria-current={tab.active ? "page" : undefined}
+                className={`flex w-full flex-col items-center gap-[3px] py-1 text-[11px] leading-[14px] transition-colors ${
+                  tab.active ? (dark ? "font-bold text-white" : "font-bold text-gold-soft") : dark ? "text-white/60" : "text-muted"
+                }`}
+              >
+                <span className="relative" data-on={tab.active || undefined}>
+                  {tab.icon}
+                </span>
+                <span className="whitespace-nowrap">{t(tab.label)}</span>
+              </Link>
+            </li>
+          ),
+        )}
       </ul>
     </nav>
   );
@@ -92,10 +126,10 @@ const HeadphonesIcon = () => (
     <circle cx="17" cy="16" r="3" />
   </svg>
 );
-const ReelIcon = () => (
-  <svg {...ico}>
-    <rect x="6" y="3" width="12" height="18" rx="3" />
-    <path d="m10.5 9.5 4 2.5-4 2.5z" />
+const RadioIcon = ({ big }: { big?: boolean }) => (
+  <svg {...ico} className={big ? "h-[26px] w-[26px] [stroke-width:2]" : ico.className}>
+    <circle cx="12" cy="12" r="2" />
+    <path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
   </svg>
 );
 const BookIcon = () => (
