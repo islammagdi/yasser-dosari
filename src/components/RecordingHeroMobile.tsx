@@ -30,8 +30,11 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
   const { formatDuration, toArabicDigits, t, recTitle, recSubtitle, surahName, en } = useL();
   const router = useRouter();
   const [startAt, setStartAt] = useState(0);
+  // الحفظ بدون نت بيتعرف على الجهاز بس: يظهر بعد التحميل عشان السيرفر والمتصفح يرسموا نفس الحاجة
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setStartAt(Math.max(0, Number(new URLSearchParams(window.location.search).get("t")) || 0));
+    setMounted(true);
   }, []);
   const p = usePlayer();
   const resumeSec = useProgressTime(r.id);
@@ -45,7 +48,17 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
   const favorite = fav.isFavorite(r.id);
   const inList = pl.lists.some((l) => l.items.some((x) => x.id === r.id));
   const number = r.surah ?? r.night;
-  const title = recTitle(r);
+  // الفروض زي التصميم: «صلاة العشاء» عنوان، والتاريخ في السطر اللي تحته
+  const full = recTitle(r);
+  const split = r.category === "fard" && full.includes("، ") ? [full.slice(0, full.indexOf("، ")), full.slice(full.indexOf("، ") + 2)] : null;
+  const title = split ? split[0] : full;
+  const weekday = r.date ? new Intl.DateTimeFormat(en ? "en" : "ar", { weekday: "long", timeZone: "UTC" }).format(new Date(`${r.date.slice(0, 10)}T12:00:00Z`)) : "";
+  const subParts = (recSubtitle(r) || "").split(" · ").filter(Boolean);
+  // السطر الوصفي: لو بيتكلم عن السور فالكبسولة الدهبي بتغني عنه، والباقي (زي «تلاوة عراقية») كبسولة عادية
+  const tags = split ? subParts.filter((x) => !/^(من |From )/.test(x) && !/سورة|Surah/.test(x)) : [];
+  const subLine = split
+    ? [weekday, split[1], r.durationSec ? formatDuration(r.durationSec) : ""].filter(Boolean).join(" · ").replace(` · ${split[1]}`, ` ${split[1]}`)
+    : [recSubtitle(r), r.durationSec ? formatDuration(r.durationSec) : ""].filter(Boolean).join(" · ");
   const surahs = r.category === "mushaf" ? [] : surahsMentioned(r);
 
   const share = async () => {
@@ -53,7 +66,7 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
     const url = `${window.location.origin}${en ? "/en" : ""}/${r.category}/${r.id}${at ? `?t=${at}` : ""}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title, text: title, url });
+        await navigator.share({ title: full, text: full, url });
         track({ type: "share", id: r.id });
       } catch {
         /* المستخدم قفل قايمة المشاركة */
@@ -95,9 +108,7 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
         <div className="flex items-start gap-1">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold leading-8">{title}</h1>
-            {(recSubtitle(r) || r.durationSec) && (
-              <p className="text-sm leading-5 text-muted">{[recSubtitle(r), r.durationSec ? formatDuration(r.durationSec) : ""].filter(Boolean).join(" · ")}</p>
-            )}
+            {subLine && <p className="text-sm leading-5 text-muted">{subLine}</p>}
           </div>
           <button type="button" onClick={share} aria-label={t("مشاركة")} className={roundBtn}>
             <svg aria-hidden viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -115,12 +126,17 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
             </svg>
           </button>
         </div>
-        {surahs.length > 0 && (
+        {(surahs.length > 0 || tags.length > 0) && (
           <div className="flex flex-wrap gap-2">
             {surahs.map((n) => (
               <Link key={n} href={`/surah/${n}`} className="flex h-[34px] items-center rounded-full bg-gold/15 px-3.5 text-[13px] font-semibold text-gold-soft">
                 {en ? `Surah ${surahName(n)} ›` : `سورة ${surahName(n)} ›`}
               </Link>
+            ))}
+            {tags.map((x) => (
+              <span key={x} className="flex h-[34px] items-center rounded-full border border-line px-3.5 text-[13px] text-muted">
+                {x}
+              </span>
             ))}
           </div>
         )}
@@ -155,7 +171,7 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
             </svg>
             {t("لقايمة")}
           </button>
-          {act.canOffline && (
+          {mounted && act.canOffline && (
             <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} className={`${action} ${act.saved ? "text-gold-soft" : "text-text"}`}>
               <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="9" />

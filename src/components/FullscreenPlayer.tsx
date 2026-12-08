@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import type { Ayah, AyahTiming } from "@/lib/api/quranText";
 import { useFavorites } from "@/lib/useFavorites";
 import { PlayerQueue } from "./PlayerQueue";
-import { DownloadIcon, PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
+import { PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
 import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
@@ -285,7 +285,7 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
             <SkipIcon dir={1} />
           </button>
           <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={`${cb} h-12 w-12`}>
-            <NextIcon className="h-6 w-6" />
+            <NextIcon className="h-6 w-6 rtl:-scale-x-100" />
           </button>
         </div>
 
@@ -333,7 +333,11 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           </div>
           {act.canOffline && (
             <button type="button" onClick={act.toggleOffline} disabled={act.saving !== null} aria-label={t("حفظ بدون إنترنت")} className={`${tool} ${act.saved ? "!text-[#E7CD94]" : ""}`}>
-              <DownloadIcon done={act.saved} />
+              {/* دايرة وسهم زي التصميم */}
+              <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                {act.saved ? <path d="m8 12.5 3 3 5-6" /> : <path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" />}
+              </svg>
               {act.saving !== null ? `${toArabicDigits(Math.round(act.saving))}${t("٪")}` : act.saved ? t("محفوظة") : t("حفظ")}
             </button>
           )}

@@ -55,7 +55,7 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-[#E7CD94] shadow-[0_0_0_3px_rgba(231,205,148,.25)]" />
                 {t("كمّل من حيث وقفت")}
               </span>
-              <span className="font-ruqaa text-[40px] font-bold leading-[1.15]">{resume.rec.surah ? (lang === "en" ? `Surah ${surahName(resume.rec.surah)}` : `سورة ${surahName(resume.rec.surah)}`) : resume.rec.title}</span>
+              <span className="rtl:font-ruqaa text-[40px] font-bold leading-[1.15]">{resume.rec.surah ? (lang === "en" ? `Surah ${surahName(resume.rec.surah)}` : `سورة ${surahName(resume.rec.surah)}`) : resume.rec.title}</span>
             </span>
             <Ring ratio={resume.t / resume.d} playing={player.current?.id === resume.rec.id && player.isPlaying} />
           </span>

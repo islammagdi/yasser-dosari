@@ -97,7 +97,7 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
         </button>
         <button type="button" onClick={() => setSheet(true)} aria-haspopup="dialog" className="flex flex-col items-center rounded-2xl px-3 py-1">
           <span className="flex items-center gap-1.5">
-            <span className="whitespace-nowrap font-ruqaa text-[26px] font-bold leading-[1.25] text-gold-soft">
+            <span className="whitespace-nowrap rtl:font-ruqaa text-[26px] font-bold leading-[1.25] text-gold-soft">
               {activeMonth ? `${hijriMonthName(activeMonth)} ${yLabel}` : yLabel}
             </span>
             <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 text-gold" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">

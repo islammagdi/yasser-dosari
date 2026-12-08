@@ -91,9 +91,9 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
           })}
         </div>
       )}
-      {kind === "rare" && (
+      {kind === "rare" && list.length > 0 && (
         <div className="flex items-center justify-between">
-          <span className="text-[13px] text-muted">{countLabel}</span>
+          <span className="text-[13px] text-muted">{list.length ? countLabel : ""}</span>
           <span className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold">{t("الأحدث")}</span>
         </div>
       )}
@@ -107,7 +107,7 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
         >
           <span aria-hidden className="pattern-stars absolute inset-0 opacity-10" />
           <span className="relative text-[11px] font-semibold text-[#E7CD94]">{t("أُضيفت حديثًا")}</span>
-          <span className="relative font-ruqaa text-[32px] font-bold leading-[1.2]">{recTitle(featured)}</span>
+          <span className="relative rtl:font-ruqaa text-[32px] font-bold leading-[1.2]">{recTitle(featured)}</span>
           {recSubtitle(featured) && <span className="relative line-clamp-1 text-xs text-[#F4EEE1]/75">{recSubtitle(featured)}</span>}
           <span className="absolute bottom-[18px] end-[18px] grid h-[52px] w-[52px] place-items-center rounded-full bg-[#E7CD94] text-[#2A0E18]">
             {player.current?.id === featured.id && player.isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
@@ -135,7 +135,7 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
                   // الخطب: التاريخ هو الغلاف (اليوم بالرقعة والشهر بالدهبي)
                   <span className="relative flex h-[60px] w-[60px] flex-none flex-col items-center justify-center overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1F4258] to-[#0E2130] shadow-float">
                     <span aria-hidden className="pattern-stars absolute inset-0 opacity-20" />
-                    <b className="relative font-ruqaa text-[22px] leading-[1.1] text-[#F4EEE1]">{hijri.day}</b>
+                    <b className="relative rtl:font-ruqaa text-[22px] leading-[1.1] text-[#F4EEE1]">{hijri.day}</b>
                     <span className="relative whitespace-nowrap text-[9px] font-semibold leading-3 text-[#E7CD94]">{hijri.month}</span>
                   </span>
                 ) : (

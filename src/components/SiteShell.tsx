@@ -43,15 +43,23 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             >
               {t("تخطَّ إلى المحتوى")}
             </a>
-            <SiteHeader />
+            {/* الموبايل (أقل من md) زي التطبيق: كل صفحة ليها رأسها، والتنقل من التابات تحت.
+                md:contents عشان الهيدر يفضل sticky على الكمبيوتر */}
+            <div className="max-md:hidden md:contents">
+              <SiteHeader />
+            </div>
             <main id="main" className="mx-auto w-full max-w-page px-4 pb-[calc(8rem+var(--tabbar))] pt-6 sm:px-6 sm:pt-10">
               <BackButton />
               <MediaGuard />
               <DomainMove />
-              <NotificationsBanner />
+              <div className="max-md:hidden">
+                <NotificationsBanner />
+              </div>
               {children}
             </main>
-            <SiteFooter lang={lang} />
+            <div className="max-md:hidden md:contents">
+              <SiteFooter lang={lang} />
+            </div>
             <AdminShortcut />
             <PlayerBar />
             <MobileTabBar />

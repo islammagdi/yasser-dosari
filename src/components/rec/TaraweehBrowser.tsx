@@ -75,7 +75,7 @@ export function TaraweehBrowser({ items, years }: { items: Recording[]; years: n
 
       {last.length > 0 && (
         <section className="flex flex-col gap-2.5 rounded-[22px] border border-gold/45 bg-gradient-to-bl from-gold/10 to-transparent p-3.5">
-          <h2 className="font-ruqaa text-[26px] font-bold leading-[1.2] text-gold-soft">{t("العشر الأواخر")}</h2>
+          <h2 className="rtl:font-ruqaa text-[26px] font-bold leading-[1.2] text-gold-soft">{t("العشر الأواخر")}</h2>
           <ul className="grid grid-cols-4 gap-2">{last.map((x) => cell(x, false))}</ul>
         </section>
       )}
