@@ -174,7 +174,7 @@ export function ImamateLog({ recordings }: { recordings: Recording[] }) {
             })}
           </div>
 
-          <div className="mt-4 flex gap-4 text-xs text-muted" aria-hidden>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-hidden>
             {(Object.keys(PRAYER_ORDER) as Prayer[]).map((pr) => (
               <span key={pr} className="flex items-center gap-1.5">
                 <i className={`h-2 w-2 rounded-full ${DOT[pr]}`} />
