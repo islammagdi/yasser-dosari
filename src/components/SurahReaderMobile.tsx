@@ -56,7 +56,7 @@ function ReadingSheet({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-[80] md:hidden" role="dialog" aria-modal="true" aria-label={t("إعدادات القراءة")}>
       <button type="button" aria-label={t("إغلاق")} onClick={onClose} className="absolute inset-0 bg-black/45" />
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 rounded-t-[26px] border-t border-line bg-surface px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2.5">
-        <span aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line2" />
+        <span aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
         <h2 className="text-base font-bold">{t("إعدادات القراءة")}</h2>
 
         <div className="flex items-center gap-3">
@@ -105,7 +105,7 @@ function ReadingSheet({ onClose }: { onClose: () => void }) {
 export function SurahNameFrame({ surah }: { surah: number }) {
   const { surahTitle } = useL();
   return (
-    <div className="mb-[18px] mt-2.5 grid h-16 place-items-center rounded-2xl border border-line2 bg-[linear-gradient(90deg,transparent,rgba(205,170,98,.10),transparent)] md:hidden">
+    <div className="mb-[18px] mt-2.5 grid h-16 place-items-center rounded-2xl border border-line-strong bg-[linear-gradient(90deg,transparent,rgba(205,170,98,.10),transparent)] md:hidden">
       <span className="text-[28px] text-gold-soft rtl:font-ruqaa ltr:text-xl ltr:font-bold">{surahTitle(surah)}</span>
     </div>
   );

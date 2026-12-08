@@ -89,6 +89,9 @@ function radioBatch(pool: Recording[], recent: Recording[], size = 12): Recordin
 }
 
 /** تايمر الإيقاف: بعد عدد دقايق، أو مع نهاية التلاوة الحالية */
+/** مؤقت النوم: الصوت بيوطّى في آخر دقيقة */
+const SLEEP_FADE_MS = 60_000;
+
 export type SleepTimer = { kind: "minutes"; until: number } | { kind: "end" } | null;
 
 // ---------- مشغّل يوتيوب (IFrame Player API) ----------
@@ -196,6 +199,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [volume, setVolumeState] = useState(1);
   const [muted, setMuted] = useState(false);
+  // للتوطية في آخر مؤقت النوم: نرجّع الصوت لقيمته بعدها
+  const volumeRef = useRef(1);
+  volumeRef.current = volume;
   const [sleep, setSleep] = useState<SleepTimer>(null);
   const [radio, setRadio] = useState<string | null>(null);
   const radioPool = useRef<Recording[]>([]);
@@ -640,15 +646,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     else setSleep({ kind: "minutes", until: Date.now() + value * 60_000 });
   }, []);
 
+  // آخر دقيقة: الصوت بيوطّى شوية بشوية لحد ما يقف (عشان النايم ميصحاش على وقفة مفاجئة)
   useEffect(() => {
     if (sleep?.kind !== "minutes") return;
+    const el = audioRef.current;
+    let fade = 0;
+    const startFade = window.setTimeout(() => {
+      const audio = audioRef.current;
+      const from = audio ? audio.volume : 1;
+      const t0 = Date.now();
+      const span = Math.min(SLEEP_FADE_MS, Math.max(1, sleep.until - t0));
+      fade = window.setInterval(() => {
+        const k = Math.max(0, 1 - (Date.now() - t0) / span);
+        if (audioRef.current) audioRef.current.volume = from * k;
+      }, 250);
+    }, Math.max(0, sleep.until - Date.now() - SLEEP_FADE_MS));
     const t = window.setTimeout(() => {
+      window.clearInterval(fade);
       wantPlayRef.current = false;
       audioRef.current?.pause();
       ytRef.current?.pauseVideo();
+      // الصوت يرجع زي ما كان للمرة الجاية
+      if (audioRef.current) audioRef.current.volume = volumeRef.current;
       setSleep(null);
     }, Math.max(0, sleep.until - Date.now()));
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(startFade);
+      window.clearTimeout(t);
+      window.clearInterval(fade);
+      // المؤقت اتلغى أو اتغيّر وسط التوطية: الصوت يرجع
+      if (el) el.volume = volumeRef.current;
+    };
   }, [sleep]);
 
   // التحكم من شاشة القفل وسماعات البلوتوث (للصوت؛ يوتيوب له تحكمه الخاص)

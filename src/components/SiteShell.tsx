@@ -2,6 +2,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
 import { MobileTabBar } from "@/components/MobileTabBar";
+import { RadioPresence } from "@/lib/useRadioLive";
 import { PlayerProvider } from "@/components/PlayerProvider";
 import { SyncProvider } from "@/components/SyncProvider";
 import { RegisterSW } from "@/components/RegisterSW";
@@ -63,6 +64,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             <AdminShortcut />
             <PlayerBar />
             <MobileTabBar />
+            <RadioPresence />
             <InstallPrompt />
             </SyncProvider>
           </PlayerProvider>

@@ -292,6 +292,69 @@ export async function sendDueWirdReminders(now = new Date()): Promise<{ checked:
   return { checked: keys.length, sent, removed, migrated };
 }
 
+// ---------- «صباحك بالإذاعة» ----------
+// نفس فكرة تذكير الورد بالظبط (فولدر لكل ساعة بتوقيت UTC)، بس الإشعار بيفتح الإذاعة وتشتغل على طول.
+const RADIO_PREFIX = "push/radio-h/";
+const radioKey = (endpoint: string, hour: number) => `${RADIO_PREFIX}${pad2(hour)}/${wirdHash(endpoint)}.json`;
+
+async function clearRadioKeys(endpoint: string, keep?: string) {
+  await Promise.all(ALL_HOURS.map((h) => radioKey(endpoint, h)).filter((k) => k !== keep).map((k) => deleteKey(k)));
+}
+
+export async function saveRadioMorning(sub: webpush.PushSubscription, time: string, tz: string, lang: PushLang = "ar") {
+  const key = radioKey(sub.endpoint, wirdUtcHour({ time, tz }, new Date()));
+  const prev = await getFresh<WirdReminder>(key);
+  await putJson(key, { subscription: sub, time, tz, lang, lastSent: prev?.lastSent } satisfies WirdReminder);
+  await clearRadioKeys(sub.endpoint, key);
+}
+
+export async function deleteRadioMorning(endpoint: string) {
+  await clearRadioKeys(endpoint);
+}
+
+export async function countRadioMornings(): Promise<number> {
+  return (await listKeys(RADIO_PREFIX)).length;
+}
+
+export async function sendDueRadioMornings(now = new Date()): Promise<{ checked: number; sent: number; removed: number }> {
+  configure();
+  const utcMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const hours = [...new Set([-120, -60, 0, 60].map((d) => Math.floor((((utcMin + d) % DAY_MIN) + DAY_MIN) % DAY_MIN / 60)))];
+  const keys = (await Promise.all(hours.map((h) => listKeys(`${RADIO_PREFIX}${pad2(h)}/`)))).flat();
+  let sent = 0;
+  let removed = 0;
+  const payloads: Record<PushLang, string> = {
+    ar: JSON.stringify({ title: "صباحك بالإذاعة 📻", body: "إذاعة الشيخ ياسر الدوسري شغّالة. دوس وابدأ يومك بالقرآن.", url: "/radio?play=1", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
+    en: JSON.stringify({ title: "Good morning, radio is on 📻", body: "Sheikh Yasser Al-Dosari's radio is live. Tap to start your day with the Quran.", url: "/en/radio?play=1", lang: "en" } satisfies PushMessage & { lang: PushLang }),
+  };
+  for (let i = 0; i < keys.length; i += 50) {
+    await Promise.all(
+      keys.slice(i, i + 50).map(async (key) => {
+        const r = await getFresh<WirdReminder>(key);
+        if (!r) return;
+        const local = localNow(r.tz, now);
+        const [h, m] = r.time.split(":").map(Number);
+        const due = h * 60 + m;
+        if (!local || r.lastSent === local.date || local.minutes < due || local.minutes - due > 60) return;
+        try {
+          await webpush.sendNotification(r.subscription, payloads[r.lang === "en" ? "en" : "ar"], { TTL: 60 * 60, urgency: "high" });
+          const target = radioKey(r.subscription.endpoint, wirdUtcHour(r, now));
+          await putJson(target, { ...r, lastSent: local.date });
+          if (target !== key) await deleteKey(key);
+          sent++;
+        } catch (err) {
+          const code = (err as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) {
+            await deleteKey(key);
+            removed++;
+          }
+        }
+      }),
+    );
+  }
+  return { checked: keys.length, sent, removed };
+}
+
 /** جدول الإمامة مرة واحدة لكل تشغيل (الإمامة ورمضان الاتنين محتاجينه) */
 const imamateSlots = memo(() => recordings.imamate(), 60 * 1000);
 

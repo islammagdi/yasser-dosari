@@ -10,6 +10,12 @@ import { usePlayer } from "./PlayerProvider";
 import { CATEGORY_TONES } from "./libraryTones";
 import { coverWords } from "./TextCover";
 import { PauseIcon, PlayIcon } from "./icons";
+import { useRadioLive } from "@/lib/useRadioLive";
+import { disableRadioMorning, enableRadioMorning, radioMorningTime, type PushState } from "@/lib/push/client";
+
+/** عدد المستمعين بيظهر من ٣ وطالع (أقل من كده الرقم بيبان فاضي أكتر ما بيشجّع) */
+const SHOW_TOTAL_FROM = 3;
+type Live = ReturnType<typeof useRadioLive>;
 
 /** قنوات الإذاعة: كل التلاوات، والأقسام، وقنوات حسب الوقت (الفجر والعشر الأواخر) */
 interface Channel {
@@ -67,12 +73,13 @@ export function RadioMobile({ pool }: { pool: Recording[] }) {
   }, [channels]);
 
   const start = (c: Ch) => (p.radio === c.key ? p.toggle() : p.startRadio(c.items, c.key));
+  const live = useRadioLive();
   const active = p.radio ? channels.find((c) => c.key === p.radio) : undefined;
 
   return (
     <div className="-mx-4 -mt-6">
-      {active && p.current ? <OnAir ch={active} openSheet={setSheet} /> : <ChannelsView channels={channels} start={start} openSleep={() => setSheet("sleep")} />}
-      {sheet === "channels" && <ChannelSheet channels={channels} onPick={(c) => (p.radio !== c.key && p.startRadio(c.items, c.key), setSheet(null))} onClose={() => setSheet(null)} />}
+      {active && p.current ? <OnAir ch={active} openSheet={setSheet} live={live} /> : <ChannelsView channels={channels} start={start} openSleep={() => setSheet("sleep")} live={live} />}
+      {sheet === "channels" && <ChannelSheet channels={channels} live={live} onPick={(c) => (p.radio !== c.key && p.startRadio(c.items, c.key), setSheet(null))} onClose={() => setSheet(null)} />}
       {sheet === "sleep" && <SleepSheet onClose={() => setSheet(null)} onStart={() => !p.radio && channels[0] && p.startRadio(channels[0].items, channels[0].key)} />}
     </div>
   );
@@ -108,8 +115,9 @@ function Rings({ size, children, live }: { size: number; children: React.ReactNo
   );
 }
 
-function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (c: Ch) => void; openSleep: () => void }) {
-  const { t, recitationsLabel, en } = useL();
+function ChannelsView({ channels, start, openSleep, live }: { channels: Ch[]; start: (c: Ch) => void; openSleep: () => void; live: Live }) {
+  const { t, recitationsLabel, en, toArabicDigits } = useL();
+  const total = live && live.total >= SHOW_TOTAL_FROM ? live.total : 0;
   const all = channels.find((c) => c.key === "all");
   const rest = channels.filter((c) => c.key !== "all");
   const count = recitationsLabel;
@@ -118,6 +126,12 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
     <div className="flex flex-col pb-4">
       <header className="flex items-center justify-between px-4 pb-1.5 pt-4">
         <h1 className="text-2xl font-bold leading-8">{t("الإذاعة")}</h1>
+        {total > 0 && (
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs text-muted" title={t("بيسمعوا دلوقتي")}>
+            <UsersIcon className="h-4 w-4" />
+            <b className="text-text">{toArabicDigits(total)}</b>
+          </span>
+        )}
       </header>
       <main className="flex flex-col gap-[22px] px-4 pt-2">
         {all && (
@@ -141,6 +155,7 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
               <span className="text-[28px] leading-[1.25] rtl:font-ruqaa ltr:text-2xl ltr:font-bold">{t("إذاعة الشيخ ياسر الدوسري")}</span>
               <span className="text-[13px] leading-5 text-[#F4EEE1]/80">{t("من صلوات الحرم للتراويح للنوادر، تلاوة ورا تلاوة من غير ما تدوّر")}</span>
             </span>
+            {total > 0 && <Listeners n={toArabicDigits(total)} />}
           </section>
         )}
 
@@ -160,6 +175,7 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
                   {t("خليط من كل القنوات")} · {count(all.items.length)}
                 </span>
               </span>
+              {!!live?.counts.all && <LiveCount n={toArabicDigits(live.counts.all)} />}
             </button>
           )}
           <ul className="grid grid-cols-2 gap-2.5">
@@ -173,7 +189,14 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
                 >
                   <span className="opacity-[0.14]">{PATTERN}</span>
                   <span className="relative flex items-center justify-between">
-                    <span className="text-[10px] leading-[13px] text-[#F4EEE1]/80">{count(c.items.length)}</span>
+                    {live?.counts[c.key] ? (
+                      <span className="inline-flex items-center gap-[5px] text-[10px] leading-[13px] text-[#F4EEE1]/80" title={t("بيسمعوا دلوقتي")}>
+                        <span aria-hidden className="h-[5px] w-[5px] rounded-full bg-[#E5484D]" />
+                        {toArabicDigits(live.counts[c.key])}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] leading-[13px] text-[#F4EEE1]/80">{count(c.items.length)}</span>
+                    )}
                     <span className="grid h-8 w-8 place-items-center rounded-full bg-[#F4EEE1]/[0.14]">
                       <PlayIcon className="h-[13px] w-[13px]" />
                     </span>
@@ -189,7 +212,9 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
           </ul>
         </section>
 
-        <button type="button" onClick={openSleep} className="flex items-center gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-start">
+        <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
+        <MorningRow />
+        <button type="button" onClick={openSleep} className="flex w-full items-center gap-3 border-t border-line p-3.5 text-start">
           <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-gold">
             <MoonIcon className="h-5 w-5" />
           </span>
@@ -199,12 +224,13 @@ function ChannelsView({ channels, start, openSleep }: { channels: Ch[]; start: (
           </span>
           <Chevron />
         </button>
+        </section>
       </main>
     </div>
   );
 }
 
-function OnAir({ ch, openSheet }: { ch: Ch; openSheet: (s: "channels" | "sleep") => void }) {
+function OnAir({ ch, openSheet, live }: { ch: Ch; openSheet: (s: "channels" | "sleep") => void; live: Live }) {
   const l = useL();
   const { t, recTitle, recSubtitle, formatDuration, en } = l;
   const p = usePlayer();
@@ -283,6 +309,7 @@ function OnAir({ ch, openSheet }: { ch: Ch; openSheet: (s: "channels" | "sleep")
           <Bars progress={progress} playing={p.isPlaying} />
           <span className="flex justify-between text-[11px] tabular-nums text-[#F4EEE1]/60">
             <span>{formatDuration(p.currentTime)}</span>
+            {live && live.total >= SHOW_TOTAL_FROM && <Listeners n={l.toArabicDigits(live.total)} dots={false} />}
             <span>{p.duration ? formatDuration(p.duration) : ""}</span>
           </span>
         </span>
@@ -395,7 +422,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label={t("إغلاق")} onClick={onClose} className="absolute inset-0 bg-black/55" />
       <div className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col gap-3 overflow-y-auto rounded-t-[26px] border-t border-line bg-surface px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2.5 text-text">
-        <span aria-hidden className="mx-auto h-1 w-10 flex-none rounded-full bg-line2" />
+        <span aria-hidden className="mx-auto h-1 w-10 flex-none rounded-full bg-line-strong" />
         {children}
       </div>
     </div>,
@@ -403,8 +430,8 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function ChannelSheet({ channels, onPick, onClose }: { channels: Ch[]; onPick: (c: Ch) => void; onClose: () => void }) {
-  const { t } = useL();
+function ChannelSheet({ channels, live, onPick, onClose }: { channels: Ch[]; live: Live; onPick: (c: Ch) => void; onClose: () => void }) {
+  const { t, toArabicDigits } = useL();
   const p = usePlayer();
   return (
     <Sheet title={t("غيّر القناة")} onClose={onClose}>
@@ -420,6 +447,7 @@ function ChannelSheet({ channels, onPick, onClose }: { channels: Ch[]; onPick: (
                   <b className={`text-sm leading-5 ${on ? "text-gold-soft" : "font-semibold"}`}>{t(c.label)}</b>
                   <span className="truncate text-xs leading-4 text-muted">{t(c.hint)}</span>
                 </span>
+                {!!live?.counts[c.key] && <LiveCount n={toArabicDigits(live.counts[c.key])} />}
                 {on ? (
                   <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-accent text-[#fff] dark:text-accent-ink">
                     <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
@@ -427,7 +455,7 @@ function ChannelSheet({ channels, onPick, onClose }: { channels: Ch[]; onPick: (
                     </svg>
                   </span>
                 ) : (
-                  <span className="h-[22px] w-[22px] rounded-full border-[1.5px] border-line2" />
+                  <span className="h-[22px] w-[22px] rounded-full border-[1.5px] border-line-strong" />
                 )}
               </button>
             </li>
@@ -461,7 +489,7 @@ function SleepSheet({ onClose, onStart }: { onClose: () => void; onStart: () => 
         </span>
         <span className="flex flex-1 flex-col">
           <b className="text-[17px] leading-6">{t("مؤقّت النوم")}</b>
-          <span className="text-xs leading-4 text-muted">{t("الإذاعة هتقف لوحدها بعد المدة دي")}</span>
+          <span className="text-xs leading-4 text-muted">{t("الإذاعة هتوطّي صوتها شوية بشوية وتقف")}</span>
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -500,6 +528,9 @@ function SleepSheet({ onClose, onStart }: { onClose: () => void; onStart: () => 
           </button>
         </div>
       )}
+      <div className="border-t border-line pt-1">
+        <MorningRow title={t("وصحّيني عليها")} className="py-2" />
+      </div>
     </Sheet>
   );
 }
@@ -529,3 +560,126 @@ function Chevron() {
   );
 }
 
+
+function LiveCount({ n }: { n: string }) {
+  const { t } = useL();
+  return (
+    <span className="flex flex-none items-center gap-[5px] text-[11px] text-muted" title={t("بيسمعوا دلوقتي")}>
+      <span aria-hidden className="h-[5px] w-[5px] rounded-full bg-[#E5484D]" />
+      {n}
+    </span>
+  );
+}
+
+/** «٣٤٢ بيسمعوا دلوقتي» بدواير ملونة صغيرة */
+function Listeners({ n, dots = true }: { n: string; dots?: boolean }) {
+  const { t } = useL();
+  return (
+    <span className="relative inline-flex items-center gap-2 text-xs leading-4 text-[#F4EEE1]/80">
+      {dots && (
+        <span aria-hidden className="flex">
+          {["#CDAA62", "#5C8C77", "#8E6A9E", "#C98A5B"].map((c, i) => (
+            <span key={c} className="h-[18px] w-[18px] rounded-full border-2 border-[#143529]" style={{ background: c, marginInlineStart: i ? -6 : 0 }} />
+          ))}
+        </span>
+      )}
+      <span>
+        <b className="text-[#F4EEE1]">{n}</b> {t("بيسمعوا دلوقتي")}
+      </span>
+    </span>
+  );
+}
+
+/** «صباحك بالإذاعة»: إشعار كل يوم في الميعاد، الضغط عليه بيفتح الإذاعة وتشتغل */
+function MorningRow({ title, className = "p-3.5" }: { title?: string; className?: string }) {
+  const { t, toArabicDigits, en } = useL();
+  const [time, setTime] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    setTime(radioMorningTime());
+    setReady(true);
+  }, []);
+  const on = !!time;
+  const shown = time ?? "07:00";
+  const [h, m] = shown.split(":").map(Number);
+  const label = en
+    ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+    : `${toArabicDigits(h % 12 || 12)}:${String(m).padStart(2, "0").replace(/\d/g, (d) => toArabicDigits(Number(d)))} ${h < 12 ? "ص" : "م"}`;
+  const why = (s: PushState) =>
+    s === "needs-install" ? t("على الآيفون: ضيف الموقع للشاشة الرئيسية الأول") : s === "denied" ? t("الإشعارات مقفولة من إعدادات المتصفح") : t("المتصفح ده مش بيدعم الإشعارات");
+
+  const set = async (next: string | null) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      if (next) {
+        const s = await enableRadioMorning(next);
+        if (s === "on") setTime(next);
+        else setNote(why(s));
+      } else {
+        await disableRadioMorning();
+        setTime(null);
+      }
+    } catch {
+      setNote(t("حصلت مشكلة، جرّب تاني"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`flex flex-col gap-2 ${className}`}>
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-gold">
+          <SunriseIcon className="h-5 w-5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <b className="text-sm leading-5">{title ?? t("صباحك بالإذاعة")}</b>
+          <span className="text-xs leading-4 text-muted">{t("تنبيه كل يوم {x}، تدوس عليه تشتغل على طول", { x: label })}</span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={title ?? t("صباحك بالإذاعة")}
+          disabled={!ready || busy}
+          onClick={() => set(on ? null : shown)}
+          className={`relative h-7 w-[46px] flex-none rounded-full transition-colors disabled:opacity-60 ${on ? "bg-accent" : "bg-line-strong"}`}
+        >
+          <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-all ${on ? "start-[21px]" : "start-[3px]"}`} />
+        </button>
+      </div>
+      {on && (
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-raised px-3 py-2 text-[13px]">
+          {t("الميعاد")}
+          <input
+            type="time"
+            value={shown}
+            onChange={(e) => e.target.value && set(e.target.value)}
+            className="rounded-lg border border-line bg-surface px-2 py-1 text-[13px] tabular-nums"
+          />
+        </label>
+      )}
+      {note && <p className="text-xs text-[#B42318] dark:text-[#F97066]">{note}</p>}
+    </div>
+  );
+}
+
+function UsersIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 6M18 13.5a6 6 0 0 1 3 5.5" />
+    </svg>
+  );
+}
+
+function SunriseIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 18h18M6.3 14a5.7 5.7 0 0 1 11.4 0M12 3v4M4.2 7.2l1.6 1.6M19.8 7.2l-1.6 1.6M9 5.5l3-2.5 3 2.5" />
+    </svg>
+  );
+}

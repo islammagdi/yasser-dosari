@@ -207,3 +207,42 @@ export async function disableWirdReminder(): Promise<void> {
   }
   localStorage.removeItem(WIRD_KEY);
 }
+
+// ---------- «صباحك بالإذاعة» ----------
+
+const RADIO_KEY = "yd-radio-morning";
+
+/** الساعة اللي «صباحك بالإذاعة» متظبط عليها على الجهاز ده، أو null */
+export function radioMorningTime(): string | null {
+  try {
+    return localStorage.getItem(RADIO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** بيفعّل الإشعارات لو مش مفعّلة، وبيظبط تنبيه الصبح على الساعة دي */
+export async function enableRadioMorning(time: string): Promise<PushState> {
+  const state = await enablePush();
+  if (state !== "on") return state;
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return "off";
+  const res = await fetch("/api/push/radio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription: sub.toJSON(), time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: siteLang() }),
+  });
+  if (!res.ok) throw new Error("radio morning failed");
+  localStorage.setItem(RADIO_KEY, time);
+  return "on";
+}
+
+export async function disableRadioMorning(): Promise<void> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) {
+    await fetch("/api/push/radio", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+  }
+  localStorage.removeItem(RADIO_KEY);
+}

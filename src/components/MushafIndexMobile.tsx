@@ -211,7 +211,7 @@ function MushafWird({ items }: { items: Recording[] }) {
           type="button"
           onClick={listen}
           disabled={loading || !items.length}
-          className="flex h-[46px] items-center justify-center gap-2 rounded-full border border-line2 text-sm font-semibold disabled:opacity-60"
+          className="flex h-[46px] items-center justify-center gap-2 rounded-full border border-line-strong text-sm font-semibold disabled:opacity-60"
         >
           <HeadphonesIcon className="h-[18px] w-[18px]" />
           {loading ? t("جارٍ التحميل…") : t("اسمعه")}
