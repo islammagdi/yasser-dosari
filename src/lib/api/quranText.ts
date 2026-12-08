@@ -1,3 +1,4 @@
+import { AYAH_COUNTS } from "@/lib/wirdJuz";
 /**
  * نص السورة (الرسم العثماني) من alquran.cloud، وتوقيت كل آية في تسجيل الشيخ من mp3quran.
  * النص والتوقيتات مش بيتغيّروا، فبيتخزنوا شهر.
@@ -69,7 +70,7 @@ export interface SurahInfo {
 
 /** فهرس السور: الاسم وعدد الآيات ومكية ولا مدنية. لو الـ API وقع، الأسماء بس */
 export async function surahIndex(): Promise<SurahInfo[]> {
-  const fallback = SURAH_NAMES.map((name, i) => ({ n: i + 1, name, ayahs: 0 }));
+  const fallback = SURAH_NAMES.map((name, i) => ({ n: i + 1, name, ayahs: AYAH_COUNTS[i] ?? 0 }));
   try {
     const res = await fetch("https://api.alquran.cloud/v1/surah", { next: { revalidate: MONTH } });
     if (!res.ok) return fallback;

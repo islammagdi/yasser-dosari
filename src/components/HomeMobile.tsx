@@ -18,7 +18,7 @@ import { useLongPress, useRecordingMenu } from "./RecordingMenu";
 import { WirdCard, buildQueue, editionOf, EDITION_KEY, MURATTAL } from "./WirdCard";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
 
-const STAR = "M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z";
+export const STAR = "M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z";
 const TONES: Record<HomeCollection["tone"], string> = {
   emerald: "from-[#1E4A3C] to-[#0F2A21]",
   amber: "from-[#5C4416] to-[#2E220B]",
@@ -333,10 +333,8 @@ function Clips({ clips }: { clips: HomeClip[] }) {
 }
 
 /** وردك النهارده (لما الختمة شغالة): النجمة ورقم اليوم، والنصيب، وزرار تشغيل، وتحت شرط الختمة */
-function WirdRow({ items }: { items: Recording[] }) {
-  const l = useL();
-  const { t, toArabicDigits, portionLabel, portionRange, en } = l;
-  const w = useWird();
+/** «اسمع ورد النهارده»: بيبني طابور نصيب اليوم من نسخة المصحف اللي الزائر اختارها (أو المرتل) */
+export function useWirdListen(items: Recording[], portion: ReturnType<typeof useWird>["portion"]) {
   const p = usePlayer();
   const [loading, setLoading] = useState(false);
   const edition = useMemo(() => {
@@ -346,15 +344,16 @@ function WirdRow({ items }: { items: Recording[] }) {
       return null;
     }
   }, []);
-  if (!w.ready || !w.plan || w.upcoming || w.finished || !w.portion) return null;
-  const plan = w.plan;
-  const portion = w.portion;
-  const editions = [...new Set(items.map(editionOf))];
-  const chosen = edition && editions.includes(edition) ? edition : (editions.includes(MURATTAL) ? MURATTAL : editions[0]);
-  const bySurah = new Map<number, Recording>();
-  for (const r of [...items].sort((a, b) => Number(editionOf(b) === chosen) - Number(editionOf(a) === chosen) || Number(!!a.youtubeId) - Number(!!b.youtubeId)))
-    if (r.surah && !bySurah.has(r.surah)) bySurah.set(r.surah, r);
+  const bySurah = useMemo(() => {
+    const editions = [...new Set(items.map(editionOf))];
+    const chosen = edition && editions.includes(edition) ? edition : editions.includes(MURATTAL) ? MURATTAL : editions[0];
+    const m = new Map<number, Recording>();
+    for (const r of [...items].sort((a, b) => Number(editionOf(b) === chosen) - Number(editionOf(a) === chosen) || Number(!!a.youtubeId) - Number(!!b.youtubeId)))
+      if (r.surah && !m.has(r.surah)) m.set(r.surah, r);
+    return m;
+  }, [items, edition]);
   const listen = async () => {
+    if (!portion) return;
     setLoading(true);
     try {
       const q = await buildQueue(portion, bySurah);
@@ -363,9 +362,18 @@ function WirdRow({ items }: { items: Recording[] }) {
       setLoading(false);
     }
   };
+  return { listen, loading, bySurah };
+}
+
+function WirdRow({ items }: { items: Recording[] }) {
+  const l = useL();
+  const { t, toArabicDigits, portionLabel, portionRange, en } = l;
+  const w = useWird();
+  const { listen, loading } = useWirdListen(items, w.portion);
+  if (!w.ready || !w.plan || w.upcoming || w.finished || !w.portion) return null;
+  const plan = w.plan;
+  const portion = w.portion;
   const done = w.doneCount;
-  const pct = Math.round((done / plan.days) * 100);
-  const unit = plan.days === 30 ? (en ? "juz" : "جزء") : en ? "days" : "يوم";
 
   return (
     <div className="mx-4 flex flex-col gap-3 rounded-[22px] border border-line bg-surface bg-[linear-gradient(200deg,rgba(205,170,98,.12),transparent_55%)] p-3.5">
@@ -391,35 +399,45 @@ function WirdRow({ items }: { items: Recording[] }) {
           <PlayIcon className="h-[18px] w-[18px]" />
         </button>
       </div>
-      <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
-        <span className="flex justify-between text-[11px] leading-[14px]">
-          <span className="font-semibold">{t("ختمتك")}</span>
-          <span className="text-muted">
-            {en ? `${done} of ${plan.days} ${unit} · ${pct}%` : `${toArabicDigits(done)} من ${toArabicDigits(plan.days)} ${unit} · ${toArabicDigits(pct)}٪`}
-          </span>
-        </span>
-        <span aria-hidden className="flex items-center gap-[3px]">
-          {Array.from({ length: plan.days }, (_, i) => (
-            <span
-              key={i}
-              className={`flex-1 rounded-sm ${i === portion.index ? "h-2 border-[1.5px] border-gold" : "h-1.5"} ${i < done ? "bg-gold" : i === portion.index ? "" : "bg-line"}`}
-            />
-          ))}
-        </span>
-      </div>
+      <KhatmaProgress days={plan.days} done={done} index={portion.index} />
     </div>
   );
 }
 
+/** «ختمتك»: شرطة لكل يوم في الخطة، واللي عليه الدور متحدد */
+export function KhatmaProgress({ days, done, index, className = "pt-2.5" }: { days: number; done: number; index: number; className?: string }) {
+  const { t, toArabicDigits, en } = useL();
+  const pct = Math.round((done / days) * 100);
+  const unit = days === 30 ? (en ? "juz" : "جزء") : en ? "days" : "يوم";
+  return (
+      <div className={`flex flex-col gap-1.5 border-t border-line ${className}`}>
+        <span className="flex justify-between text-[11px] leading-[14px]">
+          <span className="font-semibold">{t("ختمتك")}</span>
+          <span className="text-muted">
+            {en ? `${done} of ${days} ${unit} · ${pct}%` : `${toArabicDigits(done)} من ${toArabicDigits(days)} ${unit} · ${toArabicDigits(pct)}٪`}
+          </span>
+        </span>
+        <span aria-hidden className="flex items-center gap-[3px]">
+          {Array.from({ length: days }, (_, i) => (
+            <span
+              key={i}
+              className={`flex-1 rounded-sm ${i === index ? "h-2 border-[1.5px] border-gold" : "h-1.5"} ${i < done ? "bg-gold" : i === index ? "" : "bg-line"}`}
+            />
+          ))}
+        </span>
+      </div>
+  );
+}
+
 /** زائر جديد: «اختم القرآن على مهلك» واختيار المدة */
-function KhatmaInvite() {
+export function KhatmaInvite({ title, className = "mx-4" }: { title?: string; className?: string } = {}) {
   const { t, dailyAmountLabel } = useL();
   const w = useWird();
   const options = WIRD_JUZ_DURATIONS.filter((d) => d !== 10);
   const [pick, setPick] = useState<number>(30);
   const label = (d: number) => (d === 7 ? t("أسبوع") : d === 15 ? t("١٥ يوم") : d === 30 ? t("شهر") : d === 60 ? t("شهرين") : String(d));
   return (
-    <section aria-labelledby="khatma-invite" className="mx-4 flex flex-col gap-3.5 rounded-3xl border border-line bg-surface bg-[linear-gradient(200deg,rgba(205,170,98,.16),transparent_60%)] p-4">
+    <section aria-labelledby="khatma-invite" className={`${className} flex flex-col gap-3.5 rounded-3xl border border-line bg-surface bg-[linear-gradient(200deg,rgba(205,170,98,.16),transparent_60%)] p-4`}>
       <div className="flex items-center gap-3">
         <span className="relative grid h-14 w-14 flex-none place-items-center">
           <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">
@@ -428,7 +446,7 @@ function KhatmaInvite() {
           <b className="relative text-base text-gold-soft">٣٠</b>
         </span>
         <h2 id="khatma-invite" className="text-lg font-bold leading-[26px]">
-          {t("اختم القرآن على مهلك")}
+          {title ?? t("اختم القرآن على مهلك")}
         </h2>
       </div>
       <span aria-hidden className="flex items-center gap-[3px]">

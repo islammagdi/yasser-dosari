@@ -82,7 +82,7 @@ function ContinueCard({ href, label, title }: { href: string; label: string; tit
   );
 }
 
-function SurahsTab({ surahs, q, setQ, last }: { surahs: SurahInfo[]; q: string; setQ: (v: string) => void; last?: number }) {
+export function SurahsTab({ surahs, q, setQ, last }: { surahs: SurahInfo[]; q: string; setQ: (v: string) => void; last?: number }) {
   const { t, toArabicDigits, surahName, en } = useL();
   const list = useMemo(() => {
     const n = normalizeArabic(q);

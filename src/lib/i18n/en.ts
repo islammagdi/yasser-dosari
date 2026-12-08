@@ -912,4 +912,13 @@ export const EN: Record<string, string> = {
   "بتوقيت مكة": "Makkah time",
   "هنبّهك أول ما تبدأ": "We'll notify you",
   "نبّهني أول ما تبدأ": "Notify me when it starts",
+  // تاب المصحف
+  "إغلاق البحث": "Close search",
+  "ابحث في المصحف": "Search the Quran",
+  "اقرأ ختمة على مهلك": "Read a khatma at your pace",
+  "كمّل قراءة": "Continue reading",
+  "الآية": "Verse",
+  "كمّل القراءة": "Continue reading",
+  "اسمعه": "Listen",
+  "اسمع": "Listen to",
 };
