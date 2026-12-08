@@ -217,7 +217,12 @@ function Kpi({ label, value, hint, live }: { label: string; value: string; hint?
 function Chart({ s, range }: { s: StatsReport; range: number }) {
   const W = 600;
   const H = 180;
-  const count = s.days.length;
+  // الأيام اللي قبل ما الإحصائيات تبدأ مالهاش بيانات أصلًا، فمش بنرسمها كأنها صفر
+  const first = Math.max(0, s.days.findIndex((_, i) => s.visitors[i] > 0 || s.plays[i] > 0));
+  const days = s.days.slice(first);
+  const visitors = s.visitors.slice(first);
+  const plays = s.plays.slice(first);
+  const count = days.length;
   if (range === 1 || count < 2) {
     return (
       <section className={`${card} flex flex-col justify-center gap-2 p-6`}>
@@ -228,17 +233,26 @@ function Chart({ s, range }: { s: StatsReport; range: number }) {
       </section>
     );
   }
-  const vMax = Math.max(1, ...s.visitors);
-  const pMax = Math.max(1, ...s.plays);
+  const vMax = Math.max(1, ...visitors);
+  const pMax = Math.max(1, ...plays);
+  const last = count - 1;
   // الأقدم على اليمين زي اتجاه القراءة
-  const x = (i: number) => W - (i / (count - 1)) * W;
-  const path = (vals: number[], max: number) => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${(H - (v / max) * (H - 10)).toFixed(1)}`).join(" ");
-  const area = `${path(s.visitors, vMax)} L${x(count - 1)},${H} L${x(0)},${H} Z`;
-  const ticks = [0, Math.floor((count - 1) / 2), count - 1];
+  const x = (i: number) => W - (i / last) * W;
+  const y = (v: number, max: number) => H - (v / max) * (H - 10);
+  const pt = (i: number, v: number, max: number) => `${x(i).toFixed(1)},${y(v, max).toFixed(1)}`;
+  // النهارده لسه ماخلصش، فبنرسمه حتة باهتة لوحدها علشان النزلة متتفهمش غلط
+  const done = (vals: number[], max: number) => vals.slice(0, last).map((v, i) => `${i ? "L" : "M"}${pt(i, v, max)}`).join(" ");
+  const today = (vals: number[], max: number) => `M${pt(last - 1, vals[last - 1], max)} L${pt(last, vals[last], max)}`;
+  const area = `${done(visitors, vMax)} L${x(last - 1)},${H} L${x(0)},${H} Z`;
+  const ticks = [...new Set([0, Math.floor(last / 2), last])];
+  const half = 50 / last;
   return (
     <section className={`${card} flex flex-col gap-4 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">الزوار في آخر {toArabicDigits(range)} يوم</h2>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-lg font-bold">الزوار في آخر {toArabicDigits(range)} يوم</h2>
+          {first > 0 && <span className="text-xs text-muted">الإحصائيات بدأت يوم {dayMonth(days[0])}</span>}
+        </div>
         <span className="flex gap-4 text-xs text-muted">
           <span className="flex items-center gap-1.5">
             <span className="h-0.5 w-4 rounded bg-gold" /> زوار
@@ -248,7 +262,7 @@ function Chart({ s, range }: { s: StatsReport; range: number }) {
           </span>
         </span>
       </div>
-      <div className="relative h-44" role="img" aria-label={`الزوار في اليوم: ${s.days.map((d, i) => `${dayMonth(d)} ${s.visitors[i]}`).join("، ")}`}>
+      <div className="relative h-44" role="img" aria-label={`الزوار في اليوم: ${days.map((d, i) => `${dayMonth(d)} ${visitors[i]}`).join("، ")}`}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
           <defs>
             <linearGradient id="vis-fill" x1="0" x2="0" y1="0" y2="1">
@@ -260,17 +274,20 @@ function Chart({ s, range }: { s: StatsReport; range: number }) {
             <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgb(255 255 255 / .06)" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
           ))}
           <path d={area} fill="url(#vis-fill)" />
-          <path d={path(s.plays, pMax)} fill="none" stroke="#6FA88E" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
-          <path d={path(s.visitors, vMax)} fill="none" stroke="#CDAA62" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={done(plays, pMax)} fill="none" stroke="#6FA88E" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+          <path d={today(plays, pMax)} fill="none" stroke="#6FA88E" strokeOpacity=".4" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+          <path d={done(visitors, vMax)} fill="none" stroke="#CDAA62" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={today(visitors, vMax)} fill="none" stroke="#CDAA62" strokeOpacity=".4" strokeWidth="2.5" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
         </svg>
-        <div className="absolute inset-0 flex flex-row-reverse">
-          {s.days.map((d, i) => (
+        {/* عمود لكل يوم، مركزه فوق نقطته بالظبط (الأقدم يمين زي الخط) */}
+        <div className="absolute inset-y-0 flex" style={{ left: `-${half}%`, right: `-${half}%` }}>
+          {days.map((d, i) => (
             <div key={d} className="group relative flex-1">
               <div className="absolute inset-y-0 start-1/2 hidden w-px bg-gold/40 group-hover:block" />
               <div className="pointer-events-none absolute -top-2 start-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-float group-hover:block rtl:translate-x-1/2">
-                <div className="text-muted">{dayMonth(d)}</div>
-                <div className="font-semibold tabular-nums">{n(s.visitors[i])} زائر</div>
-                <div className="tabular-nums text-muted">{n(s.plays[i])} تشغيل</div>
+                <div className="text-muted">{i === last ? "النهارده (لحد دلوقتي)" : dayMonth(d)}</div>
+                <div className="font-semibold tabular-nums">{n(visitors[i])} زائر</div>
+                <div className="tabular-nums text-muted">{n(plays[i])} تشغيل</div>
               </div>
             </div>
           ))}
@@ -278,7 +295,7 @@ function Chart({ s, range }: { s: StatsReport; range: number }) {
       </div>
       <div className="flex justify-between text-xs text-muted">
         {ticks.map((t) => (
-          <span key={t}>{range <= 7 ? (t === count - 1 ? "النهارده" : shortDay(s.days[t])) : dayMonth(s.days[t])}</span>
+          <span key={t}>{t === last ? "النهارده" : range <= 7 ? shortDay(days[t]) : dayMonth(days[t])}</span>
         ))}
       </div>
     </section>

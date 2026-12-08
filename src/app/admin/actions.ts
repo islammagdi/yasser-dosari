@@ -10,6 +10,7 @@ import { IMAMATE_TAG, cleanFridays, cleanNights, cleanWeeks, loadImamateDoc, sav
 import { imamateFallback } from "@/lib/api/mock";
 import { BACKUP_FILES, restoreBackup, type BackupName } from "@/lib/admin/backup";
 import { broadcast } from "@/lib/push/server";
+import { saveRadioAuto, type RadioEvery } from "@/lib/push/radio";
 import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
@@ -476,6 +477,19 @@ export async function sendPush(title: string, body: string, url: string, en?: { 
     };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الإرسال" };
+  }
+}
+
+/** تشغيل/إيقاف إشعار الإذاعة التلقائي، وكل كام يوم يتبعت */
+export async function setRadioAuto(enabled: boolean, every: RadioEvery): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const e: RadioEvery = every === 1 || every === 3 ? every : 2;
+    await saveRadioAuto({ enabled, every: e });
+    revalidatePath("/admin/notify");
+    return { ok: true, message: enabled ? "اتفعّل ✓ أول إشعار هيتبعت في أقرب ميعاد." : "اتوقف ✓" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
 }
 
