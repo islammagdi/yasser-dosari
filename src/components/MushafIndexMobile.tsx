@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import type { Recording } from "@/types";
@@ -12,7 +12,7 @@ import { useWird } from "@/lib/useWird";
 import { usePlayer } from "./PlayerProvider";
 import { KhatmaInvite, KhatmaProgress, STAR, useWirdListen } from "./HomeMobile";
 import { WirdCard } from "./WirdCard";
-import { SurahsTab } from "./QuranIndex";
+import { MushafSearch } from "./MushafSearch";
 
 type Tab = "surahs" | "juz";
 
@@ -24,8 +24,10 @@ export function MushafIndexMobile({ surahs, items }: { surahs: SurahInfo[]; item
   const { t } = useL();
   const [tab, setTab] = useState<Tab>("surahs");
   const [searching, setSearching] = useState(false);
-  const [q, setQ] = useState("");
+  const close = useCallback(() => setSearching(false), []);
   const w = useWird();
+
+  if (searching) return <MushafSearch surahs={surahs} onClose={close} />;
 
   return (
     <div className="flex flex-col pb-4">
@@ -51,12 +53,7 @@ export function MushafIndexMobile({ surahs, items }: { surahs: SurahInfo[]; item
         </button>
       </header>
 
-      {searching ? (
-        // البحث بشكله الجديد جاي في الباتش الجاي؛ لحد ما ييجي ده نفس بحث الفهرس الحالي
-        <div className="px-4 pt-1.5">
-          <SurahsTab surahs={surahs} q={q} setQ={setQ} />
-        </div>
-      ) : (
+      {searching ? null : (
         <main className="flex flex-col gap-3.5 px-4 pt-1.5">
           <ContinueReading surahs={surahs} />
           {!w.ready ? null : !w.plan ? (

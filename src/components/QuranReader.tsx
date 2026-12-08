@@ -28,7 +28,16 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
   const withMeaning = !!translation?.length;
   const { t, toArabicDigits } = useL();
   const { size, setSize, setLast, bookmark, setBookmark, theme, setTheme } = useReading();
-  const light = theme === "light";
+  // الورق الفاتح للكمبيوتر بس: على الموبايل القارئ ماشي مع مظهر الموقع (فاتح/داكن) زي التصميم
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const light = theme === "light" && desktop;
   const [open, setOpen] = useState<Ayah | null>(null);
   const markers = useMemo(() => surahMarkers(surah), [surah]);
   const firstMarker = markers.get(1);
@@ -80,8 +89,8 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
   const fontSize = `${READING_SIZES[size]}rem`;
 
   return (
-    <section aria-label={t("نص السورة")} className={`glass-card flex flex-col gap-6 rounded-3xl p-5 sm:p-10 ${light ? "reader-light" : ""}`}>
-      <div className="flex items-center justify-between gap-3">
+    <section aria-label={t("نص السورة")} className={`flex flex-col md:glass-card md:gap-6 md:rounded-3xl md:p-10 ${light ? "glass-card reader-light" : ""}`}>
+      <div className="flex items-center justify-between gap-3 max-md:hidden">
         <p className="text-xs text-muted">{t("اضغط على أي آية للتفسير والعلامة والمشاركة.")}</p>
         <div className="flex shrink-0 items-center gap-2">
         {/* الوضع الفاتح: لون الورق، أريح في القراءة بالنهار */}
@@ -125,7 +134,7 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
       {firstMarker && firstMarker.quarter === 0 && <PartLine m={firstMarker} />}
 
       {basmala && (
-        <p dir="rtl" lang="ar" className="text-center font-quran text-gold-soft" style={{ fontSize, lineHeight: 2.2 }}>
+        <p dir="rtl" lang="ar" className="mb-2 text-center font-quran max-md:text-text md:mb-0 md:text-gold-soft" style={{ fontSize, lineHeight: 2.2 }}>
           {BASMALA}
         </p>
       )}
@@ -133,7 +142,7 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
       <div
         dir="rtl"
         lang="ar"
-        className={withMeaning ? "flex flex-col font-quran" : "text-justify font-quran"}
+        className={withMeaning ? "flex flex-col font-quran" : "text-justify font-quran max-md:[text-align-last:center]"}
         style={{ fontSize, lineHeight: withMeaning ? 2.1 : 2.4 }}
       >
         {ayahs.map((a) => {
@@ -162,7 +171,8 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
                   open?.n === a.n ? "bg-gold/15 text-gold-soft" : highlight === a.n ? "bg-gold/25 shadow-[0_0_0_6px_rgb(var(--c-gold)/0.25)]" : ""
                 } ${marked ? "underline decoration-gold/70 decoration-2 underline-offset-[0.5em]" : ""}`}
               >
-                {a.text} <span className="text-gold/80">﴿{arDigits(a.n)}﴾</span>
+                {a.text} <span className="text-gold/80 max-md:hidden">﴿{arDigits(a.n)}﴾</span>
+                <AyahStar n={a.n} />
                 {marked && <span aria-hidden className="text-gold"> ★</span>}{" "}
               </span>
               {withMeaning && (
@@ -190,5 +200,16 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
         />
       )}
     </section>
+  );
+}
+/** رقم الآية في نجمة (الموبايل، زي التصميم) */
+function AyahStar({ n }: { n: number }) {
+  return (
+    <span aria-hidden className="relative mx-[0.15em] inline-grid h-[1.15em] w-[1.15em] place-items-center align-middle md:hidden">
+      <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">
+        <path d="M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z" fill="currentColor" fillOpacity=".1" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+      </svg>
+      <span className="relative font-sans text-[0.4em] font-bold leading-none text-gold-soft">{arDigits(n)}</span>
+    </span>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { Recording } from "@/types";
 import Link from "@/lib/i18n/nav";
 import { SurahStickyBar } from "@/components/SurahStickyBar";
 import { notFound } from "next/navigation";
@@ -6,6 +7,9 @@ import { QuranReader } from "@/components/QuranReader";
 import { surahText, surahTranslation } from "@/lib/api/quranText";
 import { langOf, pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { juzOf } from "@/lib/quranParts";
+import { surahIndex as recordingsBySurah } from "@/lib/cachedData";
+import { surahIndex as quranIndex } from "@/lib/api/quranText";
+import { SurahListenCard, SurahNameFrame, SurahReaderHeader } from "@/components/SurahReaderMobile";
 
 interface Props {
   params: { surah: string } & LangParams;
@@ -50,13 +54,23 @@ export default async function SurahReadPage({ params }: Props) {
   // النسخة الإنجليزي: ترجمة المعاني تحت كل آية
   const translation = en ? await surahTranslation(n) : undefined;
 
+  // الموبايل: «اسمع الشيخ يقرأها» (المصحف المرتل الأول) وعدد الصلوات اللي فيها السورة، ومكية/مدنية للهيدر
+  const [bySurah, index] = await Promise.all([recordingsBySurah().catch(() => new Map()), quranIndex().catch(() => [])]);
+  const items: Recording[] = bySurah.get(n) ?? [];
+  const mushafRec =
+    items.filter((r) => r.category === "mushaf").sort((a, b) => Number(!!a.youtubeId) - Number(!!b.youtubeId) || Number(!!a.versionLabel) - Number(!!b.versionLabel))[0] ?? null;
+  const prayers = items.filter((r) => r.category !== "mushaf").length;
+  const type = index.find((s) => s.n === n)?.type;
+  const mobileSub = [t("الجزء {n}", { n: toArabicDigits(juzOf(n, 1)) }), type ? t(type) : ""].filter(Boolean).join(" · ");
+
   const nav = "glass-card flex min-h-12 flex-1 items-center gap-2 rounded-2xl px-4 text-sm transition-colors hover:bg-fg/5";
 
   return (
     <>
-      <div aria-hidden className="pattern-stars page-pattern" />
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <nav aria-label={t("مسار الصفحة")} className="text-sm text-muted">
+      <div aria-hidden className="pattern-stars page-pattern max-md:hidden" />
+      <SurahReaderHeader surah={n} sub={mobileSub} />
+      <div className="mx-auto flex max-w-4xl flex-col gap-6 max-md:px-1.5">
+        <nav aria-label={t("مسار الصفحة")} className="text-sm text-muted max-md:hidden">
           <Link href="/quran" className="hover:text-text">
             
             {t("القرآن الكريم")}
@@ -65,6 +79,7 @@ export default async function SurahReadPage({ params }: Props) {
           <span>{surahTitle(n)}</span>
         </nav>
 
+        <div className="contents max-md:hidden">
         <SurahStickyBar
           anchorId="surah-head"
           title={surahTitle(n)}
@@ -72,7 +87,8 @@ export default async function SurahReadPage({ params }: Props) {
           listenHref={`/mushaf/mushaf-${String(n).padStart(3, "0")}`}
         />
 
-        <header id="surah-head" className="flex flex-wrap items-end justify-between gap-4">
+        </div>
+        <header id="surah-head" className="flex flex-wrap items-end justify-between gap-4 max-md:hidden">
           <div className="flex flex-col gap-1">
             <span className="text-sm text-gold-soft">
               
@@ -91,13 +107,18 @@ export default async function SurahReadPage({ params }: Props) {
         </header>
 
         {text ? (
+          <div>
+          <SurahNameFrame surah={n} />
           <QuranReader surah={n} ayahs={text.ayahs} basmala={text.basmala} translation={translation} />
+          </div>
         ) : (
           <p className="glass-card rounded-3xl px-6 py-10 text-center text-muted">
             
             {t("تعذّر تحميل نص السورة الآن. حاول مرة أخرى بعد قليل.")}
           </p>
         )}
+
+        <SurahListenCard surah={n} rec={mushafRec} prayers={prayers} />
 
         <div className="flex gap-3">
           {n > 1 && (

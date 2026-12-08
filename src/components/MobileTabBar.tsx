@@ -33,6 +33,9 @@ export function MobileTabBar() {
   ];
 
   // فوق الفيديو في المقتطفات: غامق زي ريلز. غير كده: لون الصفحة وخط رفيع فوق (زي التصميم)
+  // قارئ السورة على الموبايل: شاشة قراءة كاملة من غير التابات (زي التصميم)، والرجوع من الهيدر
+  if (/^\/quran\/\d+/.test(pathname)) return null;
+
   const barTone = onClips ? "bg-[#0B1310] border-white/[0.08]" : "bg-ink border-line";
 
   return (

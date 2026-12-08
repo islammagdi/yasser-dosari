@@ -35,6 +35,10 @@
 :root {
   --tabbar: calc(4rem + env(safe-area-inset-bottom, 0px));
 }
+/* قارئ السورة على الموبايل من غير تابات: المشغّل والكارت العايم بينزلوا لتحت */
+:root:has(.no-tabbar) {
+  --tabbar: env(safe-area-inset-bottom, 0px);
+}
 @media (min-width: 1280px) {
   :root {
     --tabbar: 0px;

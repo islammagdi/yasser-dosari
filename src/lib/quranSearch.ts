@@ -25,8 +25,35 @@ export function quranSkeleton(text: string, waw = false): string {
 
 interface Index {
   texts: string[][];
-  /** لكل آية هيكلين: من غير قاعدة الواو ومعاها */
-  skeletons: [string, string][][];
+  /** لكل آية هيكلين (من غير قاعدة الواو ومعاها)، وكل هيكل كلمة كلمة */
+  skeletons: [string[], string[]][][];
+}
+
+/** حروف بتتلزق في أول الكلمة: و، ف، ب، ل، ك (وممكن اتنين: «ول»، «فب») */
+const PREFIX = /^[وفبلك]{0,2}$/;
+
+/**
+ * الهيكل من غير مسافات، فالبحث ممكن يعدّي على كلمتين («فاصبر صبرا»).
+ * بس لو المطابقة معدّية على أكتر من كلمة لازم تبدأ من أول كلمة (أو بعد حرف ملزوق زي و/ف/ل)،
+ * عشان «كهف» متلاقيش «نَسۡلُكُهُۥ فِي».
+ */
+export function matchWords(words: string[], q: string): boolean {
+  const joined = words.join("");
+  let from = 0;
+  let at: number;
+  while ((at = joined.indexOf(q, from)) !== -1) {
+    let pos = 0;
+    for (const w of words) {
+      if (at < pos + w.length) {
+        const inside = at + q.length <= pos + w.length;
+        if (inside || PREFIX.test(w.slice(0, at - pos))) return true;
+        break;
+      }
+      pos += w.length;
+    }
+    from = at + 1;
+  }
+  return false;
 }
 
 let loading: Promise<Index> | null = null;
@@ -37,7 +64,15 @@ function loadIndex(): Promise<Index> {
       if (!r.ok) throw new Error(`quran-search ${r.status}`);
       return r.json() as Promise<string[][]>;
     })
-    .then((texts) => ({ texts, skeletons: texts.map((s) => s.map((t) => [quranSkeleton(t), quranSkeleton(t, true)] as [string, string])) }))
+    .then((texts) => ({
+      texts,
+      skeletons: texts.map((s) =>
+        s.map((t) => {
+          const words = t.split(/\s+/).filter(Boolean);
+          return [words.map((w) => quranSkeleton(w)), words.map((w) => quranSkeleton(w, true))] as [string[], string[]];
+        }),
+      ),
+    }))
     .catch((e) => {
       loading = null;
       throw e;
@@ -54,7 +89,7 @@ export async function searchQuran(query: string, limit = 50): Promise<{ hits: Ay
   let total = 0;
   skeletons.forEach((surah, si) =>
     surah.forEach(([plain, waw], ai) => {
-      if (!plain.includes(q) && !waw.includes(q)) return;
+      if (!matchWords(plain, q) && !matchWords(waw, q)) return;
       total++;
       if (hits.length < limit) hits.push({ surah: si + 1, ayah: ai + 1, text: texts[si][ai] });
     }),
