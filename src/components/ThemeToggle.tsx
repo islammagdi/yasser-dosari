@@ -11,7 +11,33 @@ type Theme = keyof typeof THEME_COLORS;
  * سكريبت صغير بيشتغل قبل ما الصفحة تترسم، عشان اللي اختار الغامق ميشوفش وميض فاتح.
  * بيتحط في <head> من layout.tsx.
  */
-export const themeInitScript = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="dark"){document.documentElement.dataset.theme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="${THEME_COLORS.dark}"}}catch(e){}`;
+// «auto» (من الإعدادات): بيمشي ورا إعداد الجهاز، وبيتغيّر معاه لو اتغيّر والصفحة مفتوحة
+export const themeInitScript = `try{var t=localStorage.getItem("${THEME_KEY}"),q=matchMedia("(prefers-color-scheme: dark)"),s=function(d){var r=document.documentElement,m=document.querySelector('meta[name="theme-color"]');if(d)r.dataset.theme="dark";else delete r.dataset.theme;if(m)m.content=d?"${THEME_COLORS.dark}":"${THEME_COLORS.light}"};if(t==="dark"||(t==="auto"&&q.matches))s(1);if(t==="auto")q.addEventListener("change",function(e){if(localStorage.getItem("${THEME_KEY}")==="auto")s(e.matches)})}catch(e){}`;
+
+/** اختيار المظهر من الإعدادات: فاتح، داكن، أو تلقائي (زي الجهاز) */
+export type ThemeMode = "light" | "dark" | "auto";
+export function themeMode(): ThemeMode {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === "dark" || v === "auto" ? v : "light";
+  } catch {
+    return "light";
+  }
+}
+export function setThemeMode(mode: ThemeMode) {
+  try {
+    localStorage.setItem(THEME_KEY, mode);
+  } catch {
+    /* التخزين مقفول */
+  }
+  const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  apply(dark ? "dark" : "light");
+  if (mode === "auto") {
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      if (themeMode() === "auto") apply(e.matches ? "dark" : "light");
+    });
+  }
+}
 
 function apply(theme: Theme) {
   const root = document.documentElement;

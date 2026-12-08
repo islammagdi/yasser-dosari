@@ -110,7 +110,8 @@ export async function enablePush(): Promise<PushState> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang: siteLang() }),
+    // chosen: لو اختار الأنواع قبل كده من الإعدادات، السيرفر يفضل يحترم اختياره
+    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...pushTopics(), chosen: hasChosenTopics() }, lang: siteLang() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
   track({ type: "push_subscribe" });
