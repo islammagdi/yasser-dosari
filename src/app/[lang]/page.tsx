@@ -14,6 +14,9 @@ import { homeCollections, surahStats } from "@/lib/homeCollections";
 import { buildSurahIndex } from "@/lib/surahIndex";
 import { InstallCard } from "@/components/InstallCard";
 import { HomeMobile } from "@/components/HomeMobile";
+import { NowCard } from "@/components/NowCard";
+import { makkahPrayerTimes } from "@/lib/api/prayerTimes";
+import { addDays, makkahToday } from "@/lib/imamate";
 import { newestAdded } from "@/lib/sort";
 import { RamadanCard } from "@/components/RamadanCard";
 import { HomeBrowser, type HomeSection } from "@/components/HomeBrowser";
@@ -105,11 +108,17 @@ export default async function HomePage() {
 
   const newest = newestAdded(allLists.flat()).slice(0, 5);
 
+  // «مسار اليوم» على الموبايل: مواقيت مكة حوالين النهارده (لو Aladhan وقع، الكارت بيستخدم مواقيت تقريبية)،
+  // وآخر فرض أمّ بيه الشيخ للأسابيع اللي مش في الجدول
+  const today = makkahToday(new Date());
+  const times = await makkahPrayerTimes([addDays(today, -1), today, addDays(today, 1)]).catch(() => ({}));
+  const lastFard = newestFirst(fardAll)[0] ?? null;
+
   return (
     <>
     {/* الموبايل: الرئيسية الجديدة (زي التطبيق). من md وفوق: زي ما هي */}
     <div className="md:hidden">
-      <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} />
+      <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} now={<NowCard slots={imamate} times={times} last={lastFard} />} />
     </div>
     <div className="hidden flex-col gap-12 md:flex">
       {/* إعلان واحد فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم»: ربط الأجهزة أو الإذاعة (HomePromo) */}

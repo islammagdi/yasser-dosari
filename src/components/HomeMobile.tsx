@@ -102,7 +102,8 @@ export function HomeMobile({
         </div>
       </header>
 
-      {now}
+      {/* بين الهيدر والكارت ١٦ زي التصميم (مش ٣٠ زي باقي السكاشن) */}
+      {now && <div className="-mt-3.5">{now}</div>}
 
       {returning ? (
         <>
