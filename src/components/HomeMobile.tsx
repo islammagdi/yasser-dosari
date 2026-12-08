@@ -26,6 +26,8 @@ const TONES: Record<HomeCollection["tone"], string> = {
   maroon: "from-[#5A1F33] to-[#2A0E18]",
 };
 
+const LIST_TONES = [CATEGORY_TONES.taraweeh, CATEGORY_TONES.mushaf, CATEGORY_TONES.lectures, "from-[#3E2A5C] to-[#1D1230]"];
+
 export interface HomeClip {
   id: string;
   title: string;
@@ -232,16 +234,18 @@ function MyLists() {
   const off = useOffline();
   const cards: { key: string; href: string; title: string; meta: string; sub: string; word: React.ReactNode; tone: string }[] = [];
   if (fav.ids.length) cards.push({ key: "fav", href: "/favorites", title: t("المفضلة"), meta: recitationsLabel(fav.ids.length), sub: t("قايمة"), word: <HeartIcon filled className="h-7 w-7" />, tone: "from-[#5A1F33] to-[#2A0E18]" });
-  for (const list of pl.lists.slice(0, 6))
+  // كل قايمة بلون مختلف (زي التصميم)، بالترتيب: المفضلة نبيتي والمحفوظ أخضر، فالقوايم بتلف على الباقيين
+  pl.lists.slice(0, 6).forEach((list, i) =>
     cards.push({
       key: list.id,
       href: `/playlists/${list.id}`,
       title: list.name,
-      meta: recitationsLabel(list.items.length),
+      meta: list.items.length ? recitationsLabel(list.items.length) : t("لسه فاضية"),
       sub: t("قايمتي"),
       word: list.name.split(" ")[0],
-      tone: list.items[0] ? CATEGORY_TONES[list.items[0].category] : CATEGORY_TONES.fard,
-    });
+      tone: LIST_TONES[i % LIST_TONES.length],
+    }),
+  );
   if (off.items.length) cards.push({ key: "saved", href: "/saved", title: t("المحفوظ بدون نت"), meta: recitationsLabel(off.items.length), sub: t("بدون نت"), word: t("محفوظ"), tone: "from-[#1E4A3C] to-[#0F2A21]" });
   if (!cards.length) return null;
   return (
