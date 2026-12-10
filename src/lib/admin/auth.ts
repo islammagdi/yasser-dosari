@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import { clientIp } from "@/lib/clientInfo";
 import { deleteKey, getFresh, putJson } from "./r2";
 import { ADMIN_COOKIE, readToken } from "./session";
 
@@ -35,7 +36,7 @@ interface Attempts {
 }
 
 function lockKey(): string {
-  const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || headers().get("x-real-ip") || "unknown";
+  const ip = clientIp(headers(), "unknown");
   return `admin/locks/${createHash("sha256").update(ip).digest("hex").slice(0, 32)}.json`;
 }
 

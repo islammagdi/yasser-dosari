@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 
 const MONTH = 60 * 60 * 24 * 30;
 
+/** Next 15 مبقاش بيخزّن الـ GET routes لوحده، فبنقولها صراحة (وده اللي بيخلّيها تتخزن على Cloudflare كمان) */
+export const revalidate = 2592000;
+
 /**
  * التفسير الميسر (مجمع الملك فهد) لسورة كاملة من alquran.cloud: مصفوفة، عنصر لكل آية.
  * بيتخزن شهر على السيرفر وفي الـ CDN، فالـ API الخارجي بيتنده مرة لكل سورة تقريبًا.

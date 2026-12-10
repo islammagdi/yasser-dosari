@@ -49,6 +49,8 @@ export function refreshRecordings(recs: Recording[]) {
   for (const r of recs) {
     for (const p of localized(`/${r.category}/${encodeURIComponent(r.id)}`)) revalidatePath(p);
     for (const n of surahsMentioned(r)) surahs.add(n);
+    // قايمة السنة في صفحة القسم (الفروض والتراويح)
+    if (r.hijriYear) revalidatePath(`/api/years/${r.category}/${r.hijriYear}`);
   }
   for (const n of surahs) for (const p of localized(`/surah/${n}`)) revalidatePath(p);
 }

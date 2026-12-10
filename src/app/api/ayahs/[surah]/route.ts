@@ -3,6 +3,9 @@ import { surahText, surahTimings } from "@/lib/api/quranText";
 
 const MONTH = 60 * 60 * 24 * 30;
 
+/** Next 15 مبقاش بيخزّن الـ GET routes لوحده، فبنقولها صراحة (وده اللي بيخلّيها تتخزن على Cloudflare كمان) */
+export const revalidate = 2592000;
+
 /**
  * نص السورة وتوقيت آياتها في تلاوة الشيخ (mp3quran)، لوضع الاستماع بملء الشاشة.
  * بيتخزن شهر، لأن النص والتوقيت مبيتغيروش.
