@@ -46,7 +46,7 @@ export function WeeksEditor({ initial, today }: { initial: ImamateWeek[]; today:
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [showOld, setShowOld] = useState(false);
   const [modal, setModal] = useState<ImamateWeek | "new" | null>(null);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
 
   // أي تغيير بيتحفظ لوحده بعد ثانية (لو دوست كذا مربع ورا بعض، بيتحفظوا مرة واحدة)
   const commit = (next: ImamateWeek[], now = false) => {

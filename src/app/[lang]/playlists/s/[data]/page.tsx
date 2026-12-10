@@ -27,7 +27,8 @@ async function load(code: string) {
   return { ...shared, items };
 }
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<Params> }): Promise<Metadata> {
+  const params = await props.params;
   const lang = isLang(params.lang) ? params.lang : "ar";
   const { t, recitationsLabel } = makeL(lang);
   const s = decodeShare(params.data);
@@ -43,7 +44,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export default async function SharedPlaylistPage({ params }: { params: Params }) {
+export default async function SharedPlaylistPage(props: { params: Promise<Params> }) {
+  const params = await props.params;
   const s = await load(params.data);
   const { t } = makeL(isLang(params.lang) ? params.lang : "ar");
   if (!s)

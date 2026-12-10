@@ -27,7 +27,8 @@ import type { Metadata } from "next";
 import { langOf, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { makeL } from "@/lib/i18n";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const { t } = makeL(langOf(params));
   // عنوان الرئيسية كامل (من غير «| الشيخ ياسر الدوسري» اللي بيتضاف لباقي الصفحات): ده اللي بيظهر في نتايج جوجل
   // «موقع» في العنوان: الناس بتدوّر «موقع ياسر الدوسري»، و«بدون إعلانات» بيفرّقه عن يوتيوب في النتايج

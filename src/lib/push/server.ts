@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import webpush from "web-push";
+import * as webpush from "./webpush";
 import { deleteKey, getFresh, listKeys, putJson } from "@/lib/admin/r2";
 import { recordings } from "@/lib/api";
 import { makkahTime, makkahToday, prayerTitle } from "@/lib/imamate";
@@ -113,7 +113,7 @@ function configure() {
   if (configured) return;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv) throw new Error("مفاتيح الإشعارات (VAPID) مش متظبطة على Vercel");
+  if (!pub || !priv) throw new Error("مفاتيح الإشعارات (VAPID) مش متظبطة على السيرفر");
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", pub, priv);
   configured = true;
 }

@@ -8,7 +8,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("ar-EG", { timeZone: 
 const SOURCE: Record<LinkSource, [string, Tone]> = { facebook: ["فيسبوك", "blue"], youtube: ["يوتيوب", "red"], other: ["رابط", "grey"] };
 const act = "inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-[13px] font-semibold hover:border-gold/60";
 
-export default async function AdminDownloadsPage({ searchParams }: { searchParams: { url?: string; text?: string } }) {
+export default async function AdminDownloadsPage(props: { searchParams: Promise<{ url?: string; text?: string }> }) {
+  const searchParams = await props.searchParams;
   const items = await loadToDownload();
   // لو الصفحة اتفتحت بـ ?url= (مثلًا من اختصار على الموبايل) النافذة بتفتح والرابط في الخانة على طول
   const initial = searchParams.url || searchParams.text || "";
@@ -61,6 +62,7 @@ export default async function AdminDownloadsPage({ searchParams }: { searchParam
                         افتح ↗
                       </a>
                       <CopyButton url={x.url} />
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- تحميل كامل للصفحة مقصود */}
                       <a href="/admin/recordings?upload=1" className={act}>
                         ارفعه
                       </a>

@@ -15,11 +15,12 @@ import { surahsMentioned } from "@/lib/surahIndex";
 import Link from "@/lib/i18n/nav";
 import { PRAYER_LABELS, PRAYER_LABELS_EN, getCategory, type CategoryInfo } from "@/lib/categories";
 import { siteUrl } from "@/lib/site";
+import { OG_SIZE, ogImagePath } from "@/lib/og/version";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
 
 interface Props {
-  params: { category: string; id: string } & LangParams;
+  params: Promise<{ category: string; id: string } & LangParams>;
 }
 
 /**
@@ -48,7 +49,7 @@ const loadOnce = cache(async (slug: string, rawId: string) => {
   return recording ? { category, all, recording } : null;
 });
 
-function load(params: Props["params"]) {
+function load(params: Awaited<Props["params"]>) {
   return loadOnce(params.category, params.id);
 }
 
@@ -138,20 +139,22 @@ function structuredData(r: Recording, category: CategoryInfo, description: strin
   return JSON.stringify(graph).replace(/</g, "\\u003c");
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const data = await load(params);
   if (!data) return {};
   const { recording: r, category } = data;
   const l = pageL(params);
   const description = describe(r, category, l);
   const title = seoTitle(r, l);
+  // صورة المشاركة: بتتولد مرة واحدة وتتحفظ على R2 (src/app/api/og)
+  const image = { url: ogImagePath(r), width: OG_SIZE.width, height: OG_SIZE.height, alt: title };
   // الرابط الأساسي من غير ?t= وغيره، عشان روابط "شارك من الدقيقة" متتحسبش صفحات مكررة
   return pageMeta(params, `/${r.category}/${encodeURIComponent(r.id)}`, {
     title,
     description,
-    // الصورة نفسها بتتولد من opengraph-image.tsx اللي جنب الصفحة
-    openGraph: { title, description, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, type: "website", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
   });
 }
 
@@ -187,7 +190,8 @@ function describe(r: Recording, category: CategoryInfo, l: L): string {
     .join(l.comma);
 }
 
-export default async function RecordingPage({ params }: Props) {
+export default async function RecordingPage(props: Props) {
+  const params = await props.params;
   const data = await load(params);
   if (!data) notFound();
   const { recording, all, category } = data;

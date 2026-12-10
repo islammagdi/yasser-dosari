@@ -15,7 +15,8 @@ const LATEST = 4;
 
 export const revalidate = 3600;
 
-export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const l = pageL(params);
   // الكلمات اللي الناس بتدوّر بيها (Search Console): "yasser al dosari schedule" و"makkah schedule"
   const title = l.t("جدول إمامة الشيخ ياسر الدوسري اليوم | الحرم المكي");
@@ -51,7 +52,8 @@ function groupByDay(slots: ImamateSlot[]): [string, ImamateSlot[]][] {
   return Array.from(days.entries());
 }
 
-export default async function ImamatePage({ params }: { params: LangParams }) {
+export default async function ImamatePage(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   const l = pageL(params);
   const { t, hijriDayLabel, imamatePrayer } = l;
   const [slots, fard] = await Promise.all([recordings.imamate(), recordings.list({ category: "fard" })]);

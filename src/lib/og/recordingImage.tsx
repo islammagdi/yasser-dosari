@@ -1,22 +1,19 @@
 /* eslint-disable @next/next/no-img-element -- مكتبة صور المشاركة بتفهم <img> بس */
 import { ImageResponse } from "next/og";
 import type { Recording } from "@/types";
-import { recordings } from "@/lib/api";
-import { getCategory, hijriMonthName } from "@/lib/categories";
+import { hijriMonthName, type CategoryInfo } from "@/lib/categories";
 import { toArabicDigits } from "@/lib/format";
 import { OG_LOGO, ogFonts } from "@/lib/og/assets";
 import { shapeArabic, visualWord } from "@/lib/og/shape";
 import { siteUrl } from "@/lib/site";
+import { OG_SIZE } from "@/lib/og/version";
 
 /**
  * صورة المشاركة لكل تلاوة (واتساب وفيسبوك وتليجرام): اسم التلاوة وقسمها، وختم فيه التاريخ أو رقم الليلة أو السورة.
- * بتتولد أول مرة حد يشارك اللينك، وبعدين بتتخزن، فمفيش صور بتترفع ولا بتتخزن على R2.
+ * دي أغلى حاجة في الموقع للمرة الواحدة (~٠٫٨ ثانية CPU)، فبتتولد مرة واحدة بس لكل تسجيل
+ * وبتتحفظ على R2 (شوف /api/og)، بدل ما تتولد من الأول كل ما كاش الموقع يتمسح.
  */
-export const alt = "تلاوة بصوت الشيخ ياسر الدوسري";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
-// أغلى حاجة في الموقع للمرة الواحدة (~١ ثانية): بتتعمل مرة في الأسبوع
-export const revalidate = 604800;
+const size = OG_SIZE;
 
 const C = {
   bg: "#163C30",
@@ -83,10 +80,7 @@ const STAR = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/20
 </g>
 </svg>`)}`;
 
-export default async function Image({ params }: { params: { category: string; id: string } }) {
-  const category = getCategory(params.category);
-  const id = decodeURIComponent(params.id);
-  const r = category ? (await recordings.list({ category: category.slug })).find((x) => x.id === id) : undefined;
+export function recordingOgImage(category: CategoryInfo | undefined, r: Recording | undefined): ImageResponse {
 
   const [main, date] = splitTitle(r?.title ?? "تلاوات الشيخ ياسر الدوسري");
   const title = clip(main, 40);

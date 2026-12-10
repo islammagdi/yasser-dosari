@@ -11,7 +11,11 @@ const DEFAULT_DESC = "مقاطع قصيرة من تلاوات الشيخ ياس�
  * لما حد يشارك رابط مقطع (/clips?c=...)، المعاينة في واتساب وغيره بتظهر صورة المقطع وعنوانه
  * بدل صورة الموقع العادية.
  */
-export async function generateMetadata({ params, searchParams }: { params: LangParams; searchParams: { c?: string; tag?: string } }): Promise<Metadata> {
+export async function generateMetadata(
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string }> }
+): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const clip = searchParams.c ? (await loadClips()).find((c) => c.id === searchParams.c) : undefined;
   if (!clip) return pageMeta(params, "/clips", { title: "مقتطفات", description: DEFAULT_DESC });
   const { t } = pageL(params);
@@ -37,7 +41,11 @@ export async function generateMetadata({ params, searchParams }: { params: LangP
 // مع كل زيارة: المقاطع الجديدة بتظهر علطول
 export const dynamic = "force-dynamic";
 
-export default async function ClipsPage({ params, searchParams }: { params: LangParams; searchParams: { c?: string; tag?: string } }) {
+export default async function ClipsPage(
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const l = pageL(params);
   const visible = await loadClips();
   // ?tag=…: الضغط على تصنيف المقطع بيعرض المقاطع اللي ليها نفس التصنيف بس.

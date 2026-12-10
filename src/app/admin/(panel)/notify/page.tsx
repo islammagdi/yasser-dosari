@@ -4,6 +4,8 @@ import { countSubscriptionsByLang, countWirdReminders, pushHistory } from "@/lib
 import { toArabicDigits } from "@/lib/format";
 import { card, PageHeader, Stat } from "../../ui";
 import { NotifyForm, type RecOption } from "./NotifyForm";
+import { RadioAutoForm } from "./RadioAutoForm";
+import { RADIO_SLOTS, loadRadioAuto } from "@/lib/push/radio";
 
 // الإرسال لكل المشتركين ممكن ياخد وقت
 export const maxDuration = 60;
@@ -16,12 +18,16 @@ const ago = (iso: string) => {
   return `من ${toArabicDigits(Math.round(h / 24))} يوم`;
 };
 
-export default async function AdminNotifyPage({ searchParams }: { searchParams: { id?: string; title?: string; body?: string; url?: string } }) {
-  const [subs, wird, history, catalog] = await Promise.all([
+export default async function AdminNotifyPage(
+  props: { searchParams: Promise<{ id?: string; title?: string; body?: string; url?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const [subs, wird, history, catalog, radio] = await Promise.all([
     countSubscriptionsByLang().catch(() => ({ ar: 0, en: 0 })),
     countWirdReminders().catch(() => 0),
     pushHistory().catch(() => []),
     loadCatalog(),
+    loadRadioAuto(),
   ]);
   // التلاوات الظاهرة، الأحدث الأول: الإشعار عن تلاوة بيتملا منها بالعربي والإنجليزي
   const recs: RecOption[] = Object.entries(catalog?.items ?? {})
@@ -46,7 +52,14 @@ export default async function AdminNotifyPage({ searchParams }: { searchParams: 
         <Stat value={last ? ago(last.at) : "—"} label="آخر إشعار" hint={recent ? "استنّى لبكرة لو تقدر" : undefined} tone={recent ? "gold" : undefined} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
-        <NotifyForm recs={recs} total={total} preset={searchParams} />
+        <div className="flex flex-col gap-4">
+          <NotifyForm recs={recs} total={total} preset={searchParams} />
+          <RadioAutoForm
+            enabled={radio.enabled}
+            every={radio.every}
+            slots={[RADIO_SLOTS.morning, RADIO_SLOTS.afternoon, RADIO_SLOTS.night]}
+          />
+        </div>
         <section className={`${card} flex flex-col gap-2 p-5`}>
           <h2 className="text-lg font-bold">اللي اتبعت قبل كده</h2>
           {history.length === 0 ? (

@@ -7,7 +7,8 @@ import type { Category, Recording } from "@/types";
 
 const DESC = "إذاعة الشيخ ياسر الدوسري: تلاوات مختارة عشوائيًا تشتغل ورا بعض من غير توقف.";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/radio", { title: "الإذاعة", description: DESC });
 }
 

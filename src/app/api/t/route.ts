@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE } from "@/lib/admin/session";
 import { DAY_TTL, K, dayKey, pipeline, statsEnabled, type Cmd } from "@/lib/stats/redis";
+import { clientCountry, clientIp } from "@/lib/clientInfo";
 
 /**
  * استقبال أحداث الإحصائيات (/api/t). بيرد على طول بـ 204، والكتابة في Redis في نفس الطلب.
@@ -8,7 +9,7 @@ import { DAY_TTL, K, dayKey, pipeline, statsEnabled, type Cmd } from "@/lib/stat
  *   فنفس الزائر بيتحسب مرة في اليوم، ومينفعش نتتبعه من يوم لليوم ولا نعرف هو مين.
  * - زيارات الأدمن والبوتات مش بتتحسب.
  */
-export const runtime = "edge";
+export const dynamic = "force-dynamic";
 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|headless|lighthouse|vercel|monitor/i;
 const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search"]);
@@ -53,12 +54,12 @@ export async function POST(req: NextRequest) {
   const list = (Array.isArray((body as { events?: unknown })?.events) ? (body as { events: unknown[] }).events : [body]).slice(0, 50);
 
   const day = dayKey();
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.ip || "0";
+  const ip = clientIp(req.headers);
   const raw = body as { v?: unknown; p?: unknown };
   const vid = isId(raw?.v) ? await sha(`v|${raw.v}|${SALT()}`) : await visitorHash(day, ip, ua);
   // الشخص: الأجهزة المربوطة ببعض (المزامنة) بتتعدّ واحد، وغير كده الشخص = المتصفح
   const person = isPid(raw?.p) ? await sha(`p|${raw.p}|${SALT()}`) : vid;
-  const country = req.headers.get("x-vercel-ip-country") ?? req.geo?.country;
+  const country = clientCountry(req.headers);
   const host = req.headers.get("host") ?? "";
   const cmds: Cmd[] = [];
   const touched = new Set<string>();

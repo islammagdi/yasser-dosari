@@ -10,6 +10,7 @@ import { IMAMATE_TAG, cleanFridays, cleanNights, cleanWeeks, loadImamateDoc, sav
 import { imamateFallback } from "@/lib/api/mock";
 import { BACKUP_FILES, restoreBackup, type BackupName } from "@/lib/admin/backup";
 import { broadcast } from "@/lib/push/server";
+import { saveRadioAuto, type RadioEvery } from "@/lib/push/radio";
 import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
@@ -17,6 +18,7 @@ import { CATALOG_TAG, fromEntry, isCustomKey, loadCatalog, saveCatalog, toEntry,
 import { surahsMentioned } from "@/lib/surahIndex";
 import { normalizeRecording } from "@/lib/labels";
 import { MANIFEST_TAG, adminManifest } from "@/lib/admin/manifest";
+import { entryRecordings, refreshAll, refreshRecordings } from "@/lib/admin/refresh";
 import { fetchFromPlaylists, prayerLabel, recordingFromTitle } from "@/lib/api/youtube";
 import type { Category, LectureType, Prayer, RecordingNightPart } from "@/types";
 
@@ -37,12 +39,12 @@ export async function login(_: unknown, form: FormData): Promise<{ error?: strin
   await clearFailures();
   const token = await makeToken(Date.now());
   if (!token) return { error: "باسورد اللوحة على Vercel قصير أو مش متظبط." };
-  cookies().set(ADMIN_COOKIE, token, cookieOptions);
+  (await cookies()).set(ADMIN_COOKIE, token, cookieOptions);
   redirect("/admin");
 }
 
 export async function logout() {
-  cookies().delete(ADMIN_COOKIE);
+  (await cookies()).delete(ADMIN_COOKIE);
   redirect("/admin/login");
 }
 
@@ -91,10 +93,6 @@ export async function saveRamadanYear(year: number, nights: unknown): Promise<Ac
 // ---------- التسجيلات (الكتالوج) ----------
 
 
-function refreshCatalog() {
-  revalidateTag(CATALOG_TAG);
-  revalidatePath("/", "layout");
-}
 
 /** "fard" | "taraweeh" | "lectures:khutbah" | "lectures:lesson" ← القسم ونوع المحاضرة */
 function parseSection(v: string): { category: Category; lectureType?: LectureType } | null {
@@ -122,7 +120,7 @@ export async function syncFromPlaylists(): Promise<ActionResult> {
       }
     }
     await saveCatalog(items);
-    refreshCatalog();
+    refreshAll();
     return { ok: true, message: `تمت إضافة ${added} تسجيل، والكتالوج فيه ${Object.keys(items).length} تسجيل.` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الإنشاء" };
@@ -153,7 +151,7 @@ export async function classifyPending(videoId: string, section: string, titleOve
       items[videoId] = { ...entry, durationSec: meta?.duration };
     }
     await saveCatalog(items);
-    refreshCatalog();
+    refreshRecordings(entryRecordings(items, [videoId]));
     return { ok: true, message: "تم التصنيف" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -234,7 +232,8 @@ export async function updateEntry(videoId: string, patch: EntryPatch): Promise<A
     if (!e) return { ok: false, message: "التسجيل غير موجود في الكتالوج" };
     items[videoId] = patchEntry(videoId, e, patch);
     await saveCatalog(items);
-    refreshCatalog();
+    // القديم كمان: لو القسم اتغيّر، رابط الصفحة القديمة يتمسح
+    refreshRecordings([fromEntry(videoId, e), ...entryRecordings(items, [videoId])]);
     return { ok: true, message: "تم الحفظ" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -264,7 +263,7 @@ export async function classifyWith(videoId: string, patch: EntryPatch & { sectio
     }
     items[videoId] = patchEntry(videoId, { ...entry, durationSec: meta?.duration }, { ...patch, section: undefined });
     await saveCatalog(items);
-    refreshCatalog();
+    refreshRecordings(entryRecordings(items, [videoId]));
     return { ok: true, message: patch.hidden ? "اتصنّف ومخفي" : "اتصنّف، وظاهر على الموقع" };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -280,17 +279,19 @@ export async function saveDetectedSurahs(rows: { id: string; surahs: number[] }[
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
     let n = 0;
+    const changed: string[] = [];
     for (const { id, surahs } of rows.slice(0, 1000)) {
       const e = items[id];
       const clean = (surahs ?? []).filter((x) => Number.isInteger(x) && x >= 1 && x <= 114);
       if (!e || !clean.length) continue;
       const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(id, e));
       items[id] = { ...e, surahs: [...new Set([...base, ...clean])].sort((a, b) => a - b) };
+      changed.push(id);
       n++;
     }
     if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
     await saveCatalog(items);
-    refreshCatalog();
+    refreshRecordings(entryRecordings(items, changed));
     return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"} بالسور` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -307,16 +308,18 @@ export async function linkSurahMany(keys: string[], surah: number): Promise<Acti
     if (!Number.isInteger(surah) || surah < 1 || surah > 114) return { ok: false, message: "اختار سورة" };
     const items = { ...((await loadCatalog())?.items ?? {}) };
     let n = 0;
+    const changed: string[] = [];
     for (const key of keys.slice(0, 200)) {
       const e = items[key];
       if (!e) continue;
       const base = e.surahs?.length ? e.surahs : surahsMentioned(fromEntry(key, e));
       items[key] = { ...e, surahs: [...new Set([...base, surah])].sort((a, b) => a - b) };
+      changed.push(key);
       n++;
     }
     if (!n) return { ok: false, message: "مفيش تسجيلات اتربطت" };
     await saveCatalog(items);
-    refreshCatalog();
+    refreshRecordings(entryRecordings(items, changed));
     return { ok: true, message: `اتربط ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -342,6 +345,13 @@ export async function addDailyMany(ids: string[]): Promise<ActionResult> {
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
+}
+
+/** «تحديث كل الكاش»: بيمسح كاش الموقع كله مرة واحدة (بعد نقل الاستضافة، أو لو صفحة عالقة على نسخة قديمة) */
+export async function refreshEverything(): Promise<{ ok: boolean; message: string }> {
+  await assertAdmin();
+  refreshAll();
+  return { ok: true, message: "اتمسح كاش الموقع كله، والصفحات هتتبني من جديد مع أول زيارة" };
 }
 
 export async function refreshManifest() {
@@ -476,6 +486,19 @@ export async function sendPush(title: string, body: string, url: string, en?: { 
     };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الإرسال" };
+  }
+}
+
+/** تشغيل/إيقاف إشعار الإذاعة التلقائي، وكل كام يوم يتبعت */
+export async function setRadioAuto(enabled: boolean, every: RadioEvery): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const e: RadioEvery = every === 1 || every === 3 ? every : 2;
+    await saveRadioAuto({ enabled, every: e });
+    revalidatePath("/admin/notify");
+    return { ok: true, message: enabled ? "اتفعّل ✓ أول إشعار هيتبعت في أقرب ميعاد." : "اتوقف ✓" };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
 }
 
@@ -644,7 +667,7 @@ export async function registerUpload(input: {
       ...(imageKey && { image: imageKey }),
     };
     await putJson("manifest.json", manifest);
-    revalidateTag(MANIFEST_TAG);
+    // لسه «بانتظار التصنيف» ومش ظاهر على الموقع: مفيش داعي نمسح كاش الموقع، التصنيف هو اللي بيحدّث صفحاته
     revalidatePath("/admin/recordings");
 
     if (input.section) {
@@ -697,8 +720,7 @@ export async function attachCover(id: string, key: string): Promise<ActionResult
     manifest[id] = { ...entry, image: key };
     await putJson("manifest.json", manifest);
     if (old && old !== key) await deleteKey(old).catch(() => undefined);
-    revalidateTag(MANIFEST_TAG);
-    refreshCatalog();
+    refreshRecordings(entryRecordings((await loadCatalog())?.items ?? {}, [id]));
     revalidatePath("/admin/recordings");
     revalidatePath("/admin/upload");
     return { ok: true, message: "الغلاف اتحفظ" };
@@ -734,7 +756,7 @@ export async function deletePendingMany(ids: string[]): Promise<ActionResult & {
     // الفهرس الأول في كتابة واحدة، والملفات بعده: لو المسح وقع في النص، الموقع مش هيشاور على ملف مش موجود
     await putJson("manifest.json", manifest);
     for (const k of files) await deleteKey(k).catch(() => undefined);
-    revalidateTag(MANIFEST_TAG);
+    // كانوا «بانتظار التصنيف» ومش ظاهرين على الموقع: مفيش داعي نمسح كاش الموقع
     revalidatePath("/admin/recordings");
     revalidatePath("/admin/upload");
     return { ok: true, deleted, message: deleted.length === 1 ? "اتمسح نهائيًا" : `اتمسح ${deleted.length} تسجيل نهائيًا` };
@@ -752,14 +774,16 @@ export async function setEntriesHidden(ids: string[], hidden: boolean): Promise<
     await assertAdmin();
     const items = { ...((await loadCatalog())?.items ?? {}) };
     let n = 0;
+    const changed: string[] = [];
     for (const id of ids) {
       if (!items[id] || !!items[id].hidden === hidden) continue;
       items[id] = { ...items[id], hidden: hidden || undefined };
+      changed.push(id);
       n++;
     }
     if (!n) return { ok: true, message: hidden ? "كلهم مخفيين أصلًا" : "كلهم ظاهرين أصلًا" };
     await saveCatalog(items);
-    refreshCatalog();
+    refreshRecordings(entryRecordings(items, changed));
     return { ok: true, message: `${hidden ? "اتخفى" : "ظهر"} ${n.toLocaleString("ar-EG")} تسجيل` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
@@ -779,6 +803,7 @@ export async function deleteEntries(ids: string[]): Promise<ActionResult> {
     const manifest = (await getFresh<Record<string, { file?: string; image?: string }>>("manifest.json")) ?? {};
     const files: string[] = [];
     const gone: string[] = [];
+    const goneRecs = entryRecordings(items, ids);
     for (const id of ids) {
       if (!items[id]) continue;
       delete items[id];
@@ -796,8 +821,7 @@ export async function deleteEntries(ids: string[]): Promise<ActionResult> {
     const old = (await getFresh<string[]>(DELETED_KEY)) ?? [];
     await putJson(DELETED_KEY, [...new Set([...old, ...gone.filter((id) => !isCustomKey(id))])]);
     for (const k of files) await deleteKey(k).catch(() => undefined);
-    revalidateTag(MANIFEST_TAG);
-    refreshCatalog();
+    refreshRecordings(goneRecs);
     return { ok: true, message: gone.length === 1 ? "اتمسح نهائيًا" : `اتمسح ${gone.length.toLocaleString("ar-EG")} تسجيل نهائيًا` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر المسح" };

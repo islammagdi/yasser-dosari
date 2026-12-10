@@ -5,7 +5,8 @@ import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
 import { clipFileUrl, loadClips } from "@/lib/clips";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/favorites", { title: "المفضلة", robots: { index: false, follow: true } });
 }
 

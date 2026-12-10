@@ -13,19 +13,21 @@ import { TaraweehBrowser } from "@/components/rec/TaraweehBrowser";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
 interface Props {
-  params: { category: string } & LangParams;
+  params: Promise<{ category: string } & LangParams>;
 }
 
 export function generateStaticParams() {
   return CATEGORIES.map((c) => ({ category: c.slug }));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const c = getCategory(params.category);
   return c ? pageMeta(params, `/${c.slug}`, { title: c.title, description: c.description }) : {};
 }
 
-export default async function CategoryPage({ params }: Props) {
+export default async function CategoryPage(props: Props) {
+  const params = await props.params;
   const category = getCategory(params.category);
   if (!category) notFound();
   const { t } = pageL(params);

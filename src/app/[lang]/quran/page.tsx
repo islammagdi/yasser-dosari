@@ -5,7 +5,8 @@ import { surahIndex } from "@/lib/api/quranText";
 import { MushafIndexMobile } from "@/components/MushafIndexMobile";
 import { recordings } from "@/lib/api";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/quran", { title: "القرآن الكريم", description: "اقرأ القرآن الكريم بالرسم العثماني، سورة سورة." });
 }
 

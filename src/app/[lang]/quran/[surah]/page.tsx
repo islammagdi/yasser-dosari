@@ -12,7 +12,7 @@ import { surahIndex as quranIndex } from "@/lib/api/quranText";
 import { SurahListenCard, SurahNameFrame, SurahReaderHeader } from "@/components/SurahReaderMobile";
 
 interface Props {
-  params: { surah: string } & LangParams;
+  params: Promise<{ surah: string } & LangParams>;
 }
 
 /** النص مش بيتغيّر: الصفحة بتتبني أول ما حد يفتحها وبتتخزن شهر */
@@ -28,7 +28,8 @@ function parse(s: string): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 114 ? n : null;
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const n = parse(params.surah);
   if (!n) return {};
   const { t, surahTitle } = pageL(params);
@@ -39,7 +40,8 @@ export function generateMetadata({ params }: Props): Metadata {
   });
 }
 
-export default async function SurahReadPage({ params }: Props) {
+export default async function SurahReadPage(props: Props) {
+  const params = await props.params;
   const n = parse(params.surah);
   if (!n) notFound();
   const { t, surahName, surahTitle, toArabicDigits } = pageL(params);
