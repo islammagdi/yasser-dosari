@@ -12,6 +12,7 @@ import { surahsMentioned } from "@/lib/surahIndex";
 import Link from "@/lib/i18n/nav";
 import { getCategory, type CategoryInfo } from "@/lib/categories";
 import { siteUrl } from "@/lib/site";
+import { OG_SIZE, ogImagePath } from "@/lib/og/version";
 import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
 
@@ -142,13 +143,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = pageL(params);
   const description = describe(r, category, l);
   const title = seoTitle(r, l);
+  // صورة المشاركة: بتتولد مرة واحدة وتتحفظ على R2 (src/app/api/og)
+  const image = { url: ogImagePath(r), width: OG_SIZE.width, height: OG_SIZE.height, alt: title };
   // الرابط الأساسي من غير ?t= وغيره، عشان روابط "شارك من الدقيقة" متتحسبش صفحات مكررة
   return pageMeta(params, `/${r.category}/${encodeURIComponent(r.id)}`, {
     title,
     description,
-    // الصورة نفسها بتتولد من opengraph-image.tsx اللي جنب الصفحة
-    openGraph: { title, description, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, type: "website", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
   });
 }
 
