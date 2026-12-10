@@ -13,6 +13,9 @@ const nextConfig = {
   // دومين الصوتيات للمتصفح: عشان التلاوات المحفوظة من غير نت تتحفظ تاني على الدومين الجديد بعد النقل
   env: { NEXT_PUBLIC_AUDIO_BASE: process.env.AUDIO_BASE_URL ?? "" },
   images: {
+    // الصور بتتعرض زي ما هي من غير سيرفر تحسين الصور (Vercel بيحسب عليه، وCloudflare محتاج خدمة مدفوعة له)
+    // الأغلفة أصلًا كانت unoptimized، والفرق بس في صورة الشيخ في الهيرو
+    unoptimized: true,
     // صور الفيديوهات المصغّرة من يوتيوب، وأغلفة التسجيلات الخاصة من R2
     remotePatterns: [
       { protocol: "https", hostname: "i.ytimg.com" },

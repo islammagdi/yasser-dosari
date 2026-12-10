@@ -13,6 +13,7 @@ import { getCategory } from "@/lib/categories";
 import Link from "next/link";
 import { btnSec, card, PageHeader } from "../../ui";
 import { VideoOnlyList, type VideoOnlyItem } from "./VideoOnlyList";
+import { RefreshAllButton } from "./RefreshAllButton";
 
 // الفحوصات بتكلّم يوتيوب و R2 وغيرهم، فممكن تاخد ثواني
 export const maxDuration = 60;
@@ -180,6 +181,7 @@ export default async function AdminStatusPage() {
         <a href="/admin/status" className={btnSec}>
           افحص تاني
         </a>
+        <RefreshAllButton className={btnSec} />
       </PageHeader>
 
       <div className={`${card} flex items-center gap-4 p-5`} style={{ background: `linear-gradient(135deg, ${head}1f, rgb(var(--c-surface)) 60%)` }}>

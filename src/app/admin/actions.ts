@@ -347,6 +347,13 @@ export async function addDailyMany(ids: string[]): Promise<ActionResult> {
   }
 }
 
+/** «تحديث كل الكاش»: بيمسح كاش الموقع كله مرة واحدة (بعد نقل الاستضافة، أو لو صفحة عالقة على نسخة قديمة) */
+export async function refreshEverything(): Promise<{ ok: boolean; message: string }> {
+  await assertAdmin();
+  refreshAll();
+  return { ok: true, message: "اتمسح كاش الموقع كله، والصفحات هتتبني من جديد مع أول زيارة" };
+}
+
 export async function refreshManifest() {
   await assertAdmin();
   revalidateTag(MANIFEST_TAG);

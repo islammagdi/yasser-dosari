@@ -1,0 +1,41 @@
+// إعدادات الموقع على Cloudflare Workers (بتتقري وقت النشر بـ opennextjs-cloudflare)
+// المتغيرات والأسرار مش هنا: بتتحط من لوحة Cloudflare (شوف ENV.md)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yasser-dosari",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // متغيرات اللوحة بتفضل زي ما هي مع كل نشر
+  "keep_vars": true,
+
+  // ملفات الموقع الثابتة (JS، CSS، الصور، الخطوط): مجانية ومن غير حد
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  // الـ Worker بيكلّم نفسه عشان يحدّث الصفحات القديمة في الخلفية
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "yasser-dosari" }],
+
+  // كاش الصفحات المتخزنة (ISR): bucket منفصل عن الصوتيات
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "yasser-next-cache" }],
+
+  // سجل مسح الكاش من اللوحة (revalidatePath / revalidateTag)
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "yasser-next-tags",
+      // حط هنا الـ database_id اللي Cloudflare بيديهولك بعد ما تعمل الـ database
+      "database_id": "bfdb9bca-62dd-4d36-add5-2d2ab025c1f2"
+    }
+  ],
+
+  // طابور تحديث الصفحات في الخلفية
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+
+  "observability": { "enabled": true }
+}
