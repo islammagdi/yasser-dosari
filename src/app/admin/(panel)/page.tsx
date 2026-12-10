@@ -65,7 +65,8 @@ async function safe<T>(p: Promise<T>): Promise<T | undefined> {
   }
 }
 
-export default async function AdminHome({ searchParams }: { searchParams: { r?: string } }) {
+export default async function AdminHome(props: { searchParams: Promise<{ r?: string }> }) {
+  const searchParams = await props.searchParams;
   const range = RANGES.find((r) => String(r.days) === searchParams.r)?.days ?? 7;
   const today = makkahToday(new Date());
   const [stats, lib, reports, toDownload, backups, subs, slots] = await Promise.all([

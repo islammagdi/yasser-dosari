@@ -20,7 +20,11 @@ function png(body: ArrayBuffer, cache: string) {
   return new Response(body, { headers: { "Content-Type": "image/png", "Cache-Control": cache } });
 }
 
-export async function GET(_req: Request, { params }: { params: { category: string; id: string } }) {
+export async function GET(
+  _req: Request,
+  props: { params: Promise<{ category: string; id: string }> }
+) {
+  const params = await props.params;
   const category = getCategory(params.category);
   const id = decodeURIComponent(params.id);
   const r = category ? (await recordings.list({ category: category.slug })).find((x) => x.id === id) : undefined;

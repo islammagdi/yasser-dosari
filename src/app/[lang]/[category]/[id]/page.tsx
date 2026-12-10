@@ -17,7 +17,7 @@ import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import type { L } from "@/lib/i18n";
 
 interface Props {
-  params: { category: string; id: string } & LangParams;
+  params: Promise<{ category: string; id: string } & LangParams>;
 }
 
 /**
@@ -46,7 +46,7 @@ const loadOnce = cache(async (slug: string, rawId: string) => {
   return recording ? { category, all, recording } : null;
 });
 
-function load(params: Props["params"]) {
+function load(params: Awaited<Props["params"]>) {
   return loadOnce(params.category, params.id);
 }
 
@@ -136,7 +136,8 @@ function structuredData(r: Recording, category: CategoryInfo, description: strin
   return JSON.stringify(graph).replace(/</g, "\\u003c");
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const data = await load(params);
   if (!data) return {};
   const { recording: r, category } = data;
@@ -186,7 +187,8 @@ function describe(r: Recording, category: CategoryInfo, l: L): string {
     .join(l.comma);
 }
 
-export default async function RecordingPage({ params }: Props) {
+export default async function RecordingPage(props: Props) {
+  const params = await props.params;
   const data = await load(params);
   if (!data) notFound();
   const { recording, all, category } = data;

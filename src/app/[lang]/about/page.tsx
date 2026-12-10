@@ -4,7 +4,8 @@ import { CONTACT_EMAIL, FEEDBACK_URL, feedbackHref } from "@/lib/site";
 import { langOf, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { AboutEn } from "./AboutEn";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/about", {
     title: "عن الموقع",
     description: "موقع تطوعي غير رسمي لتلاوات الشيخ ياسر الدوسري: المصادر وسياسة الخصوصية.",
@@ -62,7 +63,8 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-export default function AboutPage({ params }: { params: LangParams }) {
+export default async function AboutPage(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   if (langOf(params) === "en") return <AboutEn />;
   return (
     <>

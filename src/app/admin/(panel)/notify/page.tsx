@@ -18,7 +18,10 @@ const ago = (iso: string) => {
   return `من ${toArabicDigits(Math.round(h / 24))} يوم`;
 };
 
-export default async function AdminNotifyPage({ searchParams }: { searchParams: { id?: string; title?: string; body?: string; url?: string } }) {
+export default async function AdminNotifyPage(
+  props: { searchParams: Promise<{ id?: string; title?: string; body?: string; url?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const [subs, wird, history, catalog, radio] = await Promise.all([
     countSubscriptionsByLang().catch(() => ({ ar: 0, en: 0 })),
     countWirdReminders().catch(() => 0),

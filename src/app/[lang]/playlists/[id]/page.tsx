@@ -12,10 +12,12 @@ export function generateStaticParams() {
   return [];
 }
 
-export function generateMetadata({ params }: { params: Params }): Metadata {
+export async function generateMetadata(props: { params: Promise<Params> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, `/playlists/${params.id}`, { title: "قوائم التشغيل", robots: { index: false, follow: false } });
 }
 
-export default function PlaylistPage({ params }: { params: Params }) {
+export default async function PlaylistPage(props: { params: Promise<Params> }) {
+  const params = await props.params;
   return <PlaylistDetail id={params.id} />;
 }

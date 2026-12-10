@@ -4,7 +4,8 @@ import { LoginForm } from "./LoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: { expired?: string } }) {
+export default async function LoginPage(props: { searchParams: Promise<{ expired?: string }> }) {
+  const searchParams = await props.searchParams;
   if (await isAdmin()) redirect("/admin");
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">

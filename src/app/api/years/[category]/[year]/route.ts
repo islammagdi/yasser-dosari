@@ -8,11 +8,16 @@ import { getCategory } from "@/lib/categories";
  */
 /** بتتخزن أسبوع، وبتتمسح من اللوحة لما تسجيل في السنة دي يتغيّر (src/lib/admin/refresh.ts) */
 export const revalidate = 604800;
+export const dynamic = "force-static";
 
-export async function GET(_req: Request, { params }: { params: { category: string; year: string } }) {
-  const category = getCategory(params.category);
-  const year = Number(params.year);
-  if (!category || !Number.isInteger(year)) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const items = (await recordings.list({ category: category.slug })).filter((r) => r.hijriYear === year);
-  return NextResponse.json({ items }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });
+export async function GET(
+ _req: Request,
+ props: { params: Promise<{ category: string; year: string }> }
+) {
+ const params = await props.params;
+ const category = getCategory(params.category);
+ const year = Number(params.year);
+ if (!category || !Number.isInteger(year)) return NextResponse.json({ error: "not found" }, { status: 404 });
+ const items = (await recordings.list({ category: category.slug })).filter((r) => r.hijriYear === year);
+ return NextResponse.json({ items }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });
 }

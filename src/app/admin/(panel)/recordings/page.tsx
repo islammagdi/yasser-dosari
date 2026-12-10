@@ -40,7 +40,8 @@ interface Params {
   upload?: string;
 }
 
-export default async function AdminRecordingsPage({ searchParams: sp }: { searchParams: Params }) {
+export default async function AdminRecordingsPage(props: { searchParams: Promise<Params> }) {
+  const sp = await props.searchParams;
   const [catalog, manifest, mushaf] = await Promise.all([loadCatalog(), adminManifest(), fetchYoutubeMushaf().catch(() => [])]);
   const items = catalog?.items ?? {};
   // فيديوهات المصحف (المركز السعودي) ليها مكانها في قسم المصحف، فمش محتاجة تصنيف

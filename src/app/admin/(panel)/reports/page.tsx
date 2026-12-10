@@ -25,7 +25,8 @@ const REASON_GROUPS = [
   { key: "other", label: "حاجة تانية", match: ["other"] },
 ];
 
-export default async function AdminReportsPage({ searchParams }: { searchParams: { r?: string } }) {
+export default async function AdminReportsPage(props: { searchParams: Promise<{ r?: string }> }) {
+  const searchParams = await props.searchParams;
   const all = await loadReportGroups();
   const group = REASON_GROUPS.find((g) => g.key === searchParams.r);
   const groups = group ? all.filter((g) => g.reports.some((x) => group.match.includes(x.reason))) : all;

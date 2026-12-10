@@ -39,12 +39,12 @@ export async function login(_: unknown, form: FormData): Promise<{ error?: strin
   await clearFailures();
   const token = await makeToken(Date.now());
   if (!token) return { error: "باسورد اللوحة على Vercel قصير أو مش متظبط." };
-  cookies().set(ADMIN_COOKIE, token, cookieOptions);
+  (await cookies()).set(ADMIN_COOKIE, token, cookieOptions);
   redirect("/admin");
 }
 
 export async function logout() {
-  cookies().delete(ADMIN_COOKIE);
+  (await cookies()).delete(ADMIN_COOKIE);
   redirect("/admin/login");
 }
 

@@ -176,6 +176,7 @@ export default async function AdminStatusPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="حالة الموقع" sub="فحص سريع لكل حاجة الموقع معتمد عليها. لو فيه حاجة حمرا، ابدأ بيها.">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- تحميل كامل للصفحة مقصود */}
         <a href="/admin/status" className={btnSec}>
           افحص تاني
         </a>

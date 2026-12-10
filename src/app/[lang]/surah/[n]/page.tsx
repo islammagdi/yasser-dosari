@@ -18,7 +18,7 @@ export function generateStaticParams() {
 export const dynamicParams = false;
 
 interface Props {
-  params: { n: string } & LangParams;
+  params: Promise<{ n: string } & LangParams>;
 }
 
 function parse(s: string): number | null {
@@ -35,7 +35,8 @@ function split(items: Recording[]) {
   return { mushaf, prayers };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const n = parse(params.n);
   if (!n) return {};
   const l = pageL(params);
@@ -58,7 +59,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { ...meta, title: { absolute: title } };
 }
 
-export default async function SurahPage({ params }: Props) {
+export default async function SurahPage(props: Props) {
+  const params = await props.params;
   const n = parse(params.n);
   if (!n) notFound();
   const { t, surahName, surahTitle, toArabicDigits, href } = pageL(params);

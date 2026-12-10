@@ -1,6 +1,7 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { login } from "../actions";
 
 function Submit() {
@@ -17,7 +18,7 @@ function Submit() {
 }
 
 export function LoginForm() {
-  const [state, action] = useFormState(login, {});
+  const [state, action] = useActionState(login, {});
   return (
     <form action={action} className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-6">
       <label className="flex flex-col gap-2 text-sm">

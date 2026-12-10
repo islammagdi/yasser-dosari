@@ -10,7 +10,8 @@ import { langOf, type LangParams } from "@/lib/i18n/server";
  * - /nights ← قسم التراويح
  * التسجيلات بتتلاقى بالسنة الهجرية ورقم الليلة، زي ما هي محفوظة في قسم التراويح.
  */
-export async function GET(req: Request, { params }: { params: LangParams & { rest?: string[] } }) {
+export async function GET(req: Request, props: { params: Promise<LangParams & { rest?: string[] }> }) {
+  const params = await props.params;
   const lang = langOf(params);
   const [y, n] = params.rest ?? [];
   const year = Number(y);

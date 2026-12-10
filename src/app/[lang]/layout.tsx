@@ -10,7 +10,8 @@ export function generateStaticParams() {
   return LANGS.map((lang) => ({ lang }));
 }
 
-export function generateMetadata({ params }: { params: { lang: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const lang = isLang(params.lang) ? params.lang : "ar";
   const { t } = makeL(lang);
   return {
@@ -72,7 +73,13 @@ function siteJsonLd(lang: Lang) {
   };
 }
 
-export default function LangLayout({ children, params }: { children: React.ReactNode; params: { lang: string } }) {
+export default async function LangLayout(props: { children: React.ReactNode; params: Promise<{ lang: string }> }) {
+  const params = await props.params;
+
+  const {
+    children
+  } = props;
+
   if (!isLang(params.lang)) notFound();
   const jsonLd = JSON.stringify(siteJsonLd(params.lang)).replace(/</g, "\\u003c");
   return (
