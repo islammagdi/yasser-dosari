@@ -291,6 +291,7 @@ export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; 
             index={i}
             active={i === active}
             near={Math.abs(i - active) <= 1}
+            showPoster={Math.abs(i - active) <= 3}
             preload={i === active ? "auto" : i === active + 1 && activeReady ? "auto" : "metadata"}
             onReady={i === active ? () => setActiveReady(true) : undefined}
             muted={muted}
@@ -311,6 +312,7 @@ function ClipSlide({
   index,
   active,
   near,
+  showPoster,
   preload,
   onReady,
   muted,
@@ -324,6 +326,8 @@ function ClipSlide({
   index: number;
   active: boolean;
   near: boolean;
+  /** صورة الغلاف بتتحمّل للمقاطع القريبة بس (مش كل المقاطع مرة واحدة، فالفيديو ياخد سرعة النت كلها) */
+  showPoster: boolean;
   preload: "auto" | "metadata";
   onReady?: () => void;
   muted: boolean;
@@ -572,7 +576,7 @@ function ClipSlide({
       <video
         ref={v}
         src={near ? videoSrc : undefined}
-        poster={mediaUrl(clip.poster)}
+        poster={showPoster ? mediaUrl(clip.poster) : undefined}
         muted={muted}
         loop={mode === "repeat"}
         playsInline
