@@ -699,6 +699,7 @@ export const EN: Record<string, string> = {
   "عندك {n} تلاوة كانت محفوظة للاستماع من غير نت، ومحتاجة تتحفظ تاني على العنوان الجديد.": "You had {n} recitations saved for offline listening; they need to be saved again on the new address.",
   "احفظها تاني": "Save them again",
   "الموقع كان متثبّت على شاشتك. ثبّته تاني من هنا، وامسح الأيقونة القديمة.": "The site was installed on your home screen. Install it again from here and remove the old icon.",
+  "الموقع اتنقل لعنوان جديد. ثبّت التطبيق من هنا علشان يفضل شغال معاك، وامسح الأيقونة القديمة.": "The site has moved to a new address. Install the app from here so it keeps working, and remove the old icon.",
   // قوائم التشغيل: صفحة القايمة
   "إلغاء": "Cancel",
   "ابحث في القائمة": "Search this playlist",
