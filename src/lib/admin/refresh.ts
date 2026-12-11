@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import type { Recording } from "@/types";
 import { surahsMentioned } from "@/lib/surahIndex";
+import { CATEGORIES } from "@/lib/categories";
 import { CATALOG_TAG, fromEntry, type CatalogEntry } from "./catalog";
 import { MANIFEST_TAG } from "./manifest";
 
@@ -19,15 +20,20 @@ import { MANIFEST_TAG } from "./manifest";
  * قراءة الكتالوج من R2 مبتتخزنش بين الطلبات (الطلب متوقّع بتوقيته)، فمسح الصفحة لوحده كفاية عشان تقرا الجديد.
  */
 
-/** صفحات القوايم: بتتمسح كلها (باللغتين) مع أي تعديل */
-const LIST_PAGES = ["/[lang]", "/[lang]/[category]", "/[lang]/radio", "/[lang]/surah", "/[lang]/quran", "/[lang]/favorites", "/[lang]/imamate"];
+/**
+ * صفحات القوايم: بتتمسح كلها (باللغتين) مع أي تعديل.
+ * لازم تكون مسارات حقيقية (/ar/fard) مش أنماط (/[lang]/[category]):
+ * Cloudflare (OpenNext) بيخدم الصفحات المتخزنة من غير ما يشغّل Next، ومبيعرفش إن /ar/fard تبع النمط،
+ * فمسح النمط كان بيسيب الرئيسية وصفحات الأقسام على النسخة القديمة.
+ */
+const LIST_PAGES = ["", "/radio", "/surah", "/quran", "/favorites", "/imamate", ...CATEGORIES.map((c) => `/${c.slug}`)];
 
 /** تعديلات أكبر من كده مرة واحدة (زي إضافة البلاي ليستات أو ربط سور كتير): مسح الكل أبسط */
 const MAX_TARGETED = 60;
 
 /** المسار باللغتين. العربي بيتخدم من غير /ar في الرابط، فبنمسح الشكلين */
 function localized(path: string): string[] {
-  return [`/ar${path}`, path, `/en${path}`];
+  return [`/ar${path}`, path || "/", `/en${path}`];
 }
 
 /** مسح كاش الموقع كله (استرجاع نسخة احتياطية، مزامنة البلاي ليستات...) */
@@ -40,8 +46,7 @@ export function refreshAll() {
 /** مسح الصفحات اللي ليها علاقة بالتسجيلات دي بس */
 export function refreshRecordings(recs: Recording[]) {
   if (recs.length > MAX_TARGETED) return refreshAll();
-  revalidatePath("/");
-  for (const p of LIST_PAGES) revalidatePath(p, "page");
+  for (const page of LIST_PAGES) for (const p of localized(page)) revalidatePath(p);
   revalidatePath("/sitemap.xml");
   revalidatePath("/video-sitemap.xml");
 
