@@ -15,10 +15,18 @@ export interface ReelSource {
   added: string;
 }
 
-/** آية بتظهر من ثانية t (من بداية المقطع). الآية ممكن تتكرر: كل ظهور ليه سطر لوحده */
+/** جزء بيظهر من ثانية t (من بداية المقطع). الجزء ممكن يتكرر: كل ظهور ليه سطر لوحده */
 interface Cue {
   t: number;
+  unit: string;
+}
+/** جزء من آية (أو الآية كلها لو مش متقسمة). علامة الآية بتظهر مع آخر جزء بس */
+interface Unit {
+  id: string;
   ayah: number;
+  part: number;
+  of: number;
+  text: string;
 }
 interface Ayah {
   n: number;
@@ -31,6 +39,13 @@ const FPS = 30;
 const MAX_LEN = 180;
 const URL_LINE = "dosari-quran.com";
 const FALLBACK_COVER = "/images/sheikh.jpg";
+/** مكان الآيات تحت الغلاف: من هنا ولحد اسم الصلاة، بمسافة تحت الغلاف وفوق الاسم */
+const AYAH_TOP = 1010;
+const AYAH_H = 320;
+const AYAH_W = 880;
+/** المسافة بين السطور (خط المصحف عالي عشان التشكيل) وبين الكلمات */
+const LINE = 2.05;
+const SPACE = 14;
 
 const ar = (n: number) => n.toLocaleString("ar-EG", { useGrouping: false });
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -84,7 +99,7 @@ interface Scene {
   sub: string;
   dur: number;
   cues: Cue[];
-  ayat: Map<number, string>;
+  units: Map<string, Unit>;
   bars: number[];
   level: number;
 }
@@ -144,24 +159,24 @@ class Painter {
   }
 
   /** تقسيم الآية على سطور (من اليمين للشمال)، والخط بيصغر لو الآية طويلة */
-  private layout(key: string, text: string, mark: string): Layout {
+  private layout(key: string, text: string, mark: string | null): Layout {
     const hit = this.layouts.get(key);
     if (hit) return hit;
     const { ctx } = this;
     const words = text.split(/\s+/).filter(Boolean);
     let out: Layout | null = null;
-    for (const size of [66, 58, 50, 44, 38, 33]) {
+    for (const size of [64, 58, 52, 46, 40, 35]) {
       ctx.font = `${size}px ${this.fonts.quran}`;
-      const space = ctx.measureText(" ").width + 6;
-      const lineH = size * 1.85;
-      const maxLines = Math.floor(330 / lineH);
+      const space = ctx.measureText(" ").width + SPACE;
+      const lineH = size * LINE;
+      const maxLines = Math.max(1, Math.floor(AYAH_H / lineH));
       const lines: Layout["lines"] = [];
       let cur: Layout["lines"][number] = { words: [], width: 0 };
-      const all = [...words.map((w) => ({ w, mark: false })), { w: mark, mark: true }];
+      const all = [...words.map((w) => ({ w, mark: false })), ...(mark ? [{ w: mark, mark: true }] : [])];
       for (const { w, mark: m } of all) {
         const width = ctx.measureText(w).width;
         const next = cur.words.length ? cur.width + space + width : width;
-        if (next > 940 && cur.words.length) {
+        if (next > AYAH_W && cur.words.length) {
           lines.push(cur);
           cur = { words: [], width: 0 };
         }
@@ -176,19 +191,20 @@ class Painter {
     return out!;
   }
 
-  private drawAyah(cue: Cue, text: string, t: number, alpha: number, lift: number) {
+  private drawAyah(cue: Cue, u: Unit | undefined, t: number, alpha: number, lift: number) {
+    if (!u) return;
     const { ctx } = this;
-    const L = this.layout(`${cue.ayah}|${text}`, text, `﴿${ar(cue.ayah)}﴾`);
+    const L = this.layout(`${u.id}|${u.text}`, u.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
     const total = L.lines.reduce((n, l) => n + l.words.length, 0);
     const stagger = Math.min(0.12, 1.1 / total);
     const blockH = L.lines.length * L.lineH;
-    let y0 = 1000 + (330 - blockH) / 2 + L.lineH / 2 - lift;
+    let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
     let k = 0;
     ctx.font = `${L.size}px ${this.fonts.quran}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.direction = "rtl";
-    const space = ctx.measureText(" ").width + 6;
+    const space = ctx.measureText(" ").width + SPACE;
     for (const line of L.lines) {
       let x = W / 2 + line.width / 2;
       for (const wd of line.words) {
@@ -290,10 +306,10 @@ class Painter {
     const c = ease(seg(t, 0.2, 1.1));
     const img = this.cover;
     const square = img ? img.width / img.height < 1.4 : false;
-    const cw = square ? 540 : 900;
-    const ch = square ? 540 : 506;
+    const cw = square ? 470 : 860;
+    const ch = square ? 470 : 484;
     const cx = (W - cw) / 2;
-    const cy = (square ? 455 : 470) + 40 * (1 - c) + 6 * Math.sin(t * 1.1);
+    const cy = 455 + 40 * (1 - c) + 6 * Math.sin(t * 1.1);
     const scale = 0.94 + 0.06 * c;
     ctx.save();
     ctx.globalAlpha = c;
@@ -336,15 +352,15 @@ class Painter {
         const cur = s.cues[k];
         const prev = k > 0 ? s.cues[k - 1] : null;
         const out = ease(seg(t, cur.t, cur.t + 0.35));
-        if (prev && out < 1) this.drawAyah(prev, s.ayat.get(prev.ayah) ?? "", 99, 1 - out, 20 * out);
-        this.drawAyah(cur, s.ayat.get(cur.ayah) ?? "", t, 1, 0);
+        if (prev && out < 1) this.drawAyah(prev, s.units.get(prev.unit), 99, 1 - out, 20 * out);
+        this.drawAyah(cur, s.units.get(cur.unit), t, 1, 0);
       }
       ctx.textAlign = "center";
       ctx.direction = "rtl";
       ctx.globalAlpha = ease(seg(t, 0.8, 1.4));
       ctx.fillStyle = "#E7CD94";
       ctx.font = `36px ${fonts.plex}`;
-      ctx.fillText([s.title, s.sub].filter(Boolean).join(" · "), W / 2, 1360);
+      ctx.fillText([s.title, s.sub].filter(Boolean).join(" · "), W / 2, 1395);
     } else {
       const a = ease(seg(t, 0.6, 1.3));
       ctx.globalAlpha = a;
@@ -362,8 +378,8 @@ class Painter {
     const n = s.bars.length;
     const bx = withAyat ? 200 : 110;
     const bw = withAyat ? 680 : 860;
-    const by = withAyat ? 1420 : 1320;
-    const bh = withAyat ? 56 : 120;
+    const by = withAyat ? 1450 : 1320;
+    const bh = withAyat ? 50 : 120;
     const step = bw / n;
     const done = clamp01(t / s.dur);
     const barW = withAyat ? 7 : 12;
@@ -386,7 +402,7 @@ class Painter {
     ctx.font = `600 36px ${fonts.plex}`;
     ctx.direction = "ltr";
     const uw = ctx.measureText(URL_LINE).width;
-    const y = withAyat ? 1495 : 1470;
+    const y = withAyat ? 1515 : 1470;
     const left = W / 2 - (lw + uw) / 2;
     ctx.textAlign = "left";
     ctx.fillStyle = "#F1EEE6";
@@ -458,7 +474,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const graph = useRef<{ ctx: AudioContext; gain: GainNode; analyser: AnalyserNode } | null>(null);
   const painter = useRef<Painter | null>(null);
   const bars = useRef<number[]>(Array(44).fill(0.1));
-  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], ayat: new Map(), bars: bars.current, level: 0 });
+  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], units: new Map(), bars: bars.current, level: 0 });
   const recording = useRef(false);
 
   const results = useMemo(() => {
@@ -467,14 +483,38 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     return list.slice(0, 30);
   }, [query, sources]);
 
-  const ayatMap = useMemo(() => new Map(ayat.map((a) => [a.n, a.text])), [ayat]);
+  /** أماكن التقسيم: "آية:رقم الكلمة" معناها اقسم بعد الكلمة دي */
+  const [splits, setSplits] = useState<Set<string>>(new Set());
+  const units = useMemo(() => {
+    const out: Unit[] = [];
+    for (const a of ayat) {
+      if (a.n < from || a.n > to) continue;
+      const words = a.text.split(/\s+/).filter(Boolean);
+      const cuts = words.map((_, i) => i).filter((i) => i < words.length - 1 && splits.has(`${a.n}:${i}`));
+      const bounds = [-1, ...cuts, words.length - 1];
+      for (let k = 0; k < bounds.length - 1; k++) {
+        out.push({ id: `${a.n}.${k}`, ayah: a.n, part: k, of: bounds.length - 1, text: words.slice(bounds[k] + 1, bounds[k + 1] + 1).join(" ") });
+      }
+    }
+    return out;
+  }, [ayat, from, to, splits]);
+  const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
+  const unitLabel = (u: Unit) => `آية ${ar(u.ayah)}${u.of > 1 ? ` (${ar(u.part + 1)}/${ar(u.of)})` : ""}`;
+  const toggleSplit = (n: number, i: number) =>
+    setSplits((s) => {
+      const next = new Set(s);
+      const k = `${n}:${i}`;
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
   const len = Math.max(1, end - start);
 
   // كل اللي بيترسم بيتقري من هنا في كل فريم
   useEffect(() => {
     const more = src && (src.category === "fard" || src.category === "taraweeh") ? "الصلاة كاملة على " : "التلاوة كاملة على ";
-    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, ayat: ayatMap };
-  }, [src, top, title, sub, len, cues, ayatMap]);
+    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, units: unitMap };
+  }, [src, top, title, sub, len, cues, unitMap]);
 
   // الرسام والخطوط واللوجو: مرة واحدة
   useEffect(() => {
@@ -547,6 +587,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     setTitle(s.title);
     setSub(s.sub);
     setCues([]);
+    setSplits(new Set());
     setSyncing(false);
     setResult(null);
     setError("");
@@ -637,13 +678,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
       setCues((list) => {
         const before = list.filter((c) => c.t < t - 0.05);
         const last = before[before.length - 1];
-        const ayah =
-          kind === "next" ? (last ? Math.min(to, last.ayah + 1) : from) : kind === "same" ? last?.ayah ?? from : Math.max(from, (last?.ayah ?? from) - 1);
-        return [...before, { t, ayah }];
+        if (!units.length) return list;
+        const i = last ? units.findIndex((u) => u.id === last.unit) : -1;
+        const j = kind === "next" ? Math.min(units.length - 1, i + 1) : kind === "same" ? Math.max(0, i) : Math.max(0, i - 1);
+        return [...before, { t, unit: units[j].id }];
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [from, to, start],
+    [units, start],
   );
 
   useEffect(() => {
@@ -670,14 +712,24 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   function autoTimings() {
     const list = timings
       .filter((x) => x.ayah >= from && x.ayah <= to)
-      .map((x) => ({ t: x.start / 1000 - start, ayah: x.ayah }))
+      .flatMap((x) => {
+        // لو الآية متقسمة: الوقت بيتوزع على الأجزاء على قد عدد كلماتها
+        const parts = units.filter((u) => u.ayah === x.ayah);
+        const total = parts.reduce((n, u) => n + u.text.split(" ").length, 0) || 1;
+        let acc = 0;
+        return parts.map((u) => {
+          const t = (x.start + ((x.end - x.start) * acc) / total) / 1000 - start;
+          acc += u.text.split(" ").length;
+          return { t, unit: u.id };
+        });
+      })
       .filter((c) => c.t >= 0 && c.t < len);
     setCues(list);
   }
 
   const nudge = (i: number, d: number) =>
     setCues((l) => l.map((c, j) => (j === i ? { ...c, t: Math.max(0, +(c.t + d).toFixed(2)) } : c)).sort((a, b) => a.t - b.t));
-  const setCueAyah = (i: number, ayah: number) => setCues((l) => l.map((c, j) => (j === i ? { ...c, ayah } : c)));
+  const setCueUnit = (i: number, unit: string) => setCues((l) => l.map((c, j) => (j === i ? { ...c, unit } : c)));
   const dropCue = (i: number) => setCues((l) => l.filter((_, j) => j !== i));
 
   /* تطليع الفيديو */
@@ -743,12 +795,6 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     setResult({ url: URL.createObjectURL(blob), name, mp4 });
     setStatus("done");
   }
-
-  const ayahOptions = useMemo(() => {
-    const out: number[] = [];
-    for (let i = from; i <= to; i++) out.push(i);
-    return out;
-  }, [from, to]);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
@@ -868,7 +914,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className={field}>
                   السورة
-                  <select className={input} value={surah} onChange={(e) => (setSurah(Number(e.target.value)), setFrom(1), setTo(1), setCues([]))}>
+                  <select className={input} value={surah} onChange={(e) => (setSurah(Number(e.target.value)), setFrom(1), setTo(1), setCues([]), setSplits(new Set()))}>
                     <option value={0}>من غير آيات</option>
                     {SURAH_NAMES.map((n, i) => (
                       <option key={n} value={i + 1}>
@@ -907,20 +953,40 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
 
               {!!surah && ayat.length > 0 && (
                 <>
-                  <div className="rounded-2xl bg-ink p-4 font-quran text-xl leading-[2.2]">
-                    {ayat
-                      .filter((x) => x.n >= from && x.n <= to)
-                      .map((x) => (
-                        <span key={x.n}>
-                          {x.text} <span className="text-gold">﴿{ar(x.n)}﴾</span>{" "}
-                        </span>
-                      ))}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm text-muted">
+                      لو الآية طويلة، دوس على الكلمة اللي عايز تقسم بعدها: كل جزء هيظهر لوحده في وقته. ودوس تاني على نفس الكلمة علشان تشيل التقسيم.
+                    </span>
+                    <div className="rounded-2xl bg-ink p-4 font-quran text-xl leading-[2.4]">
+                      {ayat
+                        .filter((x) => x.n >= from && x.n <= to)
+                        .map((x) => {
+                          const words = x.text.split(/\s+/).filter(Boolean);
+                          return (
+                            <span key={x.n}>
+                              {words.map((w, i) => (
+                                <span key={i}>
+                                  <button
+                                    type="button"
+                                    onClick={() => i < words.length - 1 && toggleSplit(x.n, i)}
+                                    className="rounded-md px-0.5 transition-colors hover:bg-gold/[.14]"
+                                  >
+                                    {w}
+                                  </button>
+                                  {splits.has(`${x.n}:${i}`) && <span className="mx-1 font-sans font-bold text-gold">|</span>}{" "}
+                                </span>
+                              ))}
+                              <span className="text-gold">﴿{ar(x.n)}﴾</span>{" "}
+                            </span>
+                          );
+                        })}
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
                     <b>توقيت الآيات</b>
                     <span className="text-muted">
-                      دوس «ابدأ التوقيت»، والجزء هيشتغل من أوله. كل ما الشيخ يبدأ آية دوس الزرار المناسب. ولو ضغطة اتأخرت، ظبّطها من الجدول تحت.
+                      دوس «ابدأ التوقيت»، والجزء هيشتغل من أوله. كل ما الشيخ يبدأ آية (أو جزء من آية لو قسمتها) دوس الزرار المناسب. ولو ضغطة اتأخرت، ظبّطها من الجدول تحت.
                     </span>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={btnSec} onClick={startSync}>
@@ -935,13 +1001,13 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                     {syncing && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button type="button" className={btnPri} onClick={() => addCue("next")}>
-                          الآية الجاية <kbd className="text-xs opacity-70">مسافة</kbd>
+                          الجاية <kbd className="text-xs opacity-70">مسافة</kbd>
                         </button>
                         <button type="button" className={btnSec} onClick={() => addCue("same")}>
-                          إعادة نفس الآية <kbd className="text-xs opacity-70">R</kbd>
+                          إعادة نفس الجزء <kbd className="text-xs opacity-70">R</kbd>
                         </button>
                         <button type="button" className={btnSec} onClick={() => addCue("back")}>
-                          رجع لآية قبلها <kbd className="text-xs opacity-70">B</kbd>
+                          رجع للي قبله <kbd className="text-xs opacity-70">B</kbd>
                         </button>
                         <button type="button" className={chip()} onClick={() => (setSyncing(false), audioRef.current?.pause())}>
                           خلصت
@@ -957,14 +1023,15 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                           <button type="button" dir="ltr" className="w-16 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, c.t - 1))}>
                             {fmt(c.t)}
                           </button>
-                          <select className={`${input} !min-h-9 w-28`} value={c.ayah} onChange={(e) => setCueAyah(i, Number(e.target.value))}>
-                            {ayahOptions.map((n) => (
-                              <option key={n} value={n}>
-                                آية {ar(n)}
+                          <select className={`${input} !min-h-9 w-36`} value={c.unit} onChange={(e) => setCueUnit(i, e.target.value)}>
+                            {!unitMap.has(c.unit) && <option value={c.unit}>—</option>}
+                            {units.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {unitLabel(u)}
                               </option>
                             ))}
                           </select>
-                          {i > 0 && cues[i - 1].ayah === c.ayah && <span className="text-xs text-muted">إعادة</span>}
+                          {i > 0 && cues[i - 1].unit === c.unit && <span className="text-xs text-muted">إعادة</span>}
                           <span className="ms-auto flex gap-1">
                             <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
                               أبدر ¼ ث
