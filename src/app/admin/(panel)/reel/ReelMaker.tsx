@@ -188,6 +188,38 @@ class Painter {
   private cover: HTMLImageElement | null = null;
   private logo: HTMLCanvasElement | null = null;
   private layouts = new Map<string, Layout>();
+  /** الغلاف بظله وحافته: بيترسم مرة واحدة لكل مقاس (الظل أتقل حاجة في الرسم) */
+  private cardCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+  private cardImage(cw: number, ch: number): HTMLCanvasElement {
+    const key = `${cw}x${ch}`;
+    if (this.cardCache?.key === key) return this.cardCache.canvas;
+    const pad = 160;
+    const c = document.createElement("canvas");
+    c.width = cw + pad * 2;
+    c.height = ch + pad * 2;
+    const x = c.getContext("2d")!;
+    x.shadowColor = "rgba(0,0,0,.6)";
+    x.shadowBlur = 80;
+    x.shadowOffsetY = 40;
+    x.beginPath();
+    x.roundRect(pad, pad, cw, ch, 40);
+    x.fillStyle = "#132A22";
+    x.fill();
+    x.shadowColor = "transparent";
+    x.save();
+    x.clip();
+    const img = this.cover;
+    if (img) {
+      const sc = Math.max(cw / img.width, ch / img.height);
+      x.drawImage(img, pad + (cw - img.width * sc) / 2, pad + (ch - img.height * sc) / 2, img.width * sc, img.height * sc);
+    }
+    x.restore();
+    x.lineWidth = 2;
+    x.strokeStyle = "rgba(205,170,98,.4)";
+    x.stroke();
+    this.cardCache = { key, canvas: c };
+    return c;
+  }
   /** لوحة صغيرة لرسم الكلمة اللي بتتكتب دلوقتي بحافة ناعمة */
   private wordCanvas = document.createElement("canvas");
 
@@ -195,6 +227,7 @@ class Painter {
 
   setCover(img: HTMLImageElement | null) {
     this.cover = img;
+    this.cardCache = null;
     // الخلفية: نفس الغلاف مغبّش، بيتعمل مرة واحدة صغير ويتكبّر (أخف بكتير من تغبيش كل فريم)
     const c = document.createElement("canvas");
     c.width = 270;
@@ -477,20 +510,11 @@ class Painter {
     ctx.translate(W / 2, cy + ch / 2);
     ctx.scale(scale, scale);
     ctx.translate(-W / 2, -(cy + ch / 2));
-    ctx.shadowColor = "rgba(0,0,0,.6)";
-    ctx.shadowBlur = 80;
-    ctx.shadowOffsetY = 40;
+    ctx.drawImage(this.cardImage(cw, ch), cx - 160, cy - 160);
+    // اللمعة: مقصوصة على شكل الغلاف (من غير ظل، فخفيفة)
     ctx.beginPath();
     ctx.roundRect(cx, cy, cw, ch, 40);
-    ctx.fillStyle = "#132A22";
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.save();
     ctx.clip();
-    if (img) {
-      const sc = Math.max(cw / img.width, ch / img.height);
-      ctx.drawImage(img, cx + (cw - img.width * sc) / 2, cy + (ch - img.height * sc) / 2, img.width * sc, img.height * sc);
-    }
     const sx = cx - 300 + 1500 * seg(t % 4.5, 0.8, 2.0);
     const sheen = ctx.createLinearGradient(sx, 0, sx + 180, 0);
     sheen.addColorStop(0, "rgba(255,240,200,0)");
@@ -498,10 +522,6 @@ class Painter {
     sheen.addColorStop(1, "rgba(255,240,200,0)");
     ctx.fillStyle = sheen;
     ctx.fillRect(cx, cy, cw, ch);
-    ctx.restore();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(205,170,98,.4)";
-    ctx.stroke();
     ctx.restore();
 
     // العنوان الكبير والسطر اللي تحته (في الحالتين)
@@ -625,7 +645,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const [cues, setCues] = useState<Cue[]>([]);
   const [syncing, setSyncing] = useState(false);
 
-  const [status, setStatus] = useState<"idle" | "recording" | "done">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "recording" | "done">("idle");
   const [result, setResult] = useState<{ url: string; name: string; mp4: boolean } | null>(null);
   const [error, setError] = useState("");
 
@@ -700,6 +720,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   useEffect(() => {
     let raf = 0;
     let last = 0;
+    let lastUi = 0;
     const freq = new Uint8Array(128);
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop);
@@ -725,7 +746,16 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         scene.current.level *= 0.9;
       }
       painter.current?.draw(Math.max(0, t), scene.current);
-      if (a) setNow(a.currentTime);
+      // الصفحة كلها بتتحدّث 4 مرات في الثانية بس (مش مع كل فريم): ده كان أكبر سبب في تقطيع الفيديو
+      if (a && ts - lastUi > 250) {
+        lastUi = ts;
+        setNow(a.currentTime);
+      }
+      // الصوت بيعلى في أول الريل ويوطى في آخره، على حسب مكان التشغيل (مش الساعة)، فلو التحميل وقّف مبيتلخبطش
+      if (recording.current && g && a) {
+        const tt = a.currentTime - start;
+        g.gain.gain.value = Math.max(0, Math.min(1, tt / 0.3, (end - start - tt) / 0.6));
+      }
       // الفيديو بيقف لوحده عند نهاية المقطع
       if (a && !a.paused && segPlay.current && a.currentTime >= end && !recording.current) {
         a.pause();
@@ -905,24 +935,32 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     const dest = g.ctx.createMediaStreamDestination();
     g.gain.connect(dest);
     const stream = new MediaStream([...video.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10_000_000, audioBitsPerSecond: 192_000 });
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const finished = new Promise<void>((r) => (rec.onstop = () => r()));
 
     setSyncing(false);
-    setStatus("recording");
+    setStatus("loading");
     a.pause();
+    segPlay.current = false;
     a.currentTime = start;
     await new Promise((r) => (a.onseeked = r));
     a.onseeked = null;
+    // نستنى الجزء يتحمّل من النت قبل ما نبدأ (لحد 40 ثانية)، عشان التسجيل ميقفش في النص
+    const loaded = () => {
+      for (let i = 0; i < a.buffered.length; i++) if (a.buffered.start(i) <= start + 0.2 && a.buffered.end(i) >= Math.min(end, a.duration) - 0.2) return true;
+      return false;
+    };
+    for (let waited = 0; !loaded() && waited < 40000; waited += 300) await new Promise((r) => setTimeout(r, 300));
+    // ولو وقف يحمّل برضه: التسجيل بيقف معاه ويكمّل لما يرجع، فمفيش سكوت ولا صورة واقفة
+    const onWait = () => rec.state === "recording" && rec.pause();
+    const onPlay = () => rec.state === "paused" && rec.resume();
+    a.addEventListener("waiting", onWait);
+    a.addEventListener("playing", onPlay);
+    setStatus("recording");
     recording.current = true;
-    const t0 = g.ctx.currentTime;
-    g.gain.gain.cancelScheduledValues(t0);
-    g.gain.gain.setValueAtTime(0, t0);
-    g.gain.gain.linearRampToValueAtTime(1, t0 + 0.3);
-    g.gain.gain.setValueAtTime(1, t0 + Math.max(0.3, len - 0.6));
-    g.gain.gain.linearRampToValueAtTime(0, t0 + len);
+    g.gain.gain.value = 0;
     rec.start(250);
     await a.play();
     await new Promise<void>((r) => {
@@ -931,12 +969,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     });
     a.pause();
     await new Promise((r) => setTimeout(r, 150));
+    a.removeEventListener("waiting", onWait);
+    a.removeEventListener("playing", onPlay);
+    if (rec.state === "paused") rec.resume();
     rec.stop();
     await finished;
     recording.current = false;
     g.gain.disconnect(dest);
-    g.gain.gain.cancelScheduledValues(g.ctx.currentTime);
-    g.gain.gain.setValueAtTime(1, g.ctx.currentTime);
+    g.gain.gain.value = 1;
 
     const mp4 = mime.startsWith("video/mp4");
     const blob = new Blob(chunks, { type: mime.split(";")[0] });
@@ -1190,11 +1230,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         <canvas ref={canvasRef} width={W} height={H} className="w-full max-w-[340px] self-center rounded-3xl border border-line bg-ink" />
         {src && (
           <>
-            <button type="button" className={btnSec} onClick={() => playFrom(start)} disabled={status === "recording"}>
+            <button type="button" className={btnSec} onClick={() => playFrom(start)} disabled={status === "recording" || status === "loading"}>
               معاينة الريل
             </button>
-            <button type="button" className={btnPri} onClick={record} disabled={status === "recording" || corsOk === false}>
-              {status === "recording" ? `بيتسجّل… ${fmt(Math.max(0, now - start))} من ${fmt(len)}` : "اعمل الفيديو"}
+            <button type="button" className={btnPri} onClick={record} disabled={status === "recording" || status === "loading" || corsOk === false}>
+              {status === "loading" ? "بيحمّل الصوت…" : status === "recording" ? `بيتسجّل… ${fmt(Math.max(0, now - start))} من ${fmt(len)}` : "اعمل الفيديو"}
             </button>
             {status === "recording" && <p className="text-xs leading-6 text-muted">خلّي الصفحة دي مفتوحة وقدامك لحد ما يخلص: الفيديو بيتسجّل في نفس وقت التشغيل.</p>}
             {result && (
