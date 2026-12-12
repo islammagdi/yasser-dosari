@@ -844,7 +844,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   /* التوقيت بالإيد */
   const rel = () => (audioRef.current ? audioRef.current.currentTime - start : 0);
   const addCue = useCallback(
-    (kind: "next" | "more" | "same" | "back") => {
+    (kind: "next" | "more" | "same" | "back" | number) => {
       const t = Math.max(0, rel());
       setCues((list) => {
         const before = list.filter((c) => c.t < t - 0.05);
@@ -852,6 +852,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         if (!units.length) return list;
         const order = units.map((u) => u.id);
         const [i, end] = last ? cueSpan(last, order) : [-1, -1];
+        // رقم جروب: شاشة جديدة بتبدأ من الجروب ده (لما الشيخ يرجع يعيد من نص الآية)
+        if (typeof kind === "number") {
+          const j = Math.max(0, Math.min(units.length - 1, kind - 1));
+          return [...before, { t, unit: units[j].id }];
+        }
         // «كمّل»: نفس البداية، والنهاية بتزيد جزء
         if (kind === "more" && last) {
           const j = Math.min(units.length - 1, end + 1);
@@ -876,6 +881,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         addCue("next");
       } else if (e.key === "r") addCue("same");
       else if (e.key === "b" || e.key === "ArrowRight") addCue("back");
+      else if (/^[1-9]$/.test(e.key)) addCue(Number(e.key));
       else if (e.key === "c" || e.key === "Enter") {
         e.preventDefault();
         addCue("more");
@@ -1156,6 +1162,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                             <span key={x.n}>
                               {words.map((w, i) => (
                                 <span key={i}>
+                                  {(i === 0 || splits.has(`${x.n}:${i - 1}`)) && units.length > 1 && (
+                                    <sup className="mx-0.5 font-sans text-xs font-bold text-gold">
+                                      {ar(units.findIndex((u) => u.ayah === x.n && u.part === words.slice(0, i).filter((_, j) => splits.has(`${x.n}:${j}`)).length) + 1)}
+                                    </sup>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => i < words.length - 1 && toggleSplit(x.n, i)}
@@ -1205,6 +1216,19 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                         <button type="button" className={chip()} onClick={() => (setSyncing(false), audioRef.current?.pause())}>
                           خلصت
                         </button>
+                        {units.length > 1 && (
+                          <div className="flex w-full flex-col gap-2 pt-2">
+                            <span className="text-muted">لو الشيخ رجع يعيد من نص الآية، دوس رقم الجروب اللي رجع له (أو الرقم ده في الكيبورد):</span>
+                            <div className="flex flex-wrap gap-2">
+                              {units.map((u, n) => (
+                                <button key={u.id} type="button" className={chip()} onClick={() => addCue(n + 1)}>
+                                  <b className="text-gold">{ar(n + 1)}</b>
+                                  <span className="font-quran">{u.text.split(" ").slice(0, 3).join(" ")}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
