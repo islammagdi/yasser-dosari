@@ -82,6 +82,18 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/** الـ id من رابط تلاوة زي dosari-quran.com/fard/abc أو /en/taraweeh/abc?x=1، أو الـ id نفسه */
+function linkId(q: string): string | null {
+  try {
+    const url = new URL(q.includes("://") ? q : `https://x/${q.replace(/^\/+/, "")}`);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const last = parts[parts.length - 1];
+    return last ? decodeURIComponent(last) : null;
+  } catch {
+    return null;
+  }
+}
+
 function fontFamily(v: string, fallback: string) {
   const f = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   return f || fallback;
@@ -606,8 +618,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
 
   const results = useMemo(() => {
     const q = query.trim();
-    const list = q ? sources.filter((s) => `${s.title} ${s.sub}`.includes(q)) : sources;
-    return list.slice(0, 30);
+    if (!q) return sources.slice(0, 30);
+    // رابط تلاوة من الموقع (أو الـ id بتاعها): بنطلّعها هي بالظبط، أيًا كان ترتيبها
+    const id = linkId(q);
+    if (id) {
+      const hit = sources.filter((s) => s.id === id);
+      if (hit.length) return hit;
+    }
+    return sources.filter((s) => `${s.title} ${s.sub}`.includes(q)).slice(0, 30);
   }, [query, sources]);
 
   /** كل كلمات الآيات المختارة ورا بعض */
@@ -910,7 +928,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         {/* ١. التلاوة */}
         <section className={`${card} flex flex-col gap-3 p-5`}>
           <h2 className="text-base font-semibold">١. اختار التلاوة</h2>
-          <input className={input} placeholder="دوّر باسم الصلاة أو السورة…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className={input} placeholder="دوّر باسم الصلاة أو السورة، أو الصق رابط التلاوة من الموقع…" value={query} onChange={(e) => setQuery(e.target.value)} />
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {results.map((s) => (
               <button
@@ -925,7 +943,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 {s.sub && <span className="text-xs text-muted">{s.sub}</span>}
               </button>
             ))}
-            {!results.length && <p className="p-3 text-sm text-muted">مفيش نتايج.</p>}
+            {!results.length && (
+              <p className="p-3 text-sm text-muted">
+                {query.includes("/") ? "مالقيتش التلاوة دي. اتأكد من الرابط، ولو التلاوة فيديو يوتيوب بس من غير ملف صوت، مش هينفع يتعمل منها ريل." : "مفيش نتايج."}
+              </p>
+            )}
           </div>
           {corsOk === false && (
             <div className="flex flex-col gap-2 rounded-2xl border border-[#E5636B]/40 bg-[#E5636B]/[.08] p-4 text-sm leading-7">

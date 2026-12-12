@@ -1,4 +1,4 @@
-import { listRecordings } from "@/lib/cachedData";
+import { recordings } from "@/lib/api";
 import { CATEGORIES, CATEGORY_COVERS } from "@/lib/categories";
 import { hijriDateLabel, recTitle } from "@/lib/labels";
 import { surahName } from "@/lib/quran";
@@ -13,7 +13,8 @@ export const metadata = { title: "اعمل ريل" };
  * بنفس شكل الموقع. الفيديو بيتعمل في المتصفح نفسه، فمفيش أي ضغط على السيرفر.
  */
 export default async function ReelPage() {
-  const lists = await Promise.all(CATEGORIES.map((c) => listRecordings({ category: c.slug }).catch(() => [])));
+  // من غير كاش: التلاوة اللي لسه رافعها تظهر هنا على طول
+  const lists = await Promise.all(CATEGORIES.map((c) => recordings.list({ category: c.slug }).catch(() => [])));
   const sources: ReelSource[] = lists
     .flat()
     .filter((r) => r.audioUrl && !r.youtubeId)
