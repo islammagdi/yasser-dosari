@@ -44,6 +44,9 @@ const AYAH_W = 880;
 /** المسافة بين السطور (خط المصحف عالي عشان التشكيل) وبين الكلمات */
 const LINE = 2.05;
 const SPACE = 14;
+/** الكلمة بتاخد قد إيه لحد ما تظهر، وعرض الحافة الناعمة وهي بتتكتب */
+const FADE = 0.75;
+const FEATHER = 70;
 
 const ar = (n: number) => n.toLocaleString("ar-EG", { useGrouping: false });
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -122,6 +125,8 @@ interface Scene {
 type Layout = {
   size: number;
   lineH: number;
+  /** كام سطر في الصفحة: الكلام الطويل بيتقسم صفحات بدل ما الخط يصغر أوي */
+  perPage: number;
   lines: { words: { i: number; w: string; width: number; textW: number; mark?: string; markW: number }[]; width: number }[];
 };
 
@@ -235,7 +240,8 @@ class Painter {
     if (hit) return hit;
     const { ctx } = this;
     let out: Layout | null = null;
-    for (const size of [64, 58, 52, 46, 40, 35]) {
+    // الخط بيصغر لحد 52 بس. لو لسه مش مكفّي، الكلام بيتقسم صفحات بنفس المقاس
+    for (const size of [64, 58, 52]) {
       ctx.font = `${size}px ${this.fonts.quran}`;
       const space = ctx.measureText(" ").width + SPACE;
       const lineH = size * LINE;
@@ -255,7 +261,7 @@ class Painter {
         cur.words.push({ i: tk.i, w: tk.w, width, textW, mark: tk.mark, markW });
       }
       lines.push(cur);
-      out = { size, lineH, lines };
+      out = { size, lineH, lines, perPage: maxLines };
       if (lines.length <= maxLines) break;
     }
     this.layouts.set(key, out!);
@@ -292,10 +298,27 @@ class Painter {
         acc += weight(words[i].text);
       }
     }
-    const FADE = 0.75;
-    const FEATHER = 70;
 
-    const blockH = L.lines.length * L.lineH;
+    // الصفحة الحالية: اللي فيها آخر كلمة بدأت تترسم. الصفحة اللي قبلها بتختفي بهدوء أول ما الجديدة تبدأ
+    const pageOf = (n: number) => Math.floor(n / L.perPage);
+    let page = 0;
+    L.lines.forEach((line, n) => {
+      if (line.words.some((wd) => (starts.get(wd.i) ?? Infinity) <= t)) page = Math.max(page, pageOf(n));
+    });
+    const firstOfPage = L.lines[page * L.perPage]?.words[0];
+    const turnedAt = firstOfPage ? starts.get(firstOfPage.i) ?? 0 : 0;
+    const turn = page > 0 ? ease(seg(t, turnedAt, turnedAt + 0.35)) : 1;
+    const pages: [number, number][] = turn < 1 ? [[page - 1, (1 - turn) * alpha], [page, alpha]] : [[page, alpha]];
+    for (const [pg, pa] of pages) {
+      const lines = L.lines.slice(pg * L.perPage, (pg + 1) * L.perPage);
+      this.drawLines(L, lines, starts, pg < page ? 9999 : t, pa, lift + (pg < page ? 20 * turn : 0));
+    }
+  }
+
+  /** سطور صفحة واحدة، في نص مكان الآيات */
+  private drawLines(L: Layout, lines: Layout["lines"], starts: Map<number, number>, t: number, alpha: number, lift: number) {
+    const { ctx } = this;
+    const blockH = lines.length * L.lineH;
     let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
     ctx.font = `${L.size}px ${this.fonts.quran}`;
     ctx.textBaseline = "middle";
@@ -304,7 +327,7 @@ class Painter {
     const space = ctx.measureText(" ").width + SPACE;
     const top = -L.size;
     const h = L.size * 2;
-    for (const line of L.lines) {
+    for (const line of lines) {
       let x = W / 2 + line.width / 2;
       for (const wd of line.words) {
         x -= wd.width;
