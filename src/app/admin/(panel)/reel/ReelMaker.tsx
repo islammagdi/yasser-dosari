@@ -240,12 +240,12 @@ class Painter {
     if (hit) return hit;
     const { ctx } = this;
     let out: Layout | null = null;
-    // الخط بيصغر لحد 52 بس. لو لسه مش مكفّي، الكلام بيتقسم صفحات بنفس المقاس
-    for (const size of [64, 58, 52]) {
+    // سطر واحد بس على الشاشة، بخط ثابت: الكلام بيتقسم سطور على قد العرض، وكل سطر بيظهر لوحده
+    for (const size of [64]) {
       ctx.font = `${size}px ${this.fonts.quran}`;
       const space = ctx.measureText(" ").width + SPACE;
       const lineH = size * LINE;
-      const maxLines = Math.max(1, Math.floor(AYAH_H / lineH));
+      const maxLines = 1;
       const lines: Layout["lines"] = [];
       let cur: Layout["lines"][number] = { words: [], width: 0 };
       for (const tk of tokens) {
