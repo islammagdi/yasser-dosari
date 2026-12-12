@@ -19,6 +19,8 @@ export interface ReelSource {
 interface Cue {
   t: number;
   unit: string;
+  /** لو الشيخ قرأ أكتر من جزء مرة واحدة (أو رجع يعيد من نص الآية): الظهور ده من unit لحد to */
+  to?: string;
 }
 /** جزء من آية (أو الآية كلها لو مش متقسمة). علامة الآية بتظهر مع آخر جزء بس */
 interface Unit {
@@ -100,6 +102,7 @@ interface Scene {
   dur: number;
   cues: Cue[];
   units: Map<string, Unit>;
+  order: string[];
   bars: number[];
   level: number;
 }
@@ -111,6 +114,16 @@ const PARTICLES = (() => {
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   return Array.from({ length: 30 }, () => ({ x: rnd() * W, y: rnd() * H, s: 1.5 + rnd() * 3, v: 18 + rnd() * 36, ph: rnd() * 6 }));
 })();
+
+/** النص اللي بيظهر في ظهور واحد: جزء واحد، أو كذا جزء ورا بعض */
+function resolveCue(c: Cue, s: Pick<Scene, "units" | "order">): Unit | undefined {
+  const i = s.order.indexOf(c.unit);
+  if (i < 0) return undefined;
+  const j = c.to ? Math.max(i, s.order.indexOf(c.to)) : i;
+  const parts = s.order.slice(i, j + 1).map((id) => s.units.get(id)!);
+  const last = parts[parts.length - 1];
+  return { ...last, id: parts.map((p) => p.id).join("+"), text: parts.map((p) => p.text).join(" ") };
+}
 
 class Painter {
   private bg: HTMLCanvasElement | null = null;
@@ -352,8 +365,8 @@ class Painter {
         const cur = s.cues[k];
         const prev = k > 0 ? s.cues[k - 1] : null;
         const out = ease(seg(t, cur.t, cur.t + 0.35));
-        if (prev && out < 1) this.drawAyah(prev, s.units.get(prev.unit), 99, 1 - out, 20 * out);
-        this.drawAyah(cur, s.units.get(cur.unit), t, 1, 0);
+        if (prev && out < 1) this.drawAyah(prev, resolveCue(prev, s), 99, 1 - out, 20 * out);
+        this.drawAyah(cur, resolveCue(cur, s), t, 1, 0);
       }
       ctx.textAlign = "center";
       ctx.direction = "rtl";
@@ -474,7 +487,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const graph = useRef<{ ctx: AudioContext; gain: GainNode; analyser: AnalyserNode } | null>(null);
   const painter = useRef<Painter | null>(null);
   const bars = useRef<number[]>(Array(44).fill(0.1));
-  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], units: new Map(), bars: bars.current, level: 0 });
+  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], units: new Map(), order: [], bars: bars.current, level: 0 });
   const recording = useRef(false);
   /** التشغيل بيقف لوحده عند نهاية الجزء بس لما بتسمع الجزء نفسه، مش وانت بتتفرج في التلاوة كلها */
   const segPlay = useRef(false);
@@ -501,7 +514,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     return out;
   }, [ayat, from, to, splits]);
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
-  const unitLabel = (u: Unit) => `آية ${ar(u.ayah)}${u.of > 1 ? ` (${ar(u.part + 1)}/${ar(u.of)})` : ""}`;
+  const unitLabel = (u: Unit) => {
+    const words = u.text.split(" ");
+    const head = words.slice(0, 3).join(" ") + (words.length > 3 ? "…" : "");
+    return `آية ${ar(u.ayah)}${u.of > 1 ? ` (${ar(u.part + 1)}/${ar(u.of)})` : ""}: ${head}`;
+  };
   const toggleSplit = (n: number, i: number) =>
     setSplits((s) => {
       const next = new Set(s);
@@ -515,8 +532,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   // كل اللي بيترسم بيتقري من هنا في كل فريم
   useEffect(() => {
     const more = src && (src.category === "fard" || src.category === "taraweeh") ? "الصلاة كاملة على " : "التلاوة كاملة على ";
-    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, units: unitMap };
-  }, [src, top, title, sub, len, cues, unitMap]);
+    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, units: unitMap, order: units.map((u) => u.id) };
+  }, [src, top, title, sub, len, cues, unitMap, units]);
 
   // الرسام والخطوط واللوجو: مرة واحدة
   useEffect(() => {
@@ -759,7 +776,16 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
 
   const nudge = (i: number, d: number) =>
     setCues((l) => l.map((c, j) => (j === i ? { ...c, t: Math.max(0, +(c.t + d).toFixed(2)) } : c)).sort((a, b) => a.t - b.t));
-  const setCueUnit = (i: number, unit: string) => setCues((l) => l.map((c, j) => (j === i ? { ...c, unit } : c)));
+  const setCueUnit = (i: number, unit: string) =>
+    setCues((l) =>
+      l.map((c, j) => {
+        if (j !== i) return c;
+        // لو "لحد" بقت قبل البداية الجديدة، بتتشال
+        const keepTo = c.to && units.findIndex((u) => u.id === c.to) > units.findIndex((u) => u.id === unit);
+        return { t: c.t, unit, ...(keepTo ? { to: c.to } : {}) };
+      }),
+    );
+  const setCueTo = (i: number, to: string) => setCues((l) => l.map((c, j) => (j === i ? (to === c.unit ? { t: c.t, unit: c.unit } : { ...c, to }) : c)));
   const dropCue = (i: number) => setCues((l) => l.filter((_, j) => j !== i));
 
   /* تطليع الفيديو */
@@ -1056,7 +1082,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                           <button type="button" dir="ltr" className="w-16 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, c.t - 1))}>
                             {fmt(c.t)}
                           </button>
-                          <select className={`${input} !min-h-9 w-36`} value={c.unit} onChange={(e) => setCueUnit(i, e.target.value)}>
+                          <span className="text-xs text-muted">من</span>
+                          <select className={`${input} !min-h-9 w-56`} value={c.unit} onChange={(e) => setCueUnit(i, e.target.value)}>
                             {!unitMap.has(c.unit) && <option value={c.unit}>—</option>}
                             {units.map((u) => (
                               <option key={u.id} value={u.id}>
@@ -1064,7 +1091,15 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                               </option>
                             ))}
                           </select>
-                          {i > 0 && cues[i - 1].unit === c.unit && <span className="text-xs text-muted">إعادة</span>}
+                          <span className="text-xs text-muted">لحد</span>
+                          <select className={`${input} !min-h-9 w-56`} value={c.to ?? c.unit} onChange={(e) => setCueTo(i, e.target.value)}>
+                            {units.slice(Math.max(0, units.findIndex((u) => u.id === c.unit))).map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.id === c.unit ? "نفس الجزء بس" : unitLabel(u)}
+                              </option>
+                            ))}
+                          </select>
+                          {i > 0 && cues[i - 1].unit === c.unit && cues[i - 1].to === c.to && <span className="text-xs text-muted">إعادة</span>}
                           <span className="ms-auto flex gap-1">
                             <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
                               أبدر ¼ ث
