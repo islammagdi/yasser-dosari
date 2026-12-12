@@ -1,0 +1,1036 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SURAH_NAMES } from "@/lib/quran";
+import { btnPri, btnSec, card, chip, field, input } from "../../ui";
+
+export interface ReelSource {
+  id: string;
+  category: string;
+  title: string;
+  sub: string;
+  audio: string;
+  cover: string | null;
+  surahs: number[];
+  added: string;
+}
+
+/** آية بتظهر من ثانية t (من بداية المقطع). الآية ممكن تتكرر: كل ظهور ليه سطر لوحده */
+interface Cue {
+  t: number;
+  ayah: number;
+}
+interface Ayah {
+  n: number;
+  text: string;
+}
+
+const W = 1080;
+const H = 1920;
+const FPS = 30;
+const MAX_LEN = 180;
+const URL_LINE = "dosari-quran.com";
+const FALLBACK_COVER = "/images/sheikh.jpg";
+
+const ar = (n: number) => n.toLocaleString("ar-EG", { useGrouping: false });
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
+
+function fmt(s: number) {
+  if (!Number.isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60);
+  const r = s - m * 60;
+  return `${m}:${r < 10 ? "0" : ""}${r.toFixed(1)}`;
+}
+function parseTime(v: string): number | null {
+  const p = v.trim().split(":").map(Number);
+  if (p.some((x) => !Number.isFinite(x))) return null;
+  if (p.length === 1) return p[0];
+  if (p.length === 2) return p[0] * 60 + p[1];
+  if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+  return null;
+}
+/** علامة في الرابط: لو المتصفح حافظ نسخة من غير إذن CORS (من مشغّل الموقع)، منستخدمهاش */
+const corsUrl = (u: string) => (u.startsWith("/") ? u : `${u}${u.includes("?") ? "&" : "?"}reel=1`);
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = corsUrl(src);
+  });
+}
+
+function fontFamily(v: string, fallback: string) {
+  const f = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  return f || fallback;
+}
+
+/* ---------------------------------- الرسم ---------------------------------- */
+
+interface Fonts {
+  quran: string;
+  ruqaa: string;
+  plex: string;
+}
+interface Scene {
+  top: string;
+  /** «الصلاة كاملة على» أو «التلاوة كاملة على» */
+  more: string;
+  title: string;
+  sub: string;
+  dur: number;
+  cues: Cue[];
+  ayat: Map<number, string>;
+  bars: number[];
+  level: number;
+}
+type Layout = { size: number; lineH: number; lines: { words: { w: string; width: number; mark?: boolean }[]; width: number }[] };
+
+/** ذرات النور: ثابتة من البداية (نفس الشكل في المعاينة والفيديو) */
+const PARTICLES = (() => {
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 30 }, () => ({ x: rnd() * W, y: rnd() * H, s: 1.5 + rnd() * 3, v: 18 + rnd() * 36, ph: rnd() * 6 }));
+})();
+
+class Painter {
+  private bg: HTMLCanvasElement | null = null;
+  private cover: HTMLImageElement | null = null;
+  private logo: HTMLCanvasElement | null = null;
+  private layouts = new Map<string, Layout>();
+
+  constructor(private ctx: CanvasRenderingContext2D, private fonts: Fonts) {}
+
+  setCover(img: HTMLImageElement | null) {
+    this.cover = img;
+    // الخلفية: نفس الغلاف مغبّش، بيتعمل مرة واحدة صغير ويتكبّر (أخف بكتير من تغبيش كل فريم)
+    const c = document.createElement("canvas");
+    c.width = 270;
+    c.height = 480;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#0D1512";
+    x.fillRect(0, 0, c.width, c.height);
+    if (img) {
+      x.filter = "blur(10px) brightness(0.5)";
+      const s = Math.max(c.width / img.width, c.height / img.height) * 1.2;
+      x.drawImage(img, (c.width - img.width * s) / 2, (c.height - img.height * s) / 2, img.width * s, img.height * s);
+      x.filter = "none";
+    }
+    this.bg = c;
+  }
+
+  setLogo(img: HTMLImageElement | null) {
+    if (!img) return;
+    // اللوجو أبيض على أسود: بنحوّله لدهبي شفاف
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const x = c.getContext("2d")!;
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const lum = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3;
+      d.data[i] = 205;
+      d.data[i + 1] = 170;
+      d.data[i + 2] = 98;
+      d.data[i + 3] = lum;
+    }
+    x.putImageData(d, 0, 0);
+    this.logo = c;
+  }
+
+  /** تقسيم الآية على سطور (من اليمين للشمال)، والخط بيصغر لو الآية طويلة */
+  private layout(key: string, text: string, mark: string): Layout {
+    const hit = this.layouts.get(key);
+    if (hit) return hit;
+    const { ctx } = this;
+    const words = text.split(/\s+/).filter(Boolean);
+    let out: Layout | null = null;
+    for (const size of [66, 58, 50, 44, 38, 33]) {
+      ctx.font = `${size}px ${this.fonts.quran}`;
+      const space = ctx.measureText(" ").width + 6;
+      const lineH = size * 1.85;
+      const maxLines = Math.floor(330 / lineH);
+      const lines: Layout["lines"] = [];
+      let cur: Layout["lines"][number] = { words: [], width: 0 };
+      const all = [...words.map((w) => ({ w, mark: false })), { w: mark, mark: true }];
+      for (const { w, mark: m } of all) {
+        const width = ctx.measureText(w).width;
+        const next = cur.words.length ? cur.width + space + width : width;
+        if (next > 940 && cur.words.length) {
+          lines.push(cur);
+          cur = { words: [], width: 0 };
+        }
+        cur.width = cur.words.length ? cur.width + space + width : width;
+        cur.words.push({ w, width, mark: m });
+      }
+      lines.push(cur);
+      out = { size, lineH, lines };
+      if (lines.length <= maxLines) break;
+    }
+    this.layouts.set(key, out!);
+    return out!;
+  }
+
+  private drawAyah(cue: Cue, text: string, t: number, alpha: number, lift: number) {
+    const { ctx } = this;
+    const L = this.layout(`${cue.ayah}|${text}`, text, `﴿${ar(cue.ayah)}﴾`);
+    const total = L.lines.reduce((n, l) => n + l.words.length, 0);
+    const stagger = Math.min(0.12, 1.1 / total);
+    const blockH = L.lines.length * L.lineH;
+    let y0 = 1000 + (330 - blockH) / 2 + L.lineH / 2 - lift;
+    let k = 0;
+    ctx.font = `${L.size}px ${this.fonts.quran}`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.direction = "rtl";
+    const space = ctx.measureText(" ").width + 6;
+    for (const line of L.lines) {
+      let x = W / 2 + line.width / 2;
+      for (const wd of line.words) {
+        x -= wd.width;
+        const p = ease(seg(t, cue.t + k * stagger, cue.t + k * stagger + 0.5));
+        if (p > 0) {
+          ctx.globalAlpha = p * alpha;
+          ctx.filter = p < 1 ? `blur(${(4 * (1 - p)).toFixed(1)}px)` : "none";
+          ctx.fillStyle = wd.mark ? "#CDAA62" : "#F1EEE6";
+          ctx.fillText(wd.w, x, y0 + 18 * (1 - p));
+        }
+        x -= space;
+        k++;
+      }
+      y0 += L.lineH;
+    }
+    ctx.filter = "none";
+    ctx.globalAlpha = 1;
+  }
+
+  draw(t: number, s: Scene) {
+    const { ctx, fonts } = this;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.filter = "none";
+
+    // الخلفية: الغلاف مغبّش وبيتحرك ببطء
+    ctx.fillStyle = "#0D1512";
+    ctx.fillRect(0, 0, W, H);
+    if (this.bg) {
+      const sc = 1.08 + 0.04 * Math.sin(t * 0.3);
+      ctx.save();
+      ctx.translate(W / 2 + 10 * Math.sin(t * 0.2), H / 2 + 8 * Math.cos(t * 0.25));
+      ctx.scale(sc, sc);
+      ctx.drawImage(this.bg, -W / 2, -H / 2, W, H);
+      ctx.restore();
+    }
+    const shade = ctx.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, "rgba(13,21,18,.55)");
+    shade.addColorStop(0.4, "rgba(13,21,18,.25)");
+    shade.addColorStop(0.75, "rgba(13,21,18,.88)");
+    shade.addColorStop(1, "rgba(13,21,18,.95)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+
+    // نور دهبي ورا الغلاف: بيزيد ويقل مع الصوت
+    const glow = ctx.createRadialGradient(540, 730, 0, 540, 730, 420);
+    glow.addColorStop(0, `rgba(205,170,98,${(0.18 + 0.22 * s.level).toFixed(3)})`);
+    glow.addColorStop(1, "rgba(205,170,98,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 200, W, 1100);
+
+    // نجمة ثمانية ورا الشعار
+    ctx.save();
+    ctx.globalAlpha = 0.35 * ease(seg(t, 0, 1.2));
+    ctx.translate(540, 315);
+    ctx.rotate((t * 4 * Math.PI) / 180);
+    ctx.strokeStyle = "#CDAA62";
+    ctx.lineWidth = 2;
+    for (const a of [0, Math.PI / 4]) {
+      ctx.save();
+      ctx.rotate(a);
+      ctx.strokeRect(-198, -198, 396, 396);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // ذرات نور طالعة لفوق
+    ctx.fillStyle = "#E7CD94";
+    for (const p of PARTICLES) {
+      const y = (((p.y - p.v * t) % H) + H) % H;
+      ctx.globalAlpha = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.5 + p.ph));
+      ctx.beginPath();
+      ctx.arc(p.x + 12 * Math.sin(t * 0.8 + p.ph), y, p.s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // الشعار والسطر اللي تحته
+    const l = ease(seg(t, 0, 0.8));
+    if (this.logo) {
+      const lw = 380;
+      const lh = (this.logo.height / this.logo.width) * lw;
+      ctx.globalAlpha = l;
+      ctx.drawImage(this.logo, (W - lw) / 2, 307 - lh / 2 + 20 * (1 - l), lw, lh);
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.direction = "rtl";
+    if (s.top) {
+      ctx.globalAlpha = ease(seg(t, 0.3, 1));
+      ctx.fillStyle = "#E7CD94";
+      ctx.font = `34px ${fonts.plex}`;
+      ctx.fillText(s.top, W / 2, 400);
+    }
+    ctx.globalAlpha = 1;
+
+    // كارت الغلاف: بيطلع ويطفو، وعليه لمعة كل شوية
+    const c = ease(seg(t, 0.2, 1.1));
+    const img = this.cover;
+    const square = img ? img.width / img.height < 1.4 : false;
+    const cw = square ? 540 : 900;
+    const ch = square ? 540 : 506;
+    const cx = (W - cw) / 2;
+    const cy = (square ? 455 : 470) + 40 * (1 - c) + 6 * Math.sin(t * 1.1);
+    const scale = 0.94 + 0.06 * c;
+    ctx.save();
+    ctx.globalAlpha = c;
+    ctx.translate(W / 2, cy + ch / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-W / 2, -(cy + ch / 2));
+    ctx.shadowColor = "rgba(0,0,0,.6)";
+    ctx.shadowBlur = 80;
+    ctx.shadowOffsetY = 40;
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cw, ch, 40);
+    ctx.fillStyle = "#132A22";
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.save();
+    ctx.clip();
+    if (img) {
+      const sc = Math.max(cw / img.width, ch / img.height);
+      ctx.drawImage(img, cx + (cw - img.width * sc) / 2, cy + (ch - img.height * sc) / 2, img.width * sc, img.height * sc);
+    }
+    const sx = cx - 300 + 1500 * seg(t % 4.5, 0.8, 2.0);
+    const sheen = ctx.createLinearGradient(sx, 0, sx + 180, 0);
+    sheen.addColorStop(0, "rgba(255,240,200,0)");
+    sheen.addColorStop(0.5, "rgba(255,240,200,.3)");
+    sheen.addColorStop(1, "rgba(255,240,200,0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(cx, cy, cw, ch);
+    ctx.restore();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(205,170,98,.4)";
+    ctx.stroke();
+    ctx.restore();
+
+    // الآيات، أو الاسم الكبير لو مفيش آيات
+    const withAyat = s.cues.length > 0;
+    if (withAyat) {
+      let k = -1;
+      for (let i = 0; i < s.cues.length; i++) if (s.cues[i].t <= t) k = i;
+      if (k >= 0) {
+        const cur = s.cues[k];
+        const prev = k > 0 ? s.cues[k - 1] : null;
+        const out = ease(seg(t, cur.t, cur.t + 0.35));
+        if (prev && out < 1) this.drawAyah(prev, s.ayat.get(prev.ayah) ?? "", 99, 1 - out, 20 * out);
+        this.drawAyah(cur, s.ayat.get(cur.ayah) ?? "", t, 1, 0);
+      }
+      ctx.textAlign = "center";
+      ctx.direction = "rtl";
+      ctx.globalAlpha = ease(seg(t, 0.8, 1.4));
+      ctx.fillStyle = "#E7CD94";
+      ctx.font = `36px ${fonts.plex}`;
+      ctx.fillText([s.title, s.sub].filter(Boolean).join(" · "), W / 2, 1360);
+    } else {
+      const a = ease(seg(t, 0.6, 1.3));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#CDAA62";
+      ctx.font = `120px ${fonts.ruqaa}`;
+      ctx.fillText(s.title, W / 2, 1075 + 20 * (1 - a));
+      ctx.globalAlpha = ease(seg(t, 0.9, 1.5));
+      ctx.fillStyle = "#F1EEE6";
+      ctx.font = `44px ${fonts.plex}`;
+      if (s.sub) ctx.fillText(s.sub, W / 2, 1190);
+    }
+    ctx.globalAlpha = 1;
+
+    // الموجة: بتتحرك مع الصوت، وبتتلوّن مع تقدّم المقطع
+    const n = s.bars.length;
+    const bx = withAyat ? 200 : 110;
+    const bw = withAyat ? 680 : 860;
+    const by = withAyat ? 1420 : 1320;
+    const bh = withAyat ? 56 : 120;
+    const step = bw / n;
+    const done = clamp01(t / s.dur);
+    const barW = withAyat ? 7 : 12;
+    ctx.fillStyle = "#CDAA62";
+    for (let i = 0; i < n; i++) {
+      const h = Math.max(barW, bh * s.bars[i]);
+      // من اليمين للشمال، زي الكتابة
+      const x = bx + bw - (i + 0.5) * step - barW / 2;
+      ctx.globalAlpha = i / n < done ? 1 : 0.35;
+      ctx.beginPath();
+      ctx.roundRect(x, by - h / 2, barW, h, barW / 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = ease(seg(t, 1, 1.6));
+
+    // رابط الموقع
+    ctx.font = `36px ${fonts.plex}`;
+    ctx.direction = "rtl";
+    const lw = ctx.measureText(s.more).width;
+    ctx.font = `600 36px ${fonts.plex}`;
+    ctx.direction = "ltr";
+    const uw = ctx.measureText(URL_LINE).width;
+    const y = withAyat ? 1495 : 1470;
+    const left = W / 2 - (lw + uw) / 2;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#F1EEE6";
+    ctx.fillText(URL_LINE, left, y);
+    ctx.font = `36px ${fonts.plex}`;
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#A3B1A9";
+    ctx.fillText(s.more, left + uw + lw, y);
+
+    // آخر نص ثانية: الصورة بتغمق شوية، فالريل لما يعيد ميبقاش فيه قطع مفاجئ
+    const end = seg(t, s.dur - 0.5, s.dur);
+    if (end > 0) {
+      ctx.globalAlpha = end * 0.85;
+      ctx.fillStyle = "#0D1512";
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------------------------------- الصفحة ---------------------------------- */
+
+const MIMES = [
+  "video/mp4;codecs=avc1.640028,mp4a.40.2",
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+  "video/mp4",
+  "video/webm;codecs=vp9,opus",
+  "video/webm",
+];
+
+const CORS_RULE = `[
+  {
+    "AllowedOrigins": ["https://www.dosari-quran.com", "http://localhost:3000"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["*"]
+  }
+]`;
+
+const TOP_LINE: Record<string, string> = { fard: "من المسجد الحرام", taraweeh: "من المسجد الحرام", mushaf: "المصحف المرتل" };
+
+export function ReelMaker({ sources }: { sources: ReelSource[] }) {
+  const [query, setQuery] = useState("");
+  const [src, setSrc] = useState<ReelSource | null>(null);
+  const [top, setTop] = useState("");
+  const [title, setTitle] = useState("");
+  const [sub, setSub] = useState("");
+  const [start, setStart] = useState(0);
+  const [end, setEnd] = useState(60);
+  const [duration, setDuration] = useState(0);
+  const [now, setNow] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [corsOk, setCorsOk] = useState<boolean | null>(null);
+
+  const [surah, setSurah] = useState<number>(0);
+  const [from, setFrom] = useState(1);
+  const [to, setTo] = useState(1);
+  const [ayat, setAyat] = useState<Ayah[]>([]);
+  const [timings, setTimings] = useState<{ ayah: number; start: number; end: number }[]>([]);
+  const [cues, setCues] = useState<Cue[]>([]);
+  const [syncing, setSyncing] = useState(false);
+
+  const [status, setStatus] = useState<"idle" | "recording" | "done">("idle");
+  const [result, setResult] = useState<{ url: string; name: string; mp4: boolean } | null>(null);
+  const [error, setError] = useState("");
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const graph = useRef<{ ctx: AudioContext; gain: GainNode; analyser: AnalyserNode } | null>(null);
+  const painter = useRef<Painter | null>(null);
+  const bars = useRef<number[]>(Array(44).fill(0.1));
+  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], ayat: new Map(), bars: bars.current, level: 0 });
+  const recording = useRef(false);
+
+  const results = useMemo(() => {
+    const q = query.trim();
+    const list = q ? sources.filter((s) => `${s.title} ${s.sub}`.includes(q)) : sources;
+    return list.slice(0, 30);
+  }, [query, sources]);
+
+  const ayatMap = useMemo(() => new Map(ayat.map((a) => [a.n, a.text])), [ayat]);
+  const len = Math.max(1, end - start);
+
+  // كل اللي بيترسم بيتقري من هنا في كل فريم
+  useEffect(() => {
+    const more = src && (src.category === "fard" || src.category === "taraweeh") ? "الصلاة كاملة على " : "التلاوة كاملة على ";
+    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, ayat: ayatMap };
+  }, [src, top, title, sub, len, cues, ayatMap]);
+
+  // الرسام والخطوط واللوجو: مرة واحدة
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const fonts: Fonts = {
+        quran: fontFamily("--font-amiri-quran", "serif"),
+        ruqaa: fontFamily("--font-ruqaa", "serif"),
+        plex: fontFamily("--font-plex", "sans-serif"),
+      };
+      await Promise.all([
+        document.fonts.load(`64px ${fonts.quran}`, "تبارك"),
+        document.fonts.load(`120px ${fonts.ruqaa}`, "صلاة"),
+        document.fonts.load(`36px ${fonts.plex}`, "الصلاة"),
+        document.fonts.load(`600 36px ${fonts.plex}`, "dosari"),
+      ]).catch(() => {});
+      const ctx = canvasRef.current?.getContext("2d");
+      if (!alive || !ctx) return;
+      const p = new Painter(ctx, fonts);
+      p.setLogo(await loadImage("/images/logo.png"));
+      p.setCover(null);
+      painter.current = p;
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // حلقة الرسم: المعاينة والفيديو نفس الرسمة بالظبط
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    const freq = new Uint8Array(128);
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      if (!recording.current && ts - last < 1000 / FPS) return;
+      last = ts;
+      const a = audioRef.current;
+      const g = graph.current;
+      const t = a ? a.currentTime - start : 0;
+      const b = bars.current;
+      if (g && a && !a.paused) {
+        g.analyser.getByteFrequencyData(freq);
+        let sum = 0;
+        for (let i = 0; i < b.length; i++) {
+          // الترددات الواطية في النص، والعالية على الأطراف
+          const bin = 2 + Math.floor(Math.abs(i - (b.length - 1) / 2) * 2.2);
+          const v = freq[bin] / 255;
+          b[i] = b[i] * 0.4 + v * 0.6;
+          sum += b[i];
+        }
+        scene.current.level = sum / b.length;
+      } else {
+        for (let i = 0; i < b.length; i++) b[i] = b[i] * 0.9 + 0.08 * 0.1;
+        scene.current.level *= 0.9;
+      }
+      painter.current?.draw(Math.max(0, t), scene.current);
+      if (a) setNow(a.currentTime);
+      // الفيديو بيقف لوحده عند نهاية المقطع
+      if (a && !a.paused && a.currentTime >= end && !recording.current) a.pause();
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [start, end]);
+
+  /** اختيار تلاوة: صوت جديد + غلاف + بيانات */
+  const pick = useCallback(async (s: ReelSource) => {
+    setSrc(s);
+    setTop(TOP_LINE[s.category] ?? "");
+    setTitle(s.title);
+    setSub(s.sub);
+    setCues([]);
+    setSyncing(false);
+    setResult(null);
+    setError("");
+    setStart(0);
+    setEnd(60);
+    setCorsOk(null);
+    const first = s.surahs[0] ?? 0;
+    setSurah(first);
+    setFrom(1);
+    setTo(1);
+
+    // الصوت لازم يعدّي على AudioContext عشان يتسجّل في الفيديو، وده محتاج إذن CORS من R2
+    try {
+      const r = await fetch(corsUrl(s.audio), { method: "HEAD", mode: "cors" });
+      setCorsOk(r.ok || r.status === 405);
+    } catch {
+      setCorsOk(false);
+    }
+
+    audioRef.current?.pause();
+    const a = new Audio();
+    a.crossOrigin = "anonymous";
+    a.preload = "auto";
+    a.src = corsUrl(s.audio);
+    a.onloadedmetadata = () => {
+      setDuration(a.duration);
+      setEnd(Math.min(60, a.duration));
+    };
+    a.onplay = () => setPlaying(true);
+    a.onpause = () => setPlaying(false);
+    audioRef.current = a;
+    if (!graph.current) {
+      const ctx = new AudioContext();
+      const gain = ctx.createGain();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.75;
+      gain.connect(analyser);
+      analyser.connect(ctx.destination);
+      graph.current = { ctx, gain, analyser };
+    }
+    ctxSource(a);
+
+    const img = await loadImage(s.cover || FALLBACK_COVER);
+    painter.current?.setCover(img ?? (await loadImage(FALLBACK_COVER)));
+  }, []);
+
+  function ctxSource(a: HTMLAudioElement) {
+    const g = graph.current!;
+    const node = g.ctx.createMediaElementSource(a);
+    node.connect(g.gain);
+  }
+
+  // نص السورة (وتوقيت المصحف لو موجود)
+  useEffect(() => {
+    if (!surah) {
+      setAyat([]);
+      setTimings([]);
+      return;
+    }
+    let alive = true;
+    fetch(`/api/ayahs/${surah}`)
+      .then((r) => r.json())
+      .then((d: { ayahs?: Ayah[]; timings?: { ayah: number; start: number; end: number }[] }) => {
+        if (!alive) return;
+        setAyat(d.ayahs ?? []);
+        setTimings(d.timings ?? []);
+      })
+      .catch(() => alive && setError("نص السورة متحمّلش. جرّب تاني."));
+    return () => {
+      alive = false;
+    };
+  }, [surah]);
+
+  async function playFrom(t: number) {
+    const a = audioRef.current;
+    if (!a) return;
+    await graph.current?.ctx.resume();
+    a.currentTime = t;
+    await a.play().catch(() => {});
+  }
+
+  /* التوقيت بالإيد */
+  const rel = () => (audioRef.current ? audioRef.current.currentTime - start : 0);
+  const addCue = useCallback(
+    (kind: "next" | "same" | "back") => {
+      const t = Math.max(0, rel());
+      setCues((list) => {
+        const before = list.filter((c) => c.t < t - 0.05);
+        const last = before[before.length - 1];
+        const ayah =
+          kind === "next" ? (last ? Math.min(to, last.ayah + 1) : from) : kind === "same" ? last?.ayah ?? from : Math.max(from, (last?.ayah ?? from) - 1);
+        return [...before, { t, ayah }];
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [from, to, start],
+  );
+
+  useEffect(() => {
+    if (!syncing) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space" || e.key === "n" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        addCue("next");
+      } else if (e.key === "r") addCue("same");
+      else if (e.key === "b" || e.key === "ArrowRight") addCue("back");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [syncing, addCue]);
+
+  function startSync() {
+    setCues([]);
+    setSyncing(true);
+    playFrom(start);
+  }
+
+  function autoTimings() {
+    const list = timings
+      .filter((x) => x.ayah >= from && x.ayah <= to)
+      .map((x) => ({ t: x.start / 1000 - start, ayah: x.ayah }))
+      .filter((c) => c.t >= 0 && c.t < len);
+    setCues(list);
+  }
+
+  const nudge = (i: number, d: number) =>
+    setCues((l) => l.map((c, j) => (j === i ? { ...c, t: Math.max(0, +(c.t + d).toFixed(2)) } : c)).sort((a, b) => a.t - b.t));
+  const setCueAyah = (i: number, ayah: number) => setCues((l) => l.map((c, j) => (j === i ? { ...c, ayah } : c)));
+  const dropCue = (i: number) => setCues((l) => l.filter((_, j) => j !== i));
+
+  /* تطليع الفيديو */
+  async function record() {
+    const a = audioRef.current;
+    const g = graph.current;
+    const canvas = canvasRef.current;
+    if (!a || !g || !canvas) return;
+    setError("");
+    setResult(null);
+    const mime = MIMES.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
+    if (!mime) {
+      setError("المتصفح ده مبيعرفش يسجّل فيديو. افتح الصفحة من كروم أو سفاري على الكمبيوتر.");
+      return;
+    }
+    await g.ctx.resume();
+    let video: MediaStream;
+    try {
+      video = canvas.captureStream(FPS);
+    } catch {
+      setError("الغلاف متحمّلش بإذن CORS، فالمتصفح منع تسجيل الفيديو. شوف التنبيه فوق عن إعداد R2.");
+      return;
+    }
+    const dest = g.ctx.createMediaStreamDestination();
+    g.gain.connect(dest);
+    const stream = new MediaStream([...video.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10_000_000, audioBitsPerSecond: 192_000 });
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const finished = new Promise<void>((r) => (rec.onstop = () => r()));
+
+    setSyncing(false);
+    setStatus("recording");
+    a.pause();
+    a.currentTime = start;
+    await new Promise((r) => (a.onseeked = r));
+    a.onseeked = null;
+    recording.current = true;
+    const t0 = g.ctx.currentTime;
+    g.gain.gain.cancelScheduledValues(t0);
+    g.gain.gain.setValueAtTime(0, t0);
+    g.gain.gain.linearRampToValueAtTime(1, t0 + 0.3);
+    g.gain.gain.setValueAtTime(1, t0 + Math.max(0.3, len - 0.6));
+    g.gain.gain.linearRampToValueAtTime(0, t0 + len);
+    rec.start(250);
+    await a.play();
+    await new Promise<void>((r) => {
+      const check = () => (a.currentTime >= end || a.ended ? r() : requestAnimationFrame(check));
+      check();
+    });
+    a.pause();
+    await new Promise((r) => setTimeout(r, 150));
+    rec.stop();
+    await finished;
+    recording.current = false;
+    g.gain.disconnect(dest);
+    g.gain.gain.cancelScheduledValues(g.ctx.currentTime);
+    g.gain.gain.setValueAtTime(1, g.ctx.currentTime);
+
+    const mp4 = mime.startsWith("video/mp4");
+    const blob = new Blob(chunks, { type: mime.split(";")[0] });
+    const name = `reel-${src?.id ?? "dosari"}.${mp4 ? "mp4" : "webm"}`;
+    setResult({ url: URL.createObjectURL(blob), name, mp4 });
+    setStatus("done");
+  }
+
+  const ayahOptions = useMemo(() => {
+    const out: number[] = [];
+    for (let i = from; i <= to; i++) out.push(i);
+    return out;
+  }, [from, to]);
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="flex flex-col gap-5">
+        {/* ١. التلاوة */}
+        <section className={`${card} flex flex-col gap-3 p-5`}>
+          <h2 className="text-base font-semibold">١. اختار التلاوة</h2>
+          <input className={input} placeholder="دوّر باسم الصلاة أو السورة…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+            {results.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => pick(s)}
+                className={`flex flex-col items-start rounded-xl px-3 py-2 text-start text-sm transition-colors ${
+                  src?.id === s.id ? "bg-gold/[.14] text-gold-soft" : "hover:bg-fg/[.04]"
+                }`}
+              >
+                <span className="font-semibold">{s.title}</span>
+                {s.sub && <span className="text-xs text-muted">{s.sub}</span>}
+              </button>
+            ))}
+            {!results.length && <p className="p-3 text-sm text-muted">مفيش نتايج.</p>}
+          </div>
+          {corsOk === false && (
+            <div className="flex flex-col gap-2 rounded-2xl border border-[#E5636B]/40 bg-[#E5636B]/[.08] p-4 text-sm leading-7">
+              <b>الصوت مش هيتسجّل في الفيديو لسه</b>
+              <span>
+                محتاج تسمح للموقع يقرا ملفات R2 مرة واحدة: من Cloudflare ← R2 ← البكت <b>audio</b> ← Settings ← CORS Policy ← Add CORS policy، والصق ده واحفظ، وبعدين اعمل ريفرش للصفحة:
+              </span>
+              <pre dir="ltr" className="overflow-x-auto rounded-xl bg-ink p-3 text-xs">
+                {CORS_RULE}
+              </pre>
+            </div>
+          )}
+        </section>
+
+        {src && (
+          <>
+            {/* ٢. الكلام */}
+            <section className={`${card} grid gap-3 p-5 sm:grid-cols-3`}>
+              <h2 className="text-base font-semibold sm:col-span-3">٢. الكلام اللي على الريل</h2>
+              <label className={field}>
+                السطر الصغير فوق
+                <input className={input} value={top} onChange={(e) => setTop(e.target.value)} />
+              </label>
+              <label className={field}>
+                العنوان
+                <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
+              </label>
+              <label className={field}>
+                السطر اللي تحته
+                <input className={input} value={sub} onChange={(e) => setSub(e.target.value)} />
+              </label>
+            </section>
+
+            {/* ٣. الجزء */}
+            <section className={`${card} flex flex-col gap-3 p-5`}>
+              <h2 className="text-base font-semibold">٣. حدد الجزء</h2>
+              <p className="text-sm text-muted">
+                شغّل التلاوة، ولما توصل للمكان اللي عايزه دوس «البداية من هنا»، وبعدين «النهاية هنا». الريل ممكن يوصل لـ {ar(MAX_LEN / 60)} دقايق، بس من ٣٠ لـ ٦٠ ثانية هو الأحسن.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={btnSec} onClick={() => (playing ? audioRef.current?.pause() : playFrom(audioRef.current?.currentTime ?? 0))}>
+                  {playing ? "إيقاف" : "تشغيل"}
+                </button>
+                <span dir="ltr" className="tabular-nums text-sm text-muted">
+                  {fmt(now)} / {fmt(duration)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={duration || 1}
+                step={0.1}
+                value={now}
+                onChange={(e) => audioRef.current && (audioRef.current.currentTime = Number(e.target.value))}
+                className="w-full accent-[#CDAA62]"
+                dir="ltr"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className={field}>
+                  البداية
+                  <div className="flex gap-2">
+                    <TimeInput value={start} onChange={(v) => setStart(Math.max(0, Math.min(v, end - 1)))} />
+                    <button type="button" className={btnSec} onClick={() => setStart(Math.min(audioRef.current?.currentTime ?? 0, end - 1))}>
+                      البداية من هنا
+                    </button>
+                  </div>
+                </div>
+                <div className={field}>
+                  النهاية
+                  <div className="flex gap-2">
+                    <TimeInput value={end} onChange={(v) => setEnd(Math.max(start + 1, Math.min(v, start + MAX_LEN, duration || v)))} />
+                    <button
+                      type="button"
+                      className={btnSec}
+                      onClick={() => setEnd(Math.max(start + 1, Math.min(audioRef.current?.currentTime ?? 0, start + MAX_LEN)))}
+                    >
+                      النهاية هنا
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted">طول الريل: {fmt(len)}</span>
+                <button type="button" className={btnSec} onClick={() => playFrom(start)}>
+                  اسمع الجزء
+                </button>
+              </div>
+            </section>
+
+            {/* ٤. الآيات */}
+            <section className={`${card} flex flex-col gap-3 p-5`}>
+              <h2 className="text-base font-semibold">٤. الآيات (اختياري)</h2>
+              <p className="text-sm text-muted">لو سيبتها من غير آيات، الريل بيطلع بالعنوان كبير والموجة.</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className={field}>
+                  السورة
+                  <select className={input} value={surah} onChange={(e) => (setSurah(Number(e.target.value)), setFrom(1), setTo(1), setCues([]))}>
+                    <option value={0}>من غير آيات</option>
+                    {SURAH_NAMES.map((n, i) => (
+                      <option key={n} value={i + 1}>
+                        {ar(i + 1)}. {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={field}>
+                  من آية
+                  <input
+                    className={input}
+                    type="number"
+                    min={1}
+                    max={ayat.length || 1}
+                    value={from}
+                    onChange={(e) => {
+                      const v = Math.max(1, Math.min(Number(e.target.value) || 1, ayat.length || 1));
+                      setFrom(v);
+                      if (to < v) setTo(v);
+                    }}
+                  />
+                </label>
+                <label className={field}>
+                  لحد آية
+                  <input
+                    className={input}
+                    type="number"
+                    min={from}
+                    max={ayat.length || 1}
+                    value={to}
+                    onChange={(e) => setTo(Math.max(from, Math.min(Number(e.target.value) || from, ayat.length || from)))}
+                  />
+                </label>
+              </div>
+
+              {!!surah && ayat.length > 0 && (
+                <>
+                  <div className="rounded-2xl bg-ink p-4 font-quran text-xl leading-[2.2]">
+                    {ayat
+                      .filter((x) => x.n >= from && x.n <= to)
+                      .map((x) => (
+                        <span key={x.n}>
+                          {x.text} <span className="text-gold">﴿{ar(x.n)}﴾</span>{" "}
+                        </span>
+                      ))}
+                  </div>
+
+                  <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
+                    <b>توقيت الآيات</b>
+                    <span className="text-muted">
+                      دوس «ابدأ التوقيت»، والجزء هيشتغل من أوله. كل ما الشيخ يبدأ آية دوس الزرار المناسب. ولو ضغطة اتأخرت، ظبّطها من الجدول تحت.
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={btnSec} onClick={startSync}>
+                        {cues.length ? "ابدأ التوقيت من الأول" : "ابدأ التوقيت"}
+                      </button>
+                      {src.category === "mushaf" && timings.length > 0 && (
+                        <button type="button" className={btnSec} onClick={autoTimings}>
+                          توقيت تلقائي (المصحف)
+                        </button>
+                      )}
+                    </div>
+                    {syncing && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button type="button" className={btnPri} onClick={() => addCue("next")}>
+                          الآية الجاية <kbd className="text-xs opacity-70">مسافة</kbd>
+                        </button>
+                        <button type="button" className={btnSec} onClick={() => addCue("same")}>
+                          إعادة نفس الآية <kbd className="text-xs opacity-70">R</kbd>
+                        </button>
+                        <button type="button" className={btnSec} onClick={() => addCue("back")}>
+                          رجع لآية قبلها <kbd className="text-xs opacity-70">B</kbd>
+                        </button>
+                        <button type="button" className={chip()} onClick={() => (setSyncing(false), audioRef.current?.pause())}>
+                          خلصت
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {cues.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      {cues.map((c, i) => (
+                        <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-fg/[.03] px-3 py-2 text-sm">
+                          <button type="button" dir="ltr" className="w-16 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, c.t - 1))}>
+                            {fmt(c.t)}
+                          </button>
+                          <select className={`${input} !min-h-9 w-28`} value={c.ayah} onChange={(e) => setCueAyah(i, Number(e.target.value))}>
+                            {ayahOptions.map((n) => (
+                              <option key={n} value={n}>
+                                آية {ar(n)}
+                              </option>
+                            ))}
+                          </select>
+                          {i > 0 && cues[i - 1].ayah === c.ayah && <span className="text-xs text-muted">إعادة</span>}
+                          <span className="ms-auto flex gap-1">
+                            <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
+                              أبدر ¼ ث
+                            </button>
+                            <button type="button" className={chip()} onClick={() => nudge(i, 0.25)}>
+                              أأخر ¼ ث
+                            </button>
+                            <button type="button" className={chip()} onClick={() => dropCue(i)}>
+                              شيل
+                            </button>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+
+      {/* المعاينة */}
+      <aside className="flex flex-col gap-3 lg:sticky lg:top-4 lg:self-start">
+        <canvas ref={canvasRef} width={W} height={H} className="w-full max-w-[340px] self-center rounded-3xl border border-line bg-ink" />
+        {src && (
+          <>
+            <button type="button" className={btnSec} onClick={() => playFrom(start)} disabled={status === "recording"}>
+              معاينة الريل
+            </button>
+            <button type="button" className={btnPri} onClick={record} disabled={status === "recording" || corsOk === false}>
+              {status === "recording" ? `بيتسجّل… ${fmt(Math.max(0, now - start))} من ${fmt(len)}` : "اعمل الفيديو"}
+            </button>
+            {status === "recording" && <p className="text-xs leading-6 text-muted">خلّي الصفحة دي مفتوحة وقدامك لحد ما يخلص: الفيديو بيتسجّل في نفس وقت التشغيل.</p>}
+            {result && (
+              <div className="flex flex-col gap-2 text-sm leading-7">
+                <a className={btnPri} href={result.url} download={result.name}>
+                  نزّل الفيديو
+                </a>
+                {!result.mp4 && (
+                  <span className="text-[#F0A49E]">المتصفح ده طلّع الفيديو WebM، وإنستجرام محتاج MP4. حدّث كروم لآخر نسخة أو جرّب من سفاري.</span>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {error && <p className="text-sm text-[#F0A49E]">{error}</p>}
+      </aside>
+    </div>
+  );
+}
+
+function TimeInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState(fmt(value));
+  useEffect(() => setText(fmt(value)), [value]);
+  return (
+    <input
+      dir="ltr"
+      className={`${input} w-28 tabular-nums`}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const v = parseTime(text);
+        if (v === null) setText(fmt(value));
+        else onChange(v);
+      }}
+    />
+  );
+}
