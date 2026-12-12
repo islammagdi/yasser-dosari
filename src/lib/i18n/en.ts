@@ -3,6 +3,8 @@
  * لو ضفت نص جديد في الموقع: ضيفه هنا بنفس الشكل، وإلا هيظهر بالعربي في النسخة الإنجليزي.
  */
 export const EN: Record<string, string> = {
+  "إذاعة الشيخ ياسر الدوسري | تلاوات متواصلة بدون إعلانات": "Sheikh Yasser Al-Dosari Radio | Nonstop Recitations, No Ads",
+  "مقاطع قصيرة للشيخ ياسر الدوسري | مقتطفات من صلوات الحرم": "Sheikh Yasser Al-Dosari Short Clips | Highlights from Haram Prayers",
   "تجربة إشعار": "Test notification",
   "اضغط على الإشعار ده ضغطة طويلة، وفعّل «الظهور على الشاشة».": "Long-press this notification and turn on “Pop on screen”.",
   "عشان الإشعار يظهر على الشاشة": "To make notifications pop up on screen",

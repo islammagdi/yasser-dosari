@@ -24,12 +24,46 @@ let refSent = false;
  * وأول صفحة في الزيارة بتتعلّم «صفحة دخول».
  */
 const SRC_KEY = "yd-src";
+
+/**
+ * مصدر متعلّم في الرابط نفسه: ?src=instagram أو ?src=story أو utm_source=...
+ * بيغلب الـ referrer، لإن تطبيقات زي إنستجرام وواتساب مبتبعتش referrer أو بتبعت واحد عام،
+ * فمن غيره زيارات البايو والستوري بتتحسب «مباشر».
+ */
+const TAG_PARAMS = ["src", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+function tagged(): string | null {
+  try {
+    const q = new URLSearchParams(location.search);
+    const v = (q.get("src") ?? q.get("utm_source") ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+    return v ? `src:${v}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** بعد ما المصدر يتسجّل، بنشيله من الرابط: عشان لو الزائر نسخ الرابط وبعته لحد، الزيارة الجديدة متتحسبش على إنستجرام */
+function stripTags() {
+  try {
+    const url = new URL(location.href);
+    let changed = false;
+    for (const p of TAG_PARAMS) {
+      if (url.searchParams.has(p)) {
+        url.searchParams.delete(p);
+        changed = true;
+      }
+    }
+    if (changed) history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  } catch {
+    /* مش مهم */
+  }
+}
+
 function session(): { src?: string; land: boolean } {
   try {
     let src = sessionStorage.getItem(SRC_KEY);
     const land = src === null;
     if (land) {
-      src = document.referrer || "direct";
+      src = tagged() ?? (document.referrer || "direct");
       sessionStorage.setItem(SRC_KEY, src);
     }
     return { src: src ?? undefined, land };
@@ -113,9 +147,10 @@ export function track(e: StatEvent): void {
     let ref: string | undefined;
     if (e.type === "pageview" && !refSent) {
       refSent = true;
-      ref = document.referrer || "direct";
+      ref = tagged() ?? (document.referrer || "direct");
     }
     const s = e.type === "pageview" || e.type === "play" ? session() : null;
+    if (e.type === "pageview") stripTags();
     queue.push({
       ...e,
       ...(e.type === "pageview" && s?.land && { land: 1 }),
