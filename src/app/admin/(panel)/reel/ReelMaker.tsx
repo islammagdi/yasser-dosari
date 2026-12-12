@@ -15,22 +15,16 @@ export interface ReelSource {
   added: string;
 }
 
-/** جزء بيظهر من ثانية t (من بداية المقطع). الجزء ممكن يتكرر: كل ظهور ليه سطر لوحده */
+/** «الشيخ بدأ يقول الكلمة رقم w دلوقتي» (w = ترتيب الكلمة في الآيات المختارة كلها) */
 interface Cue {
   t: number;
-  unit: string;
-  /** لو الشيخ قرأ أكتر من جزء مرة واحدة (أو رجع يعيد من نص الآية): الظهور ده من unit لحد to */
-  to?: string;
-  /** «كمّل»: الكلام اللي قبله بيفضل على الشاشة، والجزء الجديد بيتضاف جنبه */
-  cont?: boolean;
+  w: number;
 }
-/** جزء من آية (أو الآية كلها لو مش متقسمة). علامة الآية بتظهر مع آخر جزء بس */
-interface Unit {
-  id: string;
+/** كلمة من الآيات المختارة. last = آخر كلمة في آيتها (رقم الآية بيلزق فيها) */
+interface Word {
   ayah: number;
-  part: number;
-  of: number;
   text: string;
+  last: boolean;
 }
 interface Ayah {
   n: number;
@@ -108,15 +102,15 @@ interface Scene {
   sub: string;
   dur: number;
   cues: Cue[];
-  units: Map<string, Unit>;
-  order: string[];
+  words: Word[];
+  screens: Screen[];
   bars: number[];
   level: number;
 }
 type Layout = {
   size: number;
   lineH: number;
-  lines: { words: { w: string; width: number; textW: number; mark?: string; markW: number }[]; width: number }[];
+  lines: { words: { i: number; w: string; width: number; textW: number; mark?: string; markW: number }[]; width: number }[];
 };
 
 /** ذرات النور: ثابتة من البداية (نفس الشكل في المعاينة والفيديو) */
@@ -126,53 +120,50 @@ const PARTICLES = (() => {
   return Array.from({ length: 30 }, () => ({ x: rnd() * W, y: rnd() * H, s: 1.5 + rnd() * 3, v: 18 + rnd() * 36, ph: rnd() * 6 }));
 })();
 
-/** أول وآخر جزء في الظهور (رقمهم في ترتيب الأجزاء) */
-function cueSpan(c: Cue, order: string[]): [number, number] {
-  const i = order.indexOf(c.unit);
-  const j = c.to ? Math.max(i, order.indexOf(c.to)) : i;
-  return [i, j];
-}
-
 /**
- * «سلسلة»: ظهور عادي وبعده ظهورات «كمّل». كلها بتتعرض على نفس الشاشة: النص كله بيتقسم على السطور من الأول
- * (فالكلام مبيتنططش لما يتضاف جزء)، وكل ظهور بيرسم كلماته الجديدة بس في وقته.
+ * «شاشة»: كلام بيفضل ظاهر لحد ما الشيخ يرجع يعيد أو يبدأ آية جديدة.
+ * - دوسة على كلمة بعد اللي قبلها في نفس الآية: نفس الشاشة بتكمّل.
+ * - دوسة على كلمة قبلها أو هي نفسها (الشيخ رجع يعيد): شاشة جديدة من الكلمة دي، واللي قبلها بتخلص عند آخر كلمة اتداس عليها.
+ * - دوسة في آية تانية: شاشة جديدة، واللي قبلها بتكمّل لحد آخر آيتها.
+ * الكلمات اللي بين دوستين بتترسم على الوقت اللي بينهم، كل كلمة على قد حروفها.
  */
-interface Chain {
-  key: string;
-  text: string;
-  last: Unit;
-  /** لكل كلمة: بتبدأ تترسم إمتى ولحد إمتى (null = لسه مظهرتش في السلسلة دي) */
-  windows: ([number, number] | null)[];
+interface Screen {
+  t: number;
+  from: number;
+  to: number;
+  /** لكل كلمة في الشاشة: بتترسم من إمتى لحد إمتى */
+  windows: Map<number, [number, number]>;
 }
-function chainAt(k: number, s: Pick<Scene, "cues" | "units" | "order" | "dur">): Chain | undefined {
-  let a = k;
-  while (a > 0 && s.cues[a].cont) a--;
-  let b = k;
-  while (b + 1 < s.cues.length && s.cues[b + 1].cont) b++;
-  const [first] = cueSpan(s.cues[a], s.order);
-  if (first < 0) return undefined;
-  let last = first;
-  for (let i = a; i <= b; i++) last = Math.max(last, cueSpan(s.cues[i], s.order)[1]);
-  const parts = s.order.slice(first, last + 1).map((id) => s.units.get(id)!);
-  const wordUnit: number[] = [];
-  parts.forEach((p, n) => p.text.split(" ").forEach(() => wordUnit.push(first + n)));
-  const windows: Chain["windows"] = wordUnit.map(() => null);
-  let shown = first - 1;
-  for (let i = a; i <= b; i++) {
-    const end = cueSpan(s.cues[i], s.order)[1];
-    const from = i === a ? first : shown + 1;
-    const until = i + 1 < s.cues.length ? s.cues[i + 1].t : s.dur;
-    wordUnit.forEach((u, w) => {
-      if (u >= from && u <= end) windows[w] = [s.cues[i].t, until];
-    });
-    shown = Math.max(shown, end);
-  }
-  return {
-    key: `${s.cues[a].t}|${parts.map((p) => p.id).join("+")}`,
-    text: parts.map((p) => p.text).join(" "),
-    last: parts[parts.length - 1],
-    windows,
+function buildScreens(cues: Cue[], words: Word[], dur: number): Screen[] {
+  const list = cues.filter((c) => c.w >= 0 && c.w < words.length).sort((a, b) => a.t - b.t);
+  const groups: Cue[][] = [];
+  const ends: number[] = [];
+  const ayahEnd = (w: number) => {
+    let e = w;
+    while (e < words.length - 1 && !words[e].last) e++;
+    return e;
   };
+  list.forEach((c, k) => {
+    const prev = list[k - 1];
+    const back = prev && c.w <= prev.w;
+    const otherAyah = prev && words[c.w].ayah !== words[prev.w].ayah;
+    if (!prev || back || otherAyah) {
+      if (prev) ends.push(back ? prev.w : ayahEnd(prev.w));
+      groups.push([c]);
+    } else groups[groups.length - 1].push(c);
+  });
+  if (list.length) ends.push(ayahEnd(list[list.length - 1].w));
+  return groups.map((g, n) => {
+    const until = n + 1 < groups.length ? groups[n + 1][0].t : dur;
+    const to = Math.max(ends[n], g[g.length - 1].w);
+    const windows = new Map<number, [number, number]>();
+    g.forEach((c, j) => {
+      const stop = j + 1 < g.length ? g[j + 1].w - 1 : to;
+      const tEnd = j + 1 < g.length ? g[j + 1].t : until;
+      for (let w = c.w; w <= stop; w++) windows.set(w, [c.t, tEnd]);
+    });
+    return { t: g[0].t, from: g[0].w, to, windows };
+  });
 }
 
 class Painter {
@@ -224,35 +215,33 @@ class Painter {
   }
 
   /**
-   * تقسيم الآية على سطور (من اليمين للشمال)، والخط بيصغر لو الآية طويلة.
-   * رقم الآية لازق في آخر كلمة: كلمة واحدة في الحساب، فمبيتفصلش عنها على سطر لوحده ولا بيظهر لوحده.
+   * تقسيم الكلام على سطور (من اليمين للشمال)، والخط بيصغر لو الكلام طويل.
+   * رقم الآية لازق في آخر كلمة منها: كلمة واحدة في الحساب، فمبيتفصلش عنها على سطر لوحده ولا بيظهر لوحده.
    */
-  private layout(key: string, text: string, mark: string | null): Layout {
+  private layout(key: string, tokens: { i: number; w: string; mark?: string }[]): Layout {
     const hit = this.layouts.get(key);
     if (hit) return hit;
     const { ctx } = this;
-    const words = text.split(/\s+/).filter(Boolean);
     let out: Layout | null = null;
     for (const size of [64, 58, 52, 46, 40, 35]) {
       ctx.font = `${size}px ${this.fonts.quran}`;
       const space = ctx.measureText(" ").width + SPACE;
       const lineH = size * LINE;
       const maxLines = Math.max(1, Math.floor(AYAH_H / lineH));
-      const markW = mark ? ctx.measureText(mark).width : 0;
       const lines: Layout["lines"] = [];
       let cur: Layout["lines"][number] = { words: [], width: 0 };
-      words.forEach((w, i) => {
-        const withMark = mark && i === words.length - 1 ? mark : undefined;
-        const textW = ctx.measureText(w).width;
-        const width = textW + (withMark ? space + markW : 0);
+      for (const tk of tokens) {
+        const textW = ctx.measureText(tk.w).width;
+        const markW = tk.mark ? ctx.measureText(tk.mark).width : 0;
+        const width = textW + (tk.mark ? space + markW : 0);
         const next = cur.words.length ? cur.width + space + width : width;
         if (next > AYAH_W && cur.words.length) {
           lines.push(cur);
           cur = { words: [], width: 0 };
         }
         cur.width = cur.words.length ? cur.width + space + width : width;
-        cur.words.push({ w, width, textW, mark: withMark, markW });
-      });
+        cur.words.push({ i: tk.i, w: tk.w, width, textW, mark: tk.mark, markW });
+      }
       lines.push(cur);
       out = { size, lineH, lines };
       if (lines.length <= maxLines) break;
@@ -265,35 +254,35 @@ class Painter {
    * الكلمات بتترسم على مدة ظهور الجزء كله (لحد الظهور اللي بعده)، كل كلمة على قد حروفها، فتطلع تقريبًا مع صوت الشيخ.
    * كل كلمة بتتكتب من اليمين للشمال بحافة ناعمة، وبتطلع لفوق شوية، والكلمة اللي بعدها بتبدأ قبل ما اللي قبلها تخلص.
    */
-  private drawAyah(c: Chain | undefined, t: number, alpha: number, lift: number) {
-    if (!c) return;
+  private drawScreen(sc: Screen | undefined, words: Word[], t: number, alpha: number, lift: number) {
+    if (!sc) return;
     const { ctx } = this;
-    const u = c.last;
-    const L = this.layout(c.key, c.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
+    const tokens = [];
+    for (let i = sc.from; i <= sc.to; i++) tokens.push({ i, w: words[i].text, mark: words[i].last ? `﴿${ar(words[i].ayah)}﴾` : undefined });
+    const L = this.layout(`${sc.from}-${sc.to}|${tokens.map((x) => x.w).join(" ")}`, tokens);
     const weight = (w: string) => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").length || 1;
-    const all = L.lines.flatMap((l) => l.words);
-    // كل ظهور بيوزّع وقته على كلماته الجديدة بس، على قد حروفها
-    const starts = all.map(() => Infinity);
-    const groups = new Map<string, number[]>();
-    c.windows.forEach((w, i) => {
-      if (!w) return;
-      const g = `${w[0]}`;
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g)!.push(i);
-    });
-    for (const idx of groups.values()) {
-      const [from, until] = c.windows[idx[0]]!;
+    // كل دوسة بتوزّع وقتها على كلماتها، على قد حروفها
+    const starts = new Map<number, number>();
+    const byWindow = new Map<string, number[]>();
+    for (const [i, w] of sc.windows) {
+      const k = `${w[0]}`;
+      if (!byWindow.has(k)) byWindow.set(k, []);
+      byWindow.get(k)!.push(i);
+    }
+    for (const idx of byWindow.values()) {
+      idx.sort((x, y) => x - y);
+      const [from, until] = sc.windows.get(idx[0])!;
       const span = Math.max(0.5, (until - from) * 0.9);
-      const total = idx.reduce((n, i) => n + weight(all[i]?.w ?? ""), 0) || 1;
+      const total = idx.reduce((n, i) => n + weight(words[i].text), 0) || 1;
       let acc = 0;
       for (const i of idx) {
-        starts[i] = from + (span * acc) / total - 0.15;
-        acc += weight(all[i]?.w ?? "");
+        starts.set(i, from + (span * acc) / total - 0.15);
+        acc += weight(words[i].text);
       }
     }
     const FADE = 0.75;
     const FEATHER = 70;
-    let wi = 0;
+
     const blockH = L.lines.length * L.lineH;
     let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
     ctx.font = `${L.size}px ${this.fonts.quran}`;
@@ -308,8 +297,8 @@ class Painter {
       for (const wd of line.words) {
         x -= wd.width;
         // الكلمة بتبدأ قبل وقتها بشوية، عشان الحركة تبقى متصلة مش نطّات
-        const at = starts[wi++];
-        const raw = Number.isFinite(at) ? seg(t, at, at + FADE) : 0;
+        const at = starts.get(wd.i);
+        const raw = at === undefined ? 0 : seg(t, at, at + FADE);
         if (raw > 0) {
           const p = smooth(raw);
           const y = y0 + 10 * (1 - p);
@@ -498,15 +487,14 @@ class Painter {
 
     // الآيات
     if (withAyat) {
+      const screens = s.screens;
       let k = -1;
-      for (let i = 0; i < s.cues.length; i++) if (s.cues[i].t <= t) k = i;
+      for (let i = 0; i < screens.length; i++) if (screens[i].t <= t) k = i;
       if (k >= 0) {
-        // ظهور «كمّل» مبيمسحش اللي قبله: نفس السلسلة بتكمّل. ظهور جديد بيمسح السلسلة اللي فاتت بهدوء
-        let a = k;
-        while (a > 0 && s.cues[a].cont) a--;
-        const out = ease(seg(t, s.cues[a].t, s.cues[a].t + 0.35));
-        if (a > 0 && out < 1) this.drawAyah(chainAt(a - 1, s), 9999, 1 - out, 20 * out);
-        this.drawAyah(chainAt(k, s), t, 1, 0);
+        // الشاشة الجديدة بتمسح اللي قبلها بهدوء
+        const out = ease(seg(t, screens[k].t, screens[k].t + 0.35));
+        if (k > 0 && out < 1) this.drawScreen(screens[k - 1], s.words, 9999, 1 - out, 20 * out);
+        this.drawScreen(screens[k], s.words, t, 1, 0);
       }
     }
     ctx.globalAlpha = 1;
@@ -611,7 +599,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const graph = useRef<{ ctx: AudioContext; gain: GainNode; analyser: AnalyserNode } | null>(null);
   const painter = useRef<Painter | null>(null);
   const bars = useRef<number[]>(Array(44).fill(0.1));
-  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], units: new Map(), order: [], bars: bars.current, level: 0 });
+  const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], words: [], screens: [], bars: bars.current, level: 0 });
   const recording = useRef(false);
   /** التشغيل بيقف لوحده عند نهاية الجزء بس لما بتسمع الجزء نفسه، مش وانت بتتفرج في التلاوة كلها */
   const segPlay = useRef(false);
@@ -622,42 +610,23 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     return list.slice(0, 30);
   }, [query, sources]);
 
-  /** أماكن التقسيم: "آية:رقم الكلمة" معناها اقسم بعد الكلمة دي */
-  const [splits, setSplits] = useState<Set<string>>(new Set());
-  const units = useMemo(() => {
-    const out: Unit[] = [];
+  /** كل كلمات الآيات المختارة ورا بعض */
+  const words = useMemo(() => {
+    const out: Word[] = [];
     for (const a of ayat) {
       if (a.n < from || a.n > to) continue;
-      const words = a.text.split(/\s+/).filter(Boolean);
-      const cuts = words.map((_, i) => i).filter((i) => i < words.length - 1 && splits.has(`${a.n}:${i}`));
-      const bounds = [-1, ...cuts, words.length - 1];
-      for (let k = 0; k < bounds.length - 1; k++) {
-        out.push({ id: `${a.n}.${k}`, ayah: a.n, part: k, of: bounds.length - 1, text: words.slice(bounds[k] + 1, bounds[k + 1] + 1).join(" ") });
-      }
+      const ws = a.text.split(/\s+/).filter(Boolean);
+      ws.forEach((text, i) => out.push({ ayah: a.n, text, last: i === ws.length - 1 }));
     }
     return out;
-  }, [ayat, from, to, splits]);
-  const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
-  const unitLabel = (u: Unit) => {
-    const words = u.text.split(" ");
-    const head = words.slice(0, 3).join(" ") + (words.length > 3 ? "…" : "");
-    return `آية ${ar(u.ayah)}${u.of > 1 ? ` (${ar(u.part + 1)}/${ar(u.of)})` : ""}: ${head}`;
-  };
-  const toggleSplit = (n: number, i: number) =>
-    setSplits((s) => {
-      const next = new Set(s);
-      const k = `${n}:${i}`;
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
-    });
+  }, [ayat, from, to]);
   const len = Math.max(1, end - start);
 
   // كل اللي بيترسم بيتقري من هنا في كل فريم
   useEffect(() => {
     const more = src && (src.category === "fard" || src.category === "taraweeh") ? "الصلاة كاملة على " : "التلاوة كاملة على ";
-    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, units: unitMap, order: units.map((u) => u.id) };
-  }, [src, top, title, sub, len, cues, unitMap, units]);
+    scene.current = { ...scene.current, top, more, title, sub, dur: len, cues, words, screens: buildScreens(cues, words, len) };
+  }, [src, top, title, sub, len, cues, words]);
 
   // الرسام والخطوط واللوجو: مرة واحدة
   useEffect(() => {
@@ -733,7 +702,6 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     setTitle(s.title);
     setSub(s.sub);
     setCues([]);
-    setSplits(new Set());
     setSyncing(false);
     setResult(null);
     setError("");
@@ -843,53 +811,12 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
 
   /* التوقيت بالإيد */
   const rel = () => (audioRef.current ? audioRef.current.currentTime - start : 0);
-  const addCue = useCallback(
-    (kind: "next" | "more" | "same" | "back" | number) => {
-      const t = Math.max(0, rel());
-      setCues((list) => {
-        const before = list.filter((c) => c.t < t - 0.05);
-        const last = before[before.length - 1];
-        if (!units.length) return list;
-        const order = units.map((u) => u.id);
-        const [i, end] = last ? cueSpan(last, order) : [-1, -1];
-        // رقم جروب: شاشة جديدة بتبدأ من الجروب ده (لما الشيخ يرجع يعيد من نص الآية)
-        if (typeof kind === "number") {
-          const j = Math.max(0, Math.min(units.length - 1, kind - 1));
-          return [...before, { t, unit: units[j].id }];
-        }
-        // «كمّل»: نفس البداية، والنهاية بتزيد جزء
-        if (kind === "more" && last) {
-          const j = Math.min(units.length - 1, end + 1);
-          return [...before, { t, unit: last.unit, to: units[j].id, cont: true }];
-        }
-        if (kind === "same" && last) return [...before, { t, unit: last.unit, ...(last.to ? { to: last.to } : {}) }];
-        const j = kind === "back" ? Math.max(0, i - 1) : Math.min(units.length - 1, end + 1);
-        return [...before, { t, unit: units[j].id }];
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [units, start],
-  );
-
-  useEffect(() => {
+  /** دوسة على كلمة وانت بتوقّت = «الشيخ بدأ يقول الكلمة دي دلوقتي» */
+  function tapWord(w: number) {
     if (!syncing) return;
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "Space" || e.key === "n" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        addCue("next");
-      } else if (e.key === "r") addCue("same");
-      else if (e.key === "b" || e.key === "ArrowRight") addCue("back");
-      else if (/^[1-9]$/.test(e.key)) addCue(Number(e.key));
-      else if (e.key === "c" || e.key === "Enter") {
-        e.preventDefault();
-        addCue("more");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [syncing, addCue]);
+    const t = Math.max(0, rel());
+    setCues((list) => [...list.filter((c) => c.t < t - 0.05), { t, w }]);
+  }
 
   function startSync() {
     setCues([]);
@@ -898,35 +825,19 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   }
 
   function autoTimings() {
-    const list = timings
-      .filter((x) => x.ayah >= from && x.ayah <= to)
-      .flatMap((x) => {
-        // لو الآية متقسمة: الوقت بيتوزع على الأجزاء على قد عدد كلماتها
-        const parts = units.filter((u) => u.ayah === x.ayah);
-        const total = parts.reduce((n, u) => n + u.text.split(" ").length, 0) || 1;
-        let acc = 0;
-        return parts.map((u) => {
-          const t = (x.start + ((x.end - x.start) * acc) / total) / 1000 - start;
-          acc += u.text.split(" ").length;
-          return { t, unit: u.id };
-        });
-      })
-      .filter((c) => c.t >= 0 && c.t < len);
+    // المصحف: أول كلمة في كل آية في وقتها
+    const list: Cue[] = [];
+    for (const x of timings) {
+      if (x.ayah < from || x.ayah > to) continue;
+      const w = words.findIndex((wd) => wd.ayah === x.ayah);
+      const t = x.start / 1000 - start;
+      if (w >= 0 && t >= 0 && t < len) list.push({ t, w });
+    }
     setCues(list);
   }
 
   const nudge = (i: number, d: number) =>
     setCues((l) => l.map((c, j) => (j === i ? { ...c, t: Math.max(0, +(c.t + d).toFixed(2)) } : c)).sort((a, b) => a.t - b.t));
-  const setCueUnit = (i: number, unit: string) =>
-    setCues((l) =>
-      l.map((c, j) => {
-        if (j !== i) return c;
-        // لو "لحد" بقت قبل البداية الجديدة، بتتشال
-        const keepTo = c.to && units.findIndex((u) => u.id === c.to) > units.findIndex((u) => u.id === unit);
-        return { t: c.t, unit, ...(keepTo ? { to: c.to } : {}) };
-      }),
-    );
-  const setCueTo = (i: number, to: string) => setCues((l) => l.map((c, j) => (j === i ? (to === c.unit ? { t: c.t, unit: c.unit } : { ...c, to }) : c)));
   const dropCue = (i: number) => setCues((l) => l.filter((_, j) => j !== i));
 
   /* تطليع الفيديو */
@@ -1110,7 +1021,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className={field}>
                   السورة
-                  <select className={input} value={surah} onChange={(e) => (setSurah(Number(e.target.value)), setFrom(1), setTo(1), setCues([]), setSplits(new Set()))}>
+                  <select className={input} value={surah} onChange={(e) => (setSurah(Number(e.target.value)), setFrom(1), setTo(1), setCues([]))}>
                     <option value={0}>من غير آيات</option>
                     {SURAH_NAMES.map((n, i) => (
                       <option key={n} value={i + 1}>
@@ -1147,140 +1058,79 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 </label>
               </div>
 
-              {!!surah && ayat.length > 0 && (
+              {!!surah && words.length > 0 && (
                 <>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm text-muted">
-                      لو الآية طويلة، دوس على الكلمة اللي عايز تقسم بعدها: كل جزء هيظهر لوحده في وقته. ودوس تاني على نفس الكلمة علشان تشيل التقسيم.
-                    </span>
-                    <div className="rounded-2xl bg-ink p-4 font-quran text-xl leading-[2.4]">
-                      {ayat
-                        .filter((x) => x.n >= from && x.n <= to)
-                        .map((x) => {
-                          const words = x.text.split(/\s+/).filter(Boolean);
-                          return (
-                            <span key={x.n}>
-                              {words.map((w, i) => (
-                                <span key={i}>
-                                  {(i === 0 || splits.has(`${x.n}:${i - 1}`)) && units.length > 1 && (
-                                    <sup className="mx-0.5 font-sans text-xs font-bold text-gold">
-                                      {ar(units.findIndex((u) => u.ayah === x.n && u.part === words.slice(0, i).filter((_, j) => splits.has(`${x.n}:${j}`)).length) + 1)}
-                                    </sup>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => i < words.length - 1 && toggleSplit(x.n, i)}
-                                    className="rounded-md px-0.5 transition-colors hover:bg-gold/[.14]"
-                                  >
-                                    {w}
-                                  </button>
-                                  {splits.has(`${x.n}:${i}`) && <span className="mx-1 font-sans font-bold text-gold">|</span>}{" "}
-                                </span>
-                              ))}
-                              <span className="text-gold">﴿{ar(x.n)}﴾</span>{" "}
-                            </span>
-                          );
-                        })}
-                    </div>
-                  </div>
-
                   <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
                     <b>توقيت الآيات</b>
                     <span className="text-muted">
-                      دوس «ابدأ التوقيت»، والجزء هيشتغل من أوله. كل ما الشيخ يبدأ آية (أو جزء من آية لو قسمتها) دوس الزرار المناسب. ولو ضغطة اتأخرت، ظبّطها من الجدول تحت.
+                      دوس «ابدأ التوقيت»، واسمع، و<b>دوس على الكلمة لما الشيخ يقولها</b>. مش لازم كل كلمة:
                     </span>
+                    <ul className="list-disc ps-5 text-muted">
+                      <li>أول كلمة بيبدأ بيها</li>
+                      <li>الكلمة اللي <b>بعد</b> أي مد</li>
+                      <li>آخر كلمة قبل ما يرجع يعيد، ولما يرجع: الكلمة اللي رجع لها</li>
+                    </ul>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className={btnSec} onClick={startSync}>
+                      <button type="button" className={btnPri} onClick={startSync}>
                         {cues.length ? "ابدأ التوقيت من الأول" : "ابدأ التوقيت"}
                       </button>
+                      {syncing && (
+                        <button type="button" className={btnSec} onClick={() => (setSyncing(false), audioRef.current?.pause())}>
+                          خلصت
+                        </button>
+                      )}
                       {src.category === "mushaf" && timings.length > 0 && (
                         <button type="button" className={btnSec} onClick={autoTimings}>
                           توقيت تلقائي (المصحف)
                         </button>
                       )}
                     </div>
-                    {syncing && (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <button type="button" className={btnPri} onClick={() => addCue("next")}>
-                          الجاية <kbd className="text-xs opacity-70">مسافة</kbd>
-                        </button>
-                        <button type="button" className={btnPri} onClick={() => addCue("more")}>
-                          كمّل <kbd className="text-xs opacity-70">C</kbd>
-                        </button>
-                        <button type="button" className={btnSec} onClick={() => addCue("same")}>
-                          إعادة نفس الجزء <kbd className="text-xs opacity-70">R</kbd>
-                        </button>
-                        <button type="button" className={btnSec} onClick={() => addCue("back")}>
-                          رجع للي قبله <kbd className="text-xs opacity-70">B</kbd>
-                        </button>
-                        <button type="button" className={chip()} onClick={() => (setSyncing(false), audioRef.current?.pause())}>
-                          خلصت
-                        </button>
-                        {units.length > 1 && (
-                          <div className="flex w-full flex-col gap-2 pt-2">
-                            <span className="text-muted">لو الشيخ رجع يعيد من نص الآية، دوس رقم الجروب اللي رجع له (أو الرقم ده في الكيبورد):</span>
-                            <div className="flex flex-wrap gap-2">
-                              {units.map((u, n) => (
-                                <button key={u.id} type="button" className={chip()} onClick={() => addCue(n + 1)}>
-                                  <b className="text-gold">{ar(n + 1)}</b>
-                                  <span className="font-quran">{u.text.split(" ").slice(0, 3).join(" ")}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                  </div>
+
+                  <div className={`rounded-2xl bg-ink p-4 font-quran text-2xl leading-[2.4] ${syncing ? "ring-2 ring-gold/60" : ""}`}>
+                    {words.map((wd, i) => {
+                      const last = cues[cues.length - 1];
+                      return (
+                        <span key={i}>
+                          <button
+                            type="button"
+                            disabled={!syncing}
+                            onClick={() => tapWord(i)}
+                            className={`rounded-lg px-1 transition-colors ${syncing ? "hover:bg-gold/25" : ""} ${last && last.w === i ? "bg-gold/30" : ""}`}
+                          >
+                            {wd.text}
+                          </button>
+                          {wd.last && <span className="text-gold"> ﴿{ar(wd.ayah)}﴾</span>}{" "}
+                        </span>
+                      );
+                    })}
                   </div>
 
                   {cues.length > 0 && (
                     <div className="flex flex-col gap-1">
-                      {cues.map((c, i) => (
-                        <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-fg/[.03] px-3 py-2 text-sm">
-                          <button type="button" dir="ltr" className="w-16 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, c.t - 1))}>
-                            {fmt(c.t)}
-                          </button>
-                          <span className="text-xs text-muted">من</span>
-                          <select className={`${input} !min-h-9 w-56`} value={c.unit} onChange={(e) => setCueUnit(i, e.target.value)}>
-                            {!unitMap.has(c.unit) && <option value={c.unit}>—</option>}
-                            {units.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {unitLabel(u)}
-                              </option>
-                            ))}
-                          </select>
-                          <span className="text-xs text-muted">لحد</span>
-                          <select className={`${input} !min-h-9 w-56`} value={c.to ?? c.unit} onChange={(e) => setCueTo(i, e.target.value)}>
-                            {units.slice(Math.max(0, units.findIndex((u) => u.id === c.unit))).map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.id === c.unit ? "نفس الجزء بس" : unitLabel(u)}
-                              </option>
-                            ))}
-                          </select>
-                          {i > 0 && cues[i - 1].unit === c.unit && cues[i - 1].to === c.to && !c.cont && <span className="text-xs text-muted">إعادة</span>}
-                          {i > 0 && (
-                            <button
-                              type="button"
-                              className={chip(!!c.cont)}
-                              title="لو متعلّمة: الكلام اللي قبلها بيفضل على الشاشة، والجديد بيتضاف جنبه"
-                              onClick={() => setCues((l) => l.map((x, j) => (j === i ? { ...x, cont: !x.cont } : x)))}
-                            >
-                              يكمّل اللي قبله
+                      {cues.map((c, i) => {
+                        const fresh = buildScreens(cues.slice(0, i + 1), words, len).length > buildScreens(cues.slice(0, i), words, len).length;
+                        return (
+                          <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-fg/[.03] px-3 py-2 text-sm">
+                            <button type="button" dir="ltr" className="w-16 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, c.t - 1))}>
+                              {fmt(c.t)}
                             </button>
-                          )}
-                          <span className="ms-auto flex gap-1">
-                            <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
-                              أبدر ¼ ث
-                            </button>
-                            <button type="button" className={chip()} onClick={() => nudge(i, 0.25)}>
-                              أأخر ¼ ث
-                            </button>
-                            <button type="button" className={chip()} onClick={() => dropCue(i)}>
-                              شيل
-                            </button>
-                          </span>
-                        </div>
-                      ))}
+                            <span className="font-quran text-lg">{words[c.w]?.text}</span>
+                            {fresh && i > 0 && <span className="text-xs text-gold">شاشة جديدة</span>}
+                            <span className="ms-auto flex gap-1">
+                              <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
+                                أبدر ¼ ث
+                              </button>
+                              <button type="button" className={chip()} onClick={() => nudge(i, 0.25)}>
+                                أأخر ¼ ث
+                              </button>
+                              <button type="button" className={chip()} onClick={() => dropCue(i)}>
+                                شيل
+                              </button>
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </>
