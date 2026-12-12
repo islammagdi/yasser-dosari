@@ -476,6 +476,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const bars = useRef<number[]>(Array(44).fill(0.1));
   const scene = useRef<Scene>({ top: "", more: "", title: "", sub: "", dur: 60, cues: [], units: new Map(), bars: bars.current, level: 0 });
   const recording = useRef(false);
+  /** التشغيل بيقف لوحده عند نهاية الجزء بس لما بتسمع الجزء نفسه، مش وانت بتتفرج في التلاوة كلها */
+  const segPlay = useRef(false);
 
   const results = useMemo(() => {
     const q = query.trim();
@@ -574,7 +576,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
       painter.current?.draw(Math.max(0, t), scene.current);
       if (a) setNow(a.currentTime);
       // الفيديو بيقف لوحده عند نهاية المقطع
-      if (a && !a.paused && a.currentTime >= end && !recording.current) a.pause();
+      if (a && !a.paused && segPlay.current && a.currentTime >= end && !recording.current) {
+        a.pause();
+        segPlay.current = false;
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -662,7 +667,32 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     };
   }, [surah]);
 
+  /** تشغيل حر في التلاوة كلها (من غير وقفة عند نهاية الجزء) */
+  async function playFree() {
+    segPlay.current = false;
+    const a = audioRef.current;
+    if (!a) return;
+    await graph.current?.ctx.resume();
+    await a.play().catch(() => {});
+  }
+
+  /** البداية من هنا: لو النهاية بقت قبل البداية أو بعيدة أوي، بتتنقل لبعد البداية بدقيقة */
+  function startAt(t: number) {
+    const s0 = Math.max(0, Math.min(t, (duration || t + 1) - 1));
+    setStart(s0);
+    if (end <= s0 + 1 || end - s0 > MAX_LEN) setEnd(Math.min(s0 + 60, duration || s0 + 60));
+  }
+  function endAt(t: number) {
+    if (t <= start + 1) {
+      setError("النهاية لازم تبقى بعد البداية. شغّل التلاوة لحد آخر الجزء ودوس «النهاية هنا».");
+      return;
+    }
+    setError("");
+    setEnd(Math.min(t, start + MAX_LEN, duration || t));
+  }
+
   async function playFrom(t: number) {
+    segPlay.current = true;
     const a = audioRef.current;
     if (!a) return;
     await graph.current?.ctx.resume();
@@ -858,7 +888,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 شغّل التلاوة، ولما توصل للمكان اللي عايزه دوس «البداية من هنا»، وبعدين «النهاية هنا». الريل ممكن يوصل لـ {ar(MAX_LEN / 60)} دقايق، بس من ٣٠ لـ ٦٠ ثانية هو الأحسن.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={btnSec} onClick={() => (playing ? audioRef.current?.pause() : playFrom(audioRef.current?.currentTime ?? 0))}>
+                <button type="button" className={btnSec} onClick={() => (playing ? audioRef.current?.pause() : playFree())}>
                   {playing ? "إيقاف" : "تشغيل"}
                 </button>
                 <span dir="ltr" className="tabular-nums text-sm text-muted">
@@ -871,7 +901,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 max={duration || 1}
                 step={0.1}
                 value={now}
-                onChange={(e) => audioRef.current && (audioRef.current.currentTime = Number(e.target.value))}
+                onChange={(e) => {
+                  segPlay.current = false;
+                  if (audioRef.current) audioRef.current.currentTime = Number(e.target.value);
+                }}
                 className="w-full accent-[#CDAA62]"
                 dir="ltr"
               />
@@ -879,8 +912,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 <div className={field}>
                   البداية
                   <div className="flex gap-2">
-                    <TimeInput value={start} onChange={(v) => setStart(Math.max(0, Math.min(v, end - 1)))} />
-                    <button type="button" className={btnSec} onClick={() => setStart(Math.min(audioRef.current?.currentTime ?? 0, end - 1))}>
+                    <TimeInput value={start} onChange={startAt} />
+                    <button type="button" className={btnSec} onClick={() => startAt(audioRef.current?.currentTime ?? 0)}>
                       البداية من هنا
                     </button>
                   </div>
@@ -888,11 +921,11 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 <div className={field}>
                   النهاية
                   <div className="flex gap-2">
-                    <TimeInput value={end} onChange={(v) => setEnd(Math.max(start + 1, Math.min(v, start + MAX_LEN, duration || v)))} />
+                    <TimeInput value={end} onChange={endAt} />
                     <button
                       type="button"
                       className={btnSec}
-                      onClick={() => setEnd(Math.max(start + 1, Math.min(audioRef.current?.currentTime ?? 0, start + MAX_LEN)))}
+                      onClick={() => endAt(audioRef.current?.currentTime ?? 0)}
                     >
                       النهاية هنا
                     </button>
