@@ -53,6 +53,11 @@ const ar = (n: number) => n.toLocaleString("ar-EG", { useGrouping: false });
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
+/** بداية ونهاية هاديين (للكلمات) */
+const smooth = (x: number) => {
+  const v = clamp01(x);
+  return v * v * v * (v * (v * 6 - 15) + 10);
+};
 
 function fmt(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -106,7 +111,11 @@ interface Scene {
   bars: number[];
   level: number;
 }
-type Layout = { size: number; lineH: number; lines: { words: { w: string; width: number; mark?: boolean }[]; width: number }[] };
+type Layout = {
+  size: number;
+  lineH: number;
+  lines: { words: { w: string; width: number; textW: number; mark?: string; markW: number }[]; width: number }[];
+};
 
 /** ذرات النور: ثابتة من البداية (نفس الشكل في المعاينة والفيديو) */
 const PARTICLES = (() => {
@@ -130,6 +139,8 @@ class Painter {
   private cover: HTMLImageElement | null = null;
   private logo: HTMLCanvasElement | null = null;
   private layouts = new Map<string, Layout>();
+  /** لوحة صغيرة لرسم الكلمة اللي بتتكتب دلوقتي بحافة ناعمة */
+  private wordCanvas = document.createElement("canvas");
 
   constructor(private ctx: CanvasRenderingContext2D, private fonts: Fonts) {}
 
@@ -171,7 +182,10 @@ class Painter {
     this.logo = c;
   }
 
-  /** تقسيم الآية على سطور (من اليمين للشمال)، والخط بيصغر لو الآية طويلة */
+  /**
+   * تقسيم الآية على سطور (من اليمين للشمال)، والخط بيصغر لو الآية طويلة.
+   * رقم الآية لازق في آخر كلمة: كلمة واحدة في الحساب، فمبيتفصلش عنها على سطر لوحده ولا بيظهر لوحده.
+   */
   private layout(key: string, text: string, mark: string | null): Layout {
     const hit = this.layouts.get(key);
     if (hit) return hit;
@@ -183,19 +197,21 @@ class Painter {
       const space = ctx.measureText(" ").width + SPACE;
       const lineH = size * LINE;
       const maxLines = Math.max(1, Math.floor(AYAH_H / lineH));
+      const markW = mark ? ctx.measureText(mark).width : 0;
       const lines: Layout["lines"] = [];
       let cur: Layout["lines"][number] = { words: [], width: 0 };
-      const all = [...words.map((w) => ({ w, mark: false })), ...(mark ? [{ w: mark, mark: true }] : [])];
-      for (const { w, mark: m } of all) {
-        const width = ctx.measureText(w).width;
+      words.forEach((w, i) => {
+        const withMark = mark && i === words.length - 1 ? mark : undefined;
+        const textW = ctx.measureText(w).width;
+        const width = textW + (withMark ? space + markW : 0);
         const next = cur.words.length ? cur.width + space + width : width;
         if (next > AYAH_W && cur.words.length) {
           lines.push(cur);
           cur = { words: [], width: 0 };
         }
         cur.width = cur.words.length ? cur.width + space + width : width;
-        cur.words.push({ w, width, mark: m });
-      }
+        cur.words.push({ w, width, textW, mark: withMark, markW });
+      });
       lines.push(cur);
       out = { size, lineH, lines };
       if (lines.length <= maxLines) break;
@@ -204,15 +220,20 @@ class Painter {
     return out!;
   }
 
-  /** الكلمات بتترسم على مدة ظهور الجزء كله (لحد الظهور اللي بعده)، كل كلمة على قد حروفها، فتطلع تقريبًا مع صوت الشيخ */
+  /**
+   * الكلمات بتترسم على مدة ظهور الجزء كله (لحد الظهور اللي بعده)، كل كلمة على قد حروفها، فتطلع تقريبًا مع صوت الشيخ.
+   * كل كلمة بتتكتب من اليمين للشمال بحافة ناعمة، وبتطلع لفوق شوية، والكلمة اللي بعدها بتبدأ قبل ما اللي قبلها تخلص.
+   */
   private drawAyah(cue: Cue, u: Unit | undefined, t: number, until: number, alpha: number, lift: number) {
     if (!u) return;
     const { ctx } = this;
     const L = this.layout(`${u.id}|${u.text}`, u.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
     const weight = (w: string) => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").length || 1;
     const all = L.lines.flatMap((l) => l.words);
-    const total = all.reduce((n, w) => n + (w.mark ? 0 : weight(w.w)), 0) || 1;
+    const total = all.reduce((n, w) => n + weight(w.w), 0) || 1;
     const span = Math.max(0.6, (until - cue.t) * 0.9);
+    const FADE = 0.75;
+    const FEATHER = 70;
     let acc = 0;
     const blockH = L.lines.length * L.lineH;
     let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
@@ -221,25 +242,65 @@ class Painter {
     ctx.textAlign = "left";
     ctx.direction = "rtl";
     const space = ctx.measureText(" ").width + SPACE;
+    const top = -L.size;
+    const h = L.size * 2;
     for (const line of L.lines) {
       let x = W / 2 + line.width / 2;
       for (const wd of line.words) {
         x -= wd.width;
-        // علامة الآية بتظهر مع آخر كلمة
-        const at = cue.t + span * (wd.mark ? Math.max(0, acc - 0.001) : acc) / total;
-        if (!wd.mark) acc += weight(wd.w);
-        const p = ease(seg(t, at, at + 0.35));
-        if (p > 0) {
-          ctx.globalAlpha = p * alpha;
-          ctx.filter = p < 1 ? `blur(${(4 * (1 - p)).toFixed(1)}px)` : "none";
-          ctx.fillStyle = wd.mark ? "#CDAA62" : "#F1EEE6";
-          ctx.fillText(wd.w, x, y0 + 18 * (1 - p));
+        // الكلمة بتبدأ قبل وقتها بشوية، عشان الحركة تبقى متصلة مش نطّات
+        const at = cue.t + (span * acc) / total - 0.15;
+        acc += weight(wd.w);
+        const raw = seg(t, at, at + FADE);
+        if (raw > 0) {
+          const p = smooth(raw);
+          const y = y0 + 10 * (1 - p);
+          const right = x + wd.width;
+          if (raw < 1) {
+            // حافة الكتابة: بتمشي من يمين الكلمة لشمالها بحافة ناعمة (بتترسم على لوحة صغيرة وتتقص بتدرّج)
+            const tmp = this.wordCanvas;
+            const tw = Math.ceil(wd.width + 16);
+            const th = Math.ceil(h);
+            if (tmp.width < tw) tmp.width = tw;
+            if (tmp.height < th) tmp.height = th;
+            const tc = tmp.getContext("2d")!;
+            tc.setTransform(1, 0, 0, 1, 0, 0);
+            tc.globalCompositeOperation = "source-over";
+            tc.clearRect(0, 0, tmp.width, tmp.height);
+            tc.font = ctx.font;
+            tc.textBaseline = "middle";
+            tc.textAlign = "left";
+            tc.direction = "rtl";
+            const ox = x - 8;
+            tc.fillStyle = "#F1EEE6";
+            tc.fillText(wd.w, right - wd.textW - ox, h / 2);
+            if (wd.mark) {
+              tc.fillStyle = "#CDAA62";
+              tc.fillText(wd.mark, x - ox, h / 2);
+            }
+            const edge = right - ox - (wd.width + 16 + FEATHER) * p;
+            const g = tc.createLinearGradient(edge, 0, edge + FEATHER, 0);
+            g.addColorStop(0, "rgba(0,0,0,0)");
+            g.addColorStop(1, "rgba(0,0,0,1)");
+            tc.globalCompositeOperation = "destination-in";
+            tc.fillStyle = g;
+            tc.fillRect(0, 0, tmp.width, tmp.height);
+            ctx.globalAlpha = alpha * Math.min(1, raw * 2);
+            ctx.drawImage(tmp, ox, y + top);
+          } else {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = "#F1EEE6";
+            ctx.fillText(wd.w, right - wd.textW, y);
+            if (wd.mark) {
+              ctx.fillStyle = "#CDAA62";
+              ctx.fillText(wd.mark, x, y);
+            }
+          }
         }
         x -= space;
       }
       y0 += L.lineH;
     }
-    ctx.filter = "none";
     ctx.globalAlpha = 1;
   }
 
