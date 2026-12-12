@@ -21,6 +21,8 @@ interface Cue {
   unit: string;
   /** لو الشيخ قرأ أكتر من جزء مرة واحدة (أو رجع يعيد من نص الآية): الظهور ده من unit لحد to */
   to?: string;
+  /** «كمّل»: الكلام اللي قبله بيفضل على الشاشة، والجزء الجديد بيتضاف جنبه */
+  cont?: boolean;
 }
 /** جزء من آية (أو الآية كلها لو مش متقسمة). علامة الآية بتظهر مع آخر جزء بس */
 interface Unit {
@@ -124,14 +126,53 @@ const PARTICLES = (() => {
   return Array.from({ length: 30 }, () => ({ x: rnd() * W, y: rnd() * H, s: 1.5 + rnd() * 3, v: 18 + rnd() * 36, ph: rnd() * 6 }));
 })();
 
-/** النص اللي بيظهر في ظهور واحد: جزء واحد، أو كذا جزء ورا بعض */
-function resolveCue(c: Cue, s: Pick<Scene, "units" | "order">): Unit | undefined {
-  const i = s.order.indexOf(c.unit);
-  if (i < 0) return undefined;
-  const j = c.to ? Math.max(i, s.order.indexOf(c.to)) : i;
-  const parts = s.order.slice(i, j + 1).map((id) => s.units.get(id)!);
-  const last = parts[parts.length - 1];
-  return { ...last, id: parts.map((p) => p.id).join("+"), text: parts.map((p) => p.text).join(" ") };
+/** أول وآخر جزء في الظهور (رقمهم في ترتيب الأجزاء) */
+function cueSpan(c: Cue, order: string[]): [number, number] {
+  const i = order.indexOf(c.unit);
+  const j = c.to ? Math.max(i, order.indexOf(c.to)) : i;
+  return [i, j];
+}
+
+/**
+ * «سلسلة»: ظهور عادي وبعده ظهورات «كمّل». كلها بتتعرض على نفس الشاشة: النص كله بيتقسم على السطور من الأول
+ * (فالكلام مبيتنططش لما يتضاف جزء)، وكل ظهور بيرسم كلماته الجديدة بس في وقته.
+ */
+interface Chain {
+  key: string;
+  text: string;
+  last: Unit;
+  /** لكل كلمة: بتبدأ تترسم إمتى ولحد إمتى (null = لسه مظهرتش في السلسلة دي) */
+  windows: ([number, number] | null)[];
+}
+function chainAt(k: number, s: Pick<Scene, "cues" | "units" | "order" | "dur">): Chain | undefined {
+  let a = k;
+  while (a > 0 && s.cues[a].cont) a--;
+  let b = k;
+  while (b + 1 < s.cues.length && s.cues[b + 1].cont) b++;
+  const [first] = cueSpan(s.cues[a], s.order);
+  if (first < 0) return undefined;
+  let last = first;
+  for (let i = a; i <= b; i++) last = Math.max(last, cueSpan(s.cues[i], s.order)[1]);
+  const parts = s.order.slice(first, last + 1).map((id) => s.units.get(id)!);
+  const wordUnit: number[] = [];
+  parts.forEach((p, n) => p.text.split(" ").forEach(() => wordUnit.push(first + n)));
+  const windows: Chain["windows"] = wordUnit.map(() => null);
+  let shown = first - 1;
+  for (let i = a; i <= b; i++) {
+    const end = cueSpan(s.cues[i], s.order)[1];
+    const from = i === a ? first : shown + 1;
+    const until = i + 1 < s.cues.length ? s.cues[i + 1].t : s.dur;
+    wordUnit.forEach((u, w) => {
+      if (u >= from && u <= end) windows[w] = [s.cues[i].t, until];
+    });
+    shown = Math.max(shown, end);
+  }
+  return {
+    key: `${s.cues[a].t}|${parts.map((p) => p.id).join("+")}`,
+    text: parts.map((p) => p.text).join(" "),
+    last: parts[parts.length - 1],
+    windows,
+  };
 }
 
 class Painter {
@@ -224,17 +265,35 @@ class Painter {
    * الكلمات بتترسم على مدة ظهور الجزء كله (لحد الظهور اللي بعده)، كل كلمة على قد حروفها، فتطلع تقريبًا مع صوت الشيخ.
    * كل كلمة بتتكتب من اليمين للشمال بحافة ناعمة، وبتطلع لفوق شوية، والكلمة اللي بعدها بتبدأ قبل ما اللي قبلها تخلص.
    */
-  private drawAyah(cue: Cue, u: Unit | undefined, t: number, until: number, alpha: number, lift: number) {
-    if (!u) return;
+  private drawAyah(c: Chain | undefined, t: number, alpha: number, lift: number) {
+    if (!c) return;
     const { ctx } = this;
-    const L = this.layout(`${u.id}|${u.text}`, u.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
+    const u = c.last;
+    const L = this.layout(c.key, c.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
     const weight = (w: string) => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").length || 1;
     const all = L.lines.flatMap((l) => l.words);
-    const total = all.reduce((n, w) => n + weight(w.w), 0) || 1;
-    const span = Math.max(0.6, (until - cue.t) * 0.9);
+    // كل ظهور بيوزّع وقته على كلماته الجديدة بس، على قد حروفها
+    const starts = all.map(() => Infinity);
+    const groups = new Map<string, number[]>();
+    c.windows.forEach((w, i) => {
+      if (!w) return;
+      const g = `${w[0]}`;
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g)!.push(i);
+    });
+    for (const idx of groups.values()) {
+      const [from, until] = c.windows[idx[0]]!;
+      const span = Math.max(0.5, (until - from) * 0.9);
+      const total = idx.reduce((n, i) => n + weight(all[i]?.w ?? ""), 0) || 1;
+      let acc = 0;
+      for (const i of idx) {
+        starts[i] = from + (span * acc) / total - 0.15;
+        acc += weight(all[i]?.w ?? "");
+      }
+    }
     const FADE = 0.75;
     const FEATHER = 70;
-    let acc = 0;
+    let wi = 0;
     const blockH = L.lines.length * L.lineH;
     let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
     ctx.font = `${L.size}px ${this.fonts.quran}`;
@@ -249,9 +308,8 @@ class Painter {
       for (const wd of line.words) {
         x -= wd.width;
         // الكلمة بتبدأ قبل وقتها بشوية، عشان الحركة تبقى متصلة مش نطّات
-        const at = cue.t + (span * acc) / total - 0.15;
-        acc += weight(wd.w);
-        const raw = seg(t, at, at + FADE);
+        const at = starts[wi++];
+        const raw = Number.isFinite(at) ? seg(t, at, at + FADE) : 0;
         if (raw > 0) {
           const p = smooth(raw);
           const y = y0 + 10 * (1 - p);
@@ -443,12 +501,12 @@ class Painter {
       let k = -1;
       for (let i = 0; i < s.cues.length; i++) if (s.cues[i].t <= t) k = i;
       if (k >= 0) {
-        const cur = s.cues[k];
-        const prev = k > 0 ? s.cues[k - 1] : null;
-        const until = k + 1 < s.cues.length ? s.cues[k + 1].t : s.dur;
-        const out = ease(seg(t, cur.t, cur.t + 0.35));
-        if (prev && out < 1) this.drawAyah(prev, resolveCue(prev, s), 99, 99, 1 - out, 20 * out);
-        this.drawAyah(cur, resolveCue(cur, s), t, until, 1, 0);
+        // ظهور «كمّل» مبيمسحش اللي قبله: نفس السلسلة بتكمّل. ظهور جديد بيمسح السلسلة اللي فاتت بهدوء
+        let a = k;
+        while (a > 0 && s.cues[a].cont) a--;
+        const out = ease(seg(t, s.cues[a].t, s.cues[a].t + 0.35));
+        if (a > 0 && out < 1) this.drawAyah(chainAt(a - 1, s), 9999, 1 - out, 20 * out);
+        this.drawAyah(chainAt(k, s), t, 1, 0);
       }
     }
     ctx.globalAlpha = 1;
@@ -786,14 +844,21 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   /* التوقيت بالإيد */
   const rel = () => (audioRef.current ? audioRef.current.currentTime - start : 0);
   const addCue = useCallback(
-    (kind: "next" | "same" | "back") => {
+    (kind: "next" | "more" | "same" | "back") => {
       const t = Math.max(0, rel());
       setCues((list) => {
         const before = list.filter((c) => c.t < t - 0.05);
         const last = before[before.length - 1];
         if (!units.length) return list;
-        const i = last ? units.findIndex((u) => u.id === last.unit) : -1;
-        const j = kind === "next" ? Math.min(units.length - 1, i + 1) : kind === "same" ? Math.max(0, i) : Math.max(0, i - 1);
+        const order = units.map((u) => u.id);
+        const [i, end] = last ? cueSpan(last, order) : [-1, -1];
+        // «كمّل»: نفس البداية، والنهاية بتزيد جزء
+        if (kind === "more" && last) {
+          const j = Math.min(units.length - 1, end + 1);
+          return [...before, { t, unit: last.unit, to: units[j].id, cont: true }];
+        }
+        if (kind === "same" && last) return [...before, { t, unit: last.unit, ...(last.to ? { to: last.to } : {}) }];
+        const j = kind === "back" ? Math.max(0, i - 1) : Math.min(units.length - 1, end + 1);
         return [...before, { t, unit: units[j].id }];
       });
     },
@@ -811,6 +876,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         addCue("next");
       } else if (e.key === "r") addCue("same");
       else if (e.key === "b" || e.key === "ArrowRight") addCue("back");
+      else if (e.key === "c" || e.key === "Enter") {
+        e.preventDefault();
+        addCue("more");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1124,6 +1193,9 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                         <button type="button" className={btnPri} onClick={() => addCue("next")}>
                           الجاية <kbd className="text-xs opacity-70">مسافة</kbd>
                         </button>
+                        <button type="button" className={btnPri} onClick={() => addCue("more")}>
+                          كمّل <kbd className="text-xs opacity-70">C</kbd>
+                        </button>
                         <button type="button" className={btnSec} onClick={() => addCue("same")}>
                           إعادة نفس الجزء <kbd className="text-xs opacity-70">R</kbd>
                         </button>
@@ -1161,7 +1233,17 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                               </option>
                             ))}
                           </select>
-                          {i > 0 && cues[i - 1].unit === c.unit && cues[i - 1].to === c.to && <span className="text-xs text-muted">إعادة</span>}
+                          {i > 0 && cues[i - 1].unit === c.unit && cues[i - 1].to === c.to && !c.cont && <span className="text-xs text-muted">إعادة</span>}
+                          {i > 0 && (
+                            <button
+                              type="button"
+                              className={chip(!!c.cont)}
+                              title="لو متعلّمة: الكلام اللي قبلها بيفضل على الشاشة، والجديد بيتضاف جنبه"
+                              onClick={() => setCues((l) => l.map((x, j) => (j === i ? { ...x, cont: !x.cont } : x)))}
+                            >
+                              يكمّل اللي قبله
+                            </button>
+                          )}
                           <span className="ms-auto flex gap-1">
                             <button type="button" className={chip()} onClick={() => nudge(i, -0.25)}>
                               أبدر ¼ ث
