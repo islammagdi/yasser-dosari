@@ -42,8 +42,8 @@ const MAX_LEN = 180;
 const URL_LINE = "dosari-quran.com";
 const FALLBACK_COVER = "/images/sheikh.jpg";
 /** مكان الآيات تحت الغلاف: من هنا ولحد اسم الصلاة، بمسافة تحت الغلاف وفوق الاسم */
-const AYAH_TOP = 1010;
-const AYAH_H = 320;
+const AYAH_TOP = 1045;
+const AYAH_H = 290;
 const AYAH_W = 880;
 /** المسافة بين السطور (خط المصحف عالي عشان التشكيل) وبين الكلمات */
 const LINE = 2.05;
@@ -204,15 +204,18 @@ class Painter {
     return out!;
   }
 
-  private drawAyah(cue: Cue, u: Unit | undefined, t: number, alpha: number, lift: number) {
+  /** الكلمات بتترسم على مدة ظهور الجزء كله (لحد الظهور اللي بعده)، كل كلمة على قد حروفها، فتطلع تقريبًا مع صوت الشيخ */
+  private drawAyah(cue: Cue, u: Unit | undefined, t: number, until: number, alpha: number, lift: number) {
     if (!u) return;
     const { ctx } = this;
     const L = this.layout(`${u.id}|${u.text}`, u.text, u.part === u.of - 1 ? `﴿${ar(u.ayah)}﴾` : null);
-    const total = L.lines.reduce((n, l) => n + l.words.length, 0);
-    const stagger = Math.min(0.12, 1.1 / total);
+    const weight = (w: string) => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").length || 1;
+    const all = L.lines.flatMap((l) => l.words);
+    const total = all.reduce((n, w) => n + (w.mark ? 0 : weight(w.w)), 0) || 1;
+    const span = Math.max(0.6, (until - cue.t) * 0.9);
+    let acc = 0;
     const blockH = L.lines.length * L.lineH;
     let y0 = AYAH_TOP + (AYAH_H - blockH) / 2 + L.lineH / 2 - lift;
-    let k = 0;
     ctx.font = `${L.size}px ${this.fonts.quran}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
@@ -222,7 +225,10 @@ class Painter {
       let x = W / 2 + line.width / 2;
       for (const wd of line.words) {
         x -= wd.width;
-        const p = ease(seg(t, cue.t + k * stagger, cue.t + k * stagger + 0.5));
+        // علامة الآية بتظهر مع آخر كلمة
+        const at = cue.t + span * (wd.mark ? Math.max(0, acc - 0.001) : acc) / total;
+        if (!wd.mark) acc += weight(wd.w);
+        const p = ease(seg(t, at, at + 0.35));
         if (p > 0) {
           ctx.globalAlpha = p * alpha;
           ctx.filter = p < 1 ? `blur(${(4 * (1 - p)).toFixed(1)}px)` : "none";
@@ -230,7 +236,6 @@ class Painter {
           ctx.fillText(wd.w, x, y0 + 18 * (1 - p));
         }
         x -= space;
-        k++;
       }
       y0 += L.lineH;
     }
@@ -296,33 +301,33 @@ class Painter {
     }
     ctx.globalAlpha = 1;
 
-    // الشعار والسطر اللي تحته
+    const withAyat = s.cues.length > 0;
+    // أماكن كل حاجة: مع الآيات الغلاف بيصغر ويطلع لفوق علشان الآية والعنوان ياخدوا مكانهم
+    const P = withAyat
+      ? { logo: 280, card: 370, wide: [820, 461], sq: 440, title: 915, titleSize: 92, sub: 990, subSize: 34, bars: 1420, url: 1540 }
+      : { logo: 300, card: 430, wide: [860, 484], sq: 470, title: 1040, titleSize: 120, sub: 1150, subSize: 44, bars: 1320, url: 1540 };
+
+    // الشعار
     const l = ease(seg(t, 0, 0.8));
     if (this.logo) {
       const lw = 380;
       const lh = (this.logo.height / this.logo.width) * lw;
       ctx.globalAlpha = l;
-      ctx.drawImage(this.logo, (W - lw) / 2, 307 - lh / 2 + 20 * (1 - l), lw, lh);
+      ctx.drawImage(this.logo, (W - lw) / 2, P.logo - lh / 2 + 20 * (1 - l), lw, lh);
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.direction = "rtl";
-    if (s.top) {
-      ctx.globalAlpha = ease(seg(t, 0.3, 1));
-      ctx.fillStyle = "#E7CD94";
-      ctx.font = `34px ${fonts.plex}`;
-      ctx.fillText(s.top, W / 2, 400);
-    }
     ctx.globalAlpha = 1;
 
     // كارت الغلاف: بيطلع ويطفو، وعليه لمعة كل شوية
     const c = ease(seg(t, 0.2, 1.1));
     const img = this.cover;
     const square = img ? img.width / img.height < 1.4 : false;
-    const cw = square ? 470 : 860;
-    const ch = square ? 470 : 484;
+    const cw = square ? P.sq : P.wide[0];
+    const ch = square ? P.sq : P.wide[1];
     const cx = (W - cw) / 2;
-    const cy = 455 + 40 * (1 - c) + 6 * Math.sin(t * 1.1);
+    const cy = P.card + 40 * (1 - c) + 6 * Math.sin(t * 1.1);
     const scale = 0.94 + 0.06 * c;
     ctx.save();
     ctx.globalAlpha = c;
@@ -356,46 +361,46 @@ class Painter {
     ctx.stroke();
     ctx.restore();
 
-    // الآيات، أو الاسم الكبير لو مفيش آيات
-    const withAyat = s.cues.length > 0;
+    // العنوان الكبير والسطر اللي تحته (في الحالتين)
+    ctx.textAlign = "center";
+    ctx.direction = "rtl";
+    const a = ease(seg(t, 0.6, 1.3));
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#CDAA62";
+    ctx.font = `${P.titleSize}px ${fonts.ruqaa}`;
+    ctx.fillText(s.title, W / 2, P.title + 20 * (1 - a));
+    if (s.sub) {
+      ctx.globalAlpha = ease(seg(t, 0.9, 1.5));
+      ctx.fillStyle = withAyat ? "#E7CD94" : "#F1EEE6";
+      ctx.font = `${P.subSize}px ${fonts.plex}`;
+      ctx.fillText(s.sub, W / 2, P.sub);
+    }
+    ctx.globalAlpha = 1;
+
+    // الآيات
     if (withAyat) {
       let k = -1;
       for (let i = 0; i < s.cues.length; i++) if (s.cues[i].t <= t) k = i;
       if (k >= 0) {
         const cur = s.cues[k];
         const prev = k > 0 ? s.cues[k - 1] : null;
+        const until = k + 1 < s.cues.length ? s.cues[k + 1].t : s.dur;
         const out = ease(seg(t, cur.t, cur.t + 0.35));
-        if (prev && out < 1) this.drawAyah(prev, resolveCue(prev, s), 99, 1 - out, 20 * out);
-        this.drawAyah(cur, resolveCue(cur, s), t, 1, 0);
+        if (prev && out < 1) this.drawAyah(prev, resolveCue(prev, s), 99, 99, 1 - out, 20 * out);
+        this.drawAyah(cur, resolveCue(cur, s), t, until, 1, 0);
       }
-      ctx.textAlign = "center";
-      ctx.direction = "rtl";
-      ctx.globalAlpha = ease(seg(t, 0.8, 1.4));
-      ctx.fillStyle = "#E7CD94";
-      ctx.font = `36px ${fonts.plex}`;
-      ctx.fillText([s.title, s.sub].filter(Boolean).join(" · "), W / 2, 1395);
-    } else {
-      const a = ease(seg(t, 0.6, 1.3));
-      ctx.globalAlpha = a;
-      ctx.fillStyle = "#CDAA62";
-      ctx.font = `120px ${fonts.ruqaa}`;
-      ctx.fillText(s.title, W / 2, 1075 + 20 * (1 - a));
-      ctx.globalAlpha = ease(seg(t, 0.9, 1.5));
-      ctx.fillStyle = "#F1EEE6";
-      ctx.font = `44px ${fonts.plex}`;
-      if (s.sub) ctx.fillText(s.sub, W / 2, 1190);
     }
     ctx.globalAlpha = 1;
 
     // الموجة: بتتحرك مع الصوت، وبتتلوّن مع تقدّم المقطع
     const n = s.bars.length;
-    const bx = withAyat ? 200 : 110;
-    const bw = withAyat ? 680 : 860;
-    const by = withAyat ? 1450 : 1320;
-    const bh = withAyat ? 50 : 120;
+    const bx = 110;
+    const bw = 860;
+    const by = P.bars;
+    const bh = withAyat ? 100 : 120;
     const step = bw / n;
     const done = clamp01(t / s.dur);
-    const barW = withAyat ? 7 : 12;
+    const barW = 12;
     ctx.fillStyle = "#CDAA62";
     for (let i = 0; i < n; i++) {
       const h = Math.max(barW, bh * s.bars[i]);
@@ -415,7 +420,7 @@ class Painter {
     ctx.font = `600 36px ${fonts.plex}`;
     ctx.direction = "ltr";
     const uw = ctx.measureText(URL_LINE).width;
-    const y = withAyat ? 1515 : 1470;
+    const y = P.url;
     const left = W / 2 - (lw + uw) / 2;
     ctx.textAlign = "left";
     ctx.fillStyle = "#F1EEE6";
@@ -891,12 +896,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         {src && (
           <>
             {/* ٢. الكلام */}
-            <section className={`${card} grid gap-3 p-5 sm:grid-cols-3`}>
-              <h2 className="text-base font-semibold sm:col-span-3">٢. الكلام اللي على الريل</h2>
-              <label className={field}>
-                السطر الصغير فوق
-                <input className={input} value={top} onChange={(e) => setTop(e.target.value)} />
-              </label>
+            <section className={`${card} grid gap-3 p-5 sm:grid-cols-2`}>
+              <h2 className="text-base font-semibold sm:col-span-2">٢. الكلام اللي على الريل</h2>
               <label className={field}>
                 العنوان
                 <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
