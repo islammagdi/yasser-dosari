@@ -337,6 +337,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const handleEnded = () => {
     // مقطع من الورد خلص: الكارت بيسمع الحدث ده ويعلّم الورد
     if (current?.clip?.tag) window.dispatchEvent(new CustomEvent("yd-clip-ended", { detail: current.clip.tag }));
+    // تلاوة اتسمعت لآخرها (مش الإذاعة): أحسن وقت نسأل فيه عن الإشعارات
+    else if (current && !radio) window.dispatchEvent(new CustomEvent("yd-rec-ended", { detail: current.id }));
     // تايمر "نهاية التلاوة": نقف هنا ومنكمّلش على اللي بعدها
     if (sleep?.kind === "end") {
       wantPlayRef.current = false;

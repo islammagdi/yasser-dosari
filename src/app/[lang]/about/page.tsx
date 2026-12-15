@@ -135,10 +135,10 @@ export default async function AboutPage(props: { params: Promise<LangParams> }) 
             فيصلها عنوان IP الخاص بك كأي موقع تزوره.
           </p>
           <p>
-            <strong>الاستضافة:</strong> الموقع مستضاف على Vercel، التي قد تحتفظ بسجلات تقنية مؤقتة (مثل عنوان IP ووقت
+            <strong>الاستضافة:</strong> الموقع مستضاف على Cloudflare، التي قد تحتفظ بسجلات تقنية مؤقتة (مثل عنوان IP ووقت
             الزيارة) لتشغيل الخدمة وحمايتها.
           </p>
-          <p className="text-[15px] text-muted">آخر تحديث: نوفمبر ٢٠٢٦</p>
+          <p className="text-[15px] text-muted">آخر تحديث: ديسمبر ٢٠٢٦</p>
         </Section>
 
         <Section id="contact" title="التواصل والاقتراحات">
@@ -154,6 +154,13 @@ export default async function AboutPage(props: { params: Promise<LangParams> }) 
           </a>
           <p className="text-[15px] text-muted">
             أو راسلنا على: <span dir="ltr" className="text-gold-soft">{CONTACT_EMAIL}</span>
+          </p>
+          <p className="text-[15px] text-muted">
+            وكل طرق التواصل (إنستجرام وواتساب) ومين ورا الموقع في{" "}
+            <Link href="/contact" className="font-semibold text-gold-soft underline underline-offset-4">
+              صفحة التواصل
+            </Link>
+            .
           </p>
         </Section>
 

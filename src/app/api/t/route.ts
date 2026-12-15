@@ -29,6 +29,11 @@ const clean = (s: unknown, max = 200) => (typeof s === "string" ? s.slice(0, max
 function refHost(ref: string, host: string): string | null {
   if (!ref) return null;
   if (ref === "direct") return "direct";
+  // رابط متعلّم (?src=instagram): بيتخزن زي ما هو، بحروف وأرقام بس
+  if (ref.startsWith("src:")) {
+    const v = ref.slice(4).toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+    return v ? `src:${v}` : null;
+  }
   try {
     const h = new URL(ref).hostname.replace(/^www\./, "").replace(/^(m|l|lm)\./, "");
     if (!h || h === host.replace(/^www\./, "")) return null;

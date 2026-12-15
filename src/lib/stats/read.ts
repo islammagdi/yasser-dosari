@@ -70,7 +70,52 @@ const REF: Record<string, string> = {
   direct: "مباشر (رابط محفوظ أو مكتوب)",
   [OLD_HOST]: "الرابط القديم (vercel.app)",
   "vercel.com": "لوحة Vercel (غالبًا إنت)",
+  "instagram.com": "إنستجرام",
+  "facebook.com": "فيسبوك",
+  "google.com": "جوجل",
+  "youtube.com": "يوتيوب",
+  "t.co": "إكس (تويتر)",
+  "web.telegram.org": "تيليجرام",
+  "chatgpt.com": "ChatGPT",
+  "chat.openai.com": "ChatGPT",
+  "perplexity.ai": "Perplexity",
+  "gemini.google.com": "Gemini",
+  "copilot.microsoft.com": "Copilot",
+  "claude.ai": "Claude",
+  "bing.com": "بينج",
+  "duckduckgo.com": "DuckDuckGo",
+  "yandex.ru": "ياندكس",
 };
+
+/** أسماء الروابط المتعلّمة (?src=...) */
+const TAGS: Record<string, string> = {
+  instagram: "إنستجرام (البايو)",
+  story: "إنستجرام (الستوري)",
+  ig: "إنستجرام",
+  whatsapp: "واتساب",
+  wa: "واتساب",
+  facebook: "فيسبوك",
+  fb: "فيسبوك",
+  telegram: "تيليجرام",
+  tiktok: "تيك توك",
+  youtube: "يوتيوب",
+  push: "الإشعارات",
+  // مساعدات الذكاء الاصطناعي بتحط utm_source=chatgpt.com، والنقطة بتتشال وهو بيتسجّل
+  chatgptcom: "ChatGPT",
+  chatgpt: "ChatGPT",
+  perplexity: "Perplexity",
+  perplexityai: "Perplexity",
+  copilot: "Copilot",
+  gemini: "Gemini",
+};
+
+function refLabel(key: string): string {
+  if (key.startsWith("src:")) {
+    const v = key.slice(4);
+    return `${TAGS[v] ?? v} · ?src=${v}`;
+  }
+  return REF[key] ?? key;
+}
 
 export async function loadStats(range: number): Promise<StatsReport | null> {
   if (!statsEnabled()) return null;
@@ -194,7 +239,7 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     recordings: topRecs,
     clips: topClips,
     countries: top(ctry, 12).map((c) => ({ ...c, label: countryName(c.key) })),
-    referrers: top(refs, 10).map((r) => ({ ...r, label: REF[r.key] ?? r.key })),
+    referrers: top(refs, 10).map((r) => ({ ...r, label: refLabel(r.key) })),
     devices: top(devs, 3).map((d) => ({ ...d, label: DEVICE[d.key] ?? d.key })),
     langs: top(langs, 2).map((l) => ({ ...l, label: LANG[l.key] ?? l.key })),
     events,
@@ -203,6 +248,6 @@ export async function loadStats(range: number): Promise<StatsReport | null> {
     returningFrom: VID_SINCE,
     landing: topLand,
     subscribedFrom: topSub,
-    sources: top(refVisits, 8).map((r) => ({ key: r.key, label: REF[r.key] ?? r.key, visits: r.count, plays: refPlays.get(r.key) ?? 0 })),
+    sources: top(refVisits, 8).map((r) => ({ key: r.key, label: refLabel(r.key), visits: r.count, plays: refPlays.get(r.key) ?? 0 })),
   };
 }

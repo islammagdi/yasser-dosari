@@ -115,10 +115,10 @@ export function AboutEn() {
             see your IP address like any website you visit.
           </p>
           <p>
-            <strong>Hosting:</strong> the site is hosted on Vercel, which may keep temporary technical logs (such as IP address and visit time) to run and protect
+            <strong>Hosting:</strong> the site is hosted on Cloudflare, which may keep temporary technical logs (such as IP address and visit time) to run and protect
             the service.
           </p>
-          <p className="text-[15px] text-muted">Last updated: November 2026</p>
+          <p className="text-[15px] text-muted">Last updated: December 2026</p>
         </Section>
 
         <Section id="contact" title="Contact and suggestions">
@@ -132,6 +132,13 @@ export function AboutEn() {
           </a>
           <p className="text-[15px] text-muted">
             Or email us at: <span className="text-gold-soft">{CONTACT_EMAIL}</span>
+          </p>
+          <p className="text-[15px] text-muted">
+            Every way to reach us (Instagram, WhatsApp) and who runs the site is on the{" "}
+            <Link href="/contact" className="font-semibold text-gold-soft underline underline-offset-4">
+              contact page
+            </Link>
+            .
           </p>
         </Section>
 

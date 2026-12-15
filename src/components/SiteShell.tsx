@@ -1,4 +1,5 @@
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { ListenEndPrompt } from "@/components/ListenEndPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
 import { MobileTabBar } from "@/components/MobileTabBar";
@@ -66,6 +67,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             <MobileTabBar />
             <RadioPresence />
             <InstallPrompt />
+            <ListenEndPrompt />
             </SyncProvider>
           </PlayerProvider>
         </LangProvider>

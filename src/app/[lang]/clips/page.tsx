@@ -17,7 +17,10 @@ export async function generateMetadata(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const clip = searchParams.c ? (await loadClips()).find((c) => c.id === searchParams.c) : undefined;
-  if (!clip) return pageMeta(params, "/clips", { title: "مقتطفات", description: DEFAULT_DESC });
+  if (!clip) {
+    const { t } = pageL(params);
+    return { ...pageMeta(params, "/clips", { description: DEFAULT_DESC }), title: { absolute: t("مقاطع قصيرة للشيخ ياسر الدوسري | مقتطفات من صلوات الحرم") } };
+  }
   const { t } = pageL(params);
   const poster = clipFileUrl(clip.posterKey);
   const video = clipFileUrl(clip.videoKey);

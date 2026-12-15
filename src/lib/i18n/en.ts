@@ -3,6 +3,8 @@
  * لو ضفت نص جديد في الموقع: ضيفه هنا بنفس الشكل، وإلا هيظهر بالعربي في النسخة الإنجليزي.
  */
 export const EN: Record<string, string> = {
+  "إذاعة الشيخ ياسر الدوسري | تلاوات متواصلة بدون إعلانات": "Sheikh Yasser Al-Dosari Radio | Nonstop Recitations, No Ads",
+  "مقاطع قصيرة للشيخ ياسر الدوسري | مقتطفات من صلوات الحرم": "Sheikh Yasser Al-Dosari Short Clips | Highlights from Haram Prayers",
   "تجربة إشعار": "Test notification",
   "اضغط على الإشعار ده ضغطة طويلة، وفعّل «الظهور على الشاشة».": "Long-press this notification and turn on “Pop on screen”.",
   "عشان الإشعار يظهر على الشاشة": "To make notifications pop up on screen",
@@ -988,4 +990,23 @@ export const EN: Record<string, string> = {
   "حمّل": "Download",
   "من {x}": "From {x}",
   "طريقة التشغيل": "Playback",
+  "كل خميس": "Every Thursday",
+  "الأكثر استماعًا هذا الأسبوع": "Most listened this week",
+  "التلاوات اللي زوار الموقع سمعوها أكتر في آخر ٧ أيام.": "The recitations visitors listened to most in the last 7 days.",
+  "شغّل الكل": "Play all",
+  "{n} استماع": "{n} plays",
+  "مش دلوقتي": "Not now",
+  "عايز يوصلك إشعار بكل تلاوة جديدة من الحرم؟": "Get notified of every new recitation from the Haram?",
+  "هيوصلك إشعار بكل تلاوة جديدة، وأول ما الشيخ يبدأ الصلاة في الحرم.": "You’ll be notified of every new recitation, and as soon as the Sheikh starts leading prayer at the Haram.",
+  "إشعار واحد أول ما الشيخ يبدأ الصلاة في الحرم، ومع كل تلاوة جديدة تنزل على الموقع.": "One notification when the Sheikh starts leading prayer at the Haram, and with each new recitation added to the site.",
+  "اسمع آخر صلاة للشيخ": "Listen to the Sheikh’s latest prayer",
+  "تواصل معنا": "Contact",
+  "إنستجرام": "Instagram",
+  "قناة واتساب": "WhatsApp channel",
+  "استمع الآن": "Listen now",
+  "شارك في الستوري": "Share to Story",
+  "رابط التلاوة اتنسخ ✓ ضيفه في الستوري بملصق «الرابط».": "Link copied ✓ Add it to your story with the “Link” sticker.",
+  "ضيف رابط التلاوة في الستوري بملصق «الرابط».": "Add the recitation link to your story with the “Link” sticker.",
+  "تعذّر عمل الصورة. حاول تاني.": "Couldn’t create the image. Please try again.",
+  "وكل استماع هنا أثرٌ طيب نرجو أن يبقى.": "“A person is but the trace they leave, so make yours a good one.”",
 };
