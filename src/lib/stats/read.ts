@@ -76,6 +76,15 @@ const REF: Record<string, string> = {
   "youtube.com": "يوتيوب",
   "t.co": "إكس (تويتر)",
   "web.telegram.org": "تيليجرام",
+  "chatgpt.com": "ChatGPT",
+  "chat.openai.com": "ChatGPT",
+  "perplexity.ai": "Perplexity",
+  "gemini.google.com": "Gemini",
+  "copilot.microsoft.com": "Copilot",
+  "claude.ai": "Claude",
+  "bing.com": "بينج",
+  "duckduckgo.com": "DuckDuckGo",
+  "yandex.ru": "ياندكس",
 };
 
 /** أسماء الروابط المتعلّمة (?src=...) */
@@ -91,6 +100,13 @@ const TAGS: Record<string, string> = {
   tiktok: "تيك توك",
   youtube: "يوتيوب",
   push: "الإشعارات",
+  // مساعدات الذكاء الاصطناعي بتحط utm_source=chatgpt.com، والنقطة بتتشال وهو بيتسجّل
+  chatgptcom: "ChatGPT",
+  chatgpt: "ChatGPT",
+  perplexity: "Perplexity",
+  perplexityai: "Perplexity",
+  copilot: "Copilot",
+  gemini: "Gemini",
 };
 
 function refLabel(key: string): string {

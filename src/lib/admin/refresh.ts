@@ -4,6 +4,8 @@ import { surahsMentioned } from "@/lib/surahIndex";
 import { CATEGORIES } from "@/lib/categories";
 import { CATALOG_TAG, fromEntry, type CatalogEntry } from "./catalog";
 import { MANIFEST_TAG } from "./manifest";
+import { pingIndexNow } from "@/lib/indexnow";
+import { siteUrl } from "@/lib/site";
 
 /**
  * مسح كاش الموقع بعد أي تعديل في التسجيلات من اللوحة.
@@ -58,6 +60,13 @@ export function refreshRecordings(recs: Recording[]) {
     if (r.hijriYear) revalidatePath(`/api/years/${r.category}/${r.hijriYear}`);
   }
   for (const n of surahs) for (const p of localized(`/surah/${n}`)) revalidatePath(p);
+  // بينج وغيره يعرفوا بالصفحات دي على طول
+  pingIndexNow(
+    recs.flatMap((r) => {
+      const path = `/${r.category}/${encodeURIComponent(r.id)}`;
+      return [`${siteUrl}${path}`, `${siteUrl}/en${path}`];
+    }),
+  );
 }
 
 /** التسجيلات اللي مفاتيحها دي في الكتالوج (المفاتيح اللي مش موجودة بتتساب) */

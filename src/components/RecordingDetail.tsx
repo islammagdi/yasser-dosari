@@ -124,7 +124,7 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
         </div>
         <SaveOffline recording={r} />
 
-        <ShareBox id={r.id} title={recTitle(r)} path={`/${r.category}/${r.id}`} />
+        <ShareBox id={r.id} title={recTitle(r)} sub={recSubtitle(r) || undefined} path={`/${r.category}/${r.id}`} />
         {/* الدقيقة: من المشغّل لو التلاوة شغالة، أو آخر مكان وقف عنده */}
         <ReportProblem id={r.id} category={r.category} position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)} />
       </div>

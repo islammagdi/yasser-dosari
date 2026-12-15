@@ -2,6 +2,7 @@ import { FridayCard } from "@/components/FridayCard";
 import { loadDaily } from "@/lib/admin/daily";
 import { WirdCard } from "@/components/WirdCard";
 import { FridayKahf } from "@/components/FridayKahf";
+import { WeeklyTop } from "@/components/WeeklyTop";
 import { Hero } from "@/components/Hero";
 import { ClipOfDay } from "@/components/ClipOfDay";
 import { HomePromo } from "@/components/HomePromo";
@@ -112,6 +113,8 @@ export default async function HomePage() {
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />
       <FridayCard slots={imamate} />
+      {/* يوم الخميس بس: الأكثر استماعًا في آخر أسبوع */}
+      <WeeklyTop />
       <HomePlaylists />
       <ClipOfDay clips={clipCards} />
       <WirdCard items={wirdItems} dismissible />
