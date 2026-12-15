@@ -810,4 +810,5 @@ export const EN: Record<string, string> = {
   "رابط التلاوة اتنسخ ✓ ضيفه في الستوري بملصق «الرابط».": "Link copied ✓ Add it to your story with the “Link” sticker.",
   "ضيف رابط التلاوة في الستوري بملصق «الرابط».": "Add the recitation link to your story with the “Link” sticker.",
   "تعذّر عمل الصورة. حاول تاني.": "Couldn’t create the image. Please try again.",
+  "وكل استماع هنا أثرٌ طيب نرجو أن يبقى.": "“A person is but the trace they leave, so make yours a good one.”",
 };

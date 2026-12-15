@@ -174,6 +174,9 @@ export default async function ContactPage(props: { params: Promise<LangParams> }
               {p}
             </p>
           ))}
+          <blockquote lang="ar" dir="rtl" className="border-s-2 border-gold/50 ps-4 font-display text-2xl leading-loose text-gold-soft">
+            إِنَّمَا الإنسانُ أثَرٌ، فَأَحْسِنُوا أَثَرَكُمْ
+          </blockquote>
           <p className="border-t border-fg/10 pt-4 text-[15px] leading-7 text-muted">{s.official}</p>
         </section>
 

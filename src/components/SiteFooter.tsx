@@ -21,6 +21,15 @@ export function SiteFooter({ lang }: { lang: Lang }) {
         </Link>
         <p className="font-display text-xl text-gold-soft sm:text-2xl">{t("إمام وخطيب المسجد الحرام")}</p>
 
+        {/* شعار الموقع: هادي ومن غير ما يزاحم حاجة. بالعربي دايمًا، وفي النسخة الإنجليزي معناه تحته */}
+        <figure className="flex flex-col items-center gap-1.5 py-2">
+          <span aria-hidden className="h-px w-16 bg-gradient-to-l from-transparent via-gold/50 to-transparent" />
+          <blockquote lang="ar" dir="rtl" className="font-display text-2xl leading-loose text-text/85 sm:text-[28px]">
+            إِنَّمَا الإنسانُ أثَرٌ، فَأَحْسِنُوا أَثَرَكُمْ
+          </blockquote>
+          <figcaption className="text-sm text-muted">{t("وكل استماع هنا أثرٌ طيب نرجو أن يبقى.")}</figcaption>
+        </figure>
+
         <nav aria-label={t("روابط الموقع")} className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-[15px] text-text/80">
           <Link href="/about" className={link}>
             {t("عن الموقع")}
