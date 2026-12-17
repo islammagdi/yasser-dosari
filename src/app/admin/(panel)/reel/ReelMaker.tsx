@@ -23,6 +23,9 @@ interface Cue {
   w: number;
   /** شاشة جديدة تبدأ من الكلمة دي (حتى لو في نص الآية) */
   brk?: boolean;
+  /** «جملة جملة» بقايمة شاشات: الشاشة دي بتخلص عند الكلمة دي، ورقمها في القايمة */
+  to?: number;
+  s?: number;
 }
 /** كلمة من الآيات المختارة. last = آخر كلمة في آيتها (رقم الآية بيلزق فيها) */
 interface Word {
@@ -292,7 +295,8 @@ function buildScreens(cues: Cue[], words: Word[], dur: number, phrase = false): 
     return list.map((c, k) => {
       const nx = list[k + 1];
       const end = phraseEnd(c.w);
-      const to = nx && nx.w > c.w && nx.w <= end ? nx.w - 1 : end;
+      // شاشة من قايمتك: من أول كلمة لآخر كلمة انت حددتها بالظبط
+      const to = c.to != null ? Math.max(c.w, Math.min(c.to, words.length - 1)) : nx && nx.w > c.w && nx.w <= end ? nx.w - 1 : end;
       const until = nx ? nx.t : dur;
       const windows = new Map<number, [number, number]>();
       for (let w = c.w; w <= to; w++) windows.set(w, [c.t, until]);
@@ -1299,10 +1303,13 @@ const STEPS = ["التلاوة", "الجزء", "الآيات والتوقيت", 
 
 /** الشغل المحفوظ لكل تلاوة على الجهاز */
 const SAVE_KEY = "yd-reel-";
-/** تقسيم الجمل بإيدك: بعد أنهي كلمات (ترتيبها في الآيات المختارة). sig = الآيات/الكلام اللي اتقسم */
-interface Splits {
+/**
+ * «جملة جملة» بقايمة شاشات: انت بتكتب الشاشات بالترتيب اللي الشيخ قرأ بيه (حتى لو فيها تكرار)،
+ * وكل ضغطة مسافة وانت بتوقّت بتظهر الشاشة اللي عليها الدور. sig = الآيات/الكلام اللي القايمة معمولة عليه
+ */
+interface Script {
   sig: string;
-  at: number[];
+  list: { from: number; to: number }[];
 }
 interface Saved {
   top: string;
@@ -1316,8 +1323,8 @@ interface Saved {
   speech: string;
   cues: Cue[];
   phrase?: boolean;
-  /** «جملة جملة»: أماكن التقسيم اللي حددتها (sig بيتأكد إنها لنفس الآيات) */
-  splits?: Splits | null;
+  /** «جملة جملة»: قايمة الشاشات اللي كتبتها (sig بيتأكد إنها لنفس الآيات) */
+  script?: Script | null;
   look?: Partial<Look>;
   fx?: Partial<Fx>;
 }
@@ -1393,7 +1400,9 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const [rate, setRate] = useState(1);
   /** طريقة الكتابة، والخلفية لو رفعت صورة أو فيديو */
   const [phrase, setPhrase] = useState(false);
-  const [splits, setSplits] = useState<Splits | null>(null);
+  const [script, setScript] = useState<Script | null>(null);
+  /** وانت بتكتب شاشة: أول كلمة اخترتها (لحد ما تختار آخر كلمة) */
+  const [pickStart, setPickStart] = useState<number | null>(null);
   /** الخطوة اللي انت فيها، والمعاينة ظاهرة جنبها في كل الخطوات */
   const [step, setStep] = useState(1);
   /** مكان المعاينة في الريل (ثواني من أوله) */
@@ -1459,21 +1468,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     return sources.filter((s) => `${s.title} ${s.sub}`.includes(q)).slice(0, 30);
   }, [query, sources]);
 
-  /** التقسيم بيتربط بالآيات (أو الكلام) اللي اتعمل عليها: لو غيّرتها، بيرجع زي المصحف */
+  /** قايمة الشاشات بتتربط بالآيات (أو الكلام) اللي اتعملت عليها: لو غيّرتها، القايمة بتتشال */
   const splitSig = plain ? `p:${speech.length}:${speech.slice(0, 60)}` : `${surah}:${from}-${to}`;
   /** كل كلمات الآيات المختارة ورا بعض (أو الكلام المكتوب: كل سطر بيتعامل زي آية) */
   const words = useMemo(() => {
-    const out = baseWords();
-    // تقسيمك بدل علامات الوقف (آخر الآية بيفضل تقسيم دايمًا)
-    if (splits && splits.sig === splitSig) {
-      const at = new Set(splits.at);
-      out.forEach((w, i) => {
-        if (!w.last) w.stop = at.has(i);
-      });
-    }
-    return out;
+    return baseWords();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ayat, from, to, plain, speech, splits, splitSig]);
+  }, [ayat, from, to, plain, speech]);
+  const screensList = phrase && script?.sig === splitSig ? script.list : [];
   function baseWords() {
     const out: Word[] = [];
     if (plain) {
@@ -1503,23 +1505,37 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     }
     return out;
   }
-  /** الجملة اللي بتخلص عند الكلمة i: هتطلع كام صفحة على الريل (عشان ننبّه لو أطول من سطرين) */
-  function phrasePagesAt(i: number) {
+  /** الكلام من كلمة لكلمة: هيطلع كام صفحة على الريل (عشان ننبّه لو أطول من سطرين) */
+  function pagesOf(a: number, b: number) {
     const p = painter.current;
     if (!p) return 1;
-    let a = i;
-    while (a > 0 && !words[a - 1].stop && !words[a - 1].last) a--;
-    const tokens = words.slice(a, i + 1).map((w) => ({ w: w.text, mark: w.last && !plain ? ar(w.ayah) : undefined }));
+    const tokens = words.slice(a, b + 1).map((w) => ({ w: w.text, mark: w.last && !plain ? ar(w.ayah) : undefined }));
     return p.phrasePages(tokens, look.text, plain);
   }
-  /** دوسة على كلمة قبل التوقيت: تقسيم بعدها، أو تشيله لو موجود */
-  function toggleSplit(i: number) {
-    if (words[i]?.last) return;
-    const at = new Set(words.flatMap((w, k) => (w.stop && !w.last ? [k] : [])));
-    if (at.has(i)) at.delete(i);
-    else at.add(i);
-    setSplits({ sig: splitSig, at: [...at].sort((a, b) => a - b) });
+  /** قبل التوقيت: أول دوسة = أول كلمة في الشاشة، والتانية = آخر كلمة، والشاشة بتتضاف لآخر القايمة */
+  function pickWord(i: number) {
+    if (pickStart === null) {
+      setPickStart(i);
+      return;
+    }
+    const seg = { from: Math.min(pickStart, i), to: Math.max(pickStart, i) };
+    setScript({ sig: splitSig, list: [...screensList, seg] });
+    setPickStart(null);
   }
+  const editScript = (list: { from: number; to: number }[]) => setScript(list.length ? { sig: splitSig, list } : null);
+  /** القايمة من علامات الوقف: كل جملة (لحد الوقف أو آخر الآية) شاشة */
+  function scriptFromWaqf() {
+    const list: { from: number; to: number }[] = [];
+    let a = 0;
+    words.forEach((w, i) => {
+      if (w.stop || w.last) {
+        list.push({ from: a, to: i });
+        a = i + 1;
+      }
+    });
+    editScript(list);
+  }
+
   const len = Math.max(1, end - start);
 
   // كل اللي بيترسم بيتقري من هنا في كل فريم
@@ -1538,14 +1554,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     if (!src) return;
     const t = setTimeout(() => {
       try {
-        const v: Saved = { top, title, sub, start, end, surah, from, to, speech, cues, phrase, splits, look, fx };
+        const v: Saved = { top, title, sub, start, end, surah, from, to, speech, cues, phrase, script, look, fx };
         localStorage.setItem(SAVE_KEY + src.id, JSON.stringify(v));
       } catch {
         /* تجاهل */
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [src, top, title, sub, start, end, surah, from, to, speech, cues, phrase, splits, look, fx]);
+  }, [src, top, title, sub, start, end, surah, from, to, speech, cues, phrase, script, look, fx]);
 
   // الرسام والخطوط واللوجو: مرة واحدة
   useEffect(() => {
@@ -1898,7 +1914,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         setSpeech(saved.speech);
         setCues(saved.cues);
         setPhrase(!!saved.phrase);
-        setSplits(saved.splits ?? null);
+        setScript(saved.script ?? null);
         setLook({ ...LOOK, ...saved.look });
         setFx({ ...FX, ...saved.fx });
       }
@@ -2021,6 +2037,17 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   function tapNext() {
     if (!syncing || !words.length) return;
     const t = stamp();
+    // قايمة شاشات: الشاشة اللي عليها الدور
+    if (screensList.length) {
+      setCues((list) => {
+        const keep = list.filter((c) => c.t < t - 0.05);
+        const last = keep[keep.length - 1];
+        const s = last ? (last.s ?? -1) + 1 : 0;
+        if (s >= screensList.length) return keep.length === list.length ? list : keep;
+        return [...keep, { t, w: screensList[s].from, to: screensList[s].to, s }];
+      });
+      return;
+    }
     setCues((list) => {
       const keep = list.filter((c) => c.t < t - 0.05);
       const last = keep[keep.length - 1];
@@ -2036,7 +2063,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
       const keep = list.filter((c) => c.t < t - 0.05);
       const last = keep[keep.length - 1];
       if (!last) return [...keep, { t, w: 0 }];
-      return [...keep, { t, w: last.w }];
+      return [...keep, { t, w: last.w, to: last.to, s: last.s }];
     });
   }
   /** الكلمة اللي بعدها: في «جملة جملة» أول كلمة في الجملة اللي بعدها (بعد علامة وقف أو آخر الآية) */
@@ -2918,10 +2945,9 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                     </div>
                     <span className="text-muted">
                       {phrase
-                        ? "الجملة كلها بتظهر مرة واحدة لما الشيخ يبدأها. قبل ما تبدأ التوقيت، قسّم الجمل زي ما الشيخ بيقف: دوس على أي كلمة تحت عشان تقسم بعدها، ودوس عليها تاني تشيل التقسيم."
+                        ? "الجملة كلها بتظهر مرة واحدة لما الشيخ يبدأها. قبل ما تبدأ التوقيت، اكتب الشاشات بالترتيب اللي الشيخ قرأ بيه في «الشاشات بالترتيب» تحت."
                         : "الكلام بيتكتب كلمة كلمة مع صوت الشيخ."}
                     </span>
-                    {phrase && cues.length > 0 && !syncing && <span className="text-xs text-gold">لو غيّرت التقسيم بعد التوقيت، راجع الشاشات في الجدول تحت.</span>}
                   </div>
 
                   <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
@@ -2930,7 +2956,9 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                       دوس «ابدأ التوقيت»، واسمع، و<b>دوس على الكلمة لما الشيخ يقولها</b>، أو اضغط <b>المسافة</b> في الكيبورد للكلمة اللي بعدها
                       من غير ما تدوّر عليها (و<b>Backspace</b> يشيل آخر دوسة).
                       {phrase
-                        ? " في «جملة جملة» المسافة بتروح لأول الجملة اللي بعدها (بعد ❘)، فاضغطها لما الشيخ يبدأ كل جملة. ولو الشيخ رجع يعيد نفس الجملة، اضغط Enter. ولو بدأ من نص جملة، دوس بالماوس على الكلمة اللي بدأ منها."
+                        ? screensList.length
+                          ? " في «جملة جملة» بقايمة: كل ضغطة مسافة بتظهر الشاشة اللي عليها الدور في القايمة، فاضغطها لما الشيخ يبدأ كل شاشة. Enter بيعيد نفس الشاشة لو نسيتها في القايمة."
+                          : " في «جملة جملة» المسافة بتروح لأول الجملة اللي بعدها (بعد ❘)، فاضغطها لما الشيخ يبدأ كل جملة. ولو الشيخ رجع يعيد نفس الجملة، اضغط Enter. ولو بدأ من نص جملة، دوس بالماوس على الكلمة اللي بدأ منها."
                         : " مش لازم كل كلمة:"}
                     </span>
                     <ul className="list-disc ps-5 text-muted">
@@ -2986,38 +3014,100 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                   <div className={`rounded-2xl bg-ink p-4 ${plain ? "text-xl font-semibold leading-[2.2]" : "font-quran text-2xl leading-[2.4]"} ${syncing ? "ring-2 ring-gold/60" : ""}`}>
                     {words.map((wd, i) => {
                       const last = cues[cues.length - 1];
-                      // قبل التوقيت في «جملة جملة»: الدوسة على كلمة بتقسم بعدها
-                      const splitting = phrase && !syncing;
-                      const end = phrase && (wd.stop || wd.last);
-                      const pages = end ? phrasePagesAt(i) : 1;
+                      // قبل التوقيت في «جملة جملة»: دوستين (أول كلمة وآخر كلمة) بيضيفوا شاشة للقايمة
+                      const building = phrase && !syncing;
+                      const picked = pickStart !== null && i === pickStart;
                       return (
                         <span key={i}>
                           <button
                             type="button"
-                            disabled={!syncing && !(splitting && !wd.last)}
-                            onClick={() => (syncing ? tapWord(i) : toggleSplit(i))}
-                            title={splitting && !wd.last ? (wd.stop ? "شيل التقسيم بعد الكلمة دي" : "قسّم بعد الكلمة دي") : undefined}
-                            className={`rounded-lg px-1 transition-colors ${syncing || (splitting && !wd.last) ? "hover:bg-gold/25" : ""} ${last && last.w === i ? "bg-gold/30" : ""}`}
+                            disabled={!syncing && !building}
+                            onClick={() => (syncing ? tapWord(i) : pickWord(i))}
+                            title={building ? (pickStart === null ? "أول كلمة في الشاشة" : "آخر كلمة في الشاشة") : undefined}
+                            className={`rounded-lg px-1 transition-colors ${syncing || building ? "hover:bg-gold/25" : ""} ${last && last.w === i ? "bg-gold/30" : ""} ${picked ? "bg-gold text-[#1a1408]" : ""}`}
                           >
                             {wd.text}
                           </button>
                           {wd.last && !plain && <span className="text-gold"> ﴿{ar(wd.ayah)}﴾</span>}
-                          {phrase && wd.stop && !wd.last && <span className="font-sans text-xl font-bold text-gold"> ❘</span>}
-                          {pages > 1 && (
-                            <span className="ms-1 rounded-full bg-[#F0A49E]/15 px-2 py-0.5 align-middle font-sans text-xs font-semibold text-[#F0A49E]" title="الجملة دي أطول من سطرين: هتتقسم صفحات بالتقدير. قسّمها بنفسك أحسن.">
-                              {ar(pages)} صفحات
-                            </span>
-                          )}{" "}
+                          {phrase && !screensList.length && wd.stop && !wd.last && <span className="text-gold/50"> ❘</span>}{" "}
                           {wd.last && plain && <br />}
                         </span>
                       );
                     })}
                   </div>
 
-                  {phrase && !syncing && splits?.sig === splitSig && (
-                    <button type="button" className={`${btnSec} self-start`} onClick={() => setSplits(null)}>
-                      رجّع التقسيم زي المصحف (علامات الوقف بس)
-                    </button>
+                  {phrase && (
+                    <div className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm leading-7">
+                      <b>الشاشات بالترتيب ({ar(screensList.length)})</b>
+                      <span className="text-muted">
+                        اكتب الشاشات بالترتيب اللي الشيخ قرأ بيه، <b>حتى لو بيكرر</b>: دوس على <b>أول كلمة</b> في الشاشة وبعدين على <b>آخر كلمة</b> فيها في الآيات فوق،
+                        وهتتضاف هنا. وانت بتوقّت، كل ضغطة <b>مسافة</b> بتظهر الشاشة اللي عليها الدور.
+                        {pickStart !== null && <b className="text-gold"> اخترت «{words[pickStart]?.text.split(" ")[0]}»: دوس على آخر كلمة في الشاشة.</b>}
+                      </span>
+                      {screensList.length === 0 && (
+                        <span className="text-xs text-muted">من غير قايمة، الآيات بتتقسم على علامات الوقف (❘) لوحدها.</span>
+                      )}
+                      {screensList.length > 0 && (
+                        <ol className="flex flex-col gap-1.5">
+                          {screensList.map((sg, k) => {
+                            const pages = pagesOf(sg.from, sg.to);
+                            const timed = cues.some((c) => c.s === k);
+                            const move = (d: number) => {
+                              const l = [...screensList];
+                              const [x] = l.splice(k, 1);
+                              l.splice(k + d, 0, x);
+                              editScript(l);
+                            };
+                            return (
+                              <li key={k} className={`flex items-start gap-2 rounded-xl px-3 py-2 ${timed ? "bg-gold/10" : "bg-fg/[.03]"}`}>
+                                <span className="w-6 flex-none pt-1 text-xs font-bold text-gold">{ar(k + 1)}</span>
+                                <span className={`min-w-0 flex-1 ${plain ? "text-base" : "font-quran text-lg leading-[2]"}`}>
+                                  {words
+                                    .slice(sg.from, sg.to + 1)
+                                    .map((w) => w.text + (w.last && !plain ? ` ﴿${ar(w.ayah)}﴾` : ""))
+                                    .join(" ")}
+                                  {pages > 1 && (
+                                    <span className="ms-2 rounded-full bg-[#F0A49E]/15 px-2 py-0.5 align-middle font-sans text-xs font-semibold text-[#F0A49E]" title="أطول من سطرين: هتتقسم صفحات بالتقدير. قسّمها شاشتين أحسن.">
+                                      {ar(pages)} صفحات
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="flex flex-none gap-1">
+                                  <button type="button" className={chip()} disabled={k === 0} onClick={() => move(-1)} aria-label="لفوق">
+                                    ↑
+                                  </button>
+                                  <button type="button" className={chip()} disabled={k === screensList.length - 1} onClick={() => move(1)} aria-label="لتحت">
+                                    ↓
+                                  </button>
+                                  <button type="button" className={chip()} onClick={() => editScript([...screensList.slice(0, k + 1), sg, ...screensList.slice(k + 1)])} aria-label="كررها" title="كررها تحتها">
+                                    ⧉
+                                  </button>
+                                  <button type="button" className={chip()} onClick={() => editScript(screensList.filter((_, j) => j !== k))} aria-label="امسحها">
+                                    ✕
+                                  </button>
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {pickStart !== null && (
+                          <button type="button" className={btnSec} onClick={() => setPickStart(null)}>
+                            إلغاء الاختيار
+                          </button>
+                        )}
+                        <button type="button" className={btnSec} onClick={scriptFromWaqf} disabled={syncing}>
+                          {screensList.length ? "ابدأ القايمة من علامات الوقف تاني" : "ابدأ القايمة من علامات الوقف"}
+                        </button>
+                        {screensList.length > 0 && (
+                          <button type="button" className={btnSec} onClick={() => editScript([])} disabled={syncing}>
+                            امسح القايمة
+                          </button>
+                        )}
+                      </div>
+                      {screensList.length > 0 && cues.length > 0 && !syncing && <span className="text-xs text-gold">لو عدّلت القايمة بعد التوقيت، ابدأ التوقيت من الأول عشان الضغطات تمشي على الترتيب الجديد.</span>}
+                    </div>
                   )}
 
                   {cues.length > 0 && (
