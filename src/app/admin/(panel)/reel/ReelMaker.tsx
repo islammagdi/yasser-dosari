@@ -132,6 +132,73 @@ function applyFx(c: FxChain, fx: Fx) {
 interface Backdrop {
   el: HTMLImageElement | HTMLVideoElement;
   from: number;
+  /** الجزء اللي فيه صورة فعلًا (من غير الحواف السودا اللي في الفيديو نفسه)، بالبكسل */
+  crop?: { x: number; y: number; w: number; h: number };
+}
+
+/**
+ * فيديوهات كتير (تسجيل شاشة، تيك توك، فيديو عرضي متحوّل طولي) جواها حواف سودا على الجنب أو فوق وتحت.
+ * بناخد كام فريم من الفيديو، ونشوف من كل ناحية لحد فين الأعمدة/الصفوف «سودا تقريبًا» في كل الفريمات،
+ * ونقص عندها. الحواف دي فيها ساعات نقط ضغط (تشويش)، فالعمود بيتحسب أسود لو ٩٠٪ منه غامق.
+ */
+async function detectBars(v: HTMLVideoElement): Promise<Backdrop["crop"]> {
+  const vw = v.videoWidth;
+  const vh = v.videoHeight;
+  if (!vw || !vh) return undefined;
+  const S = 160 / Math.max(vw, vh);
+  const cw = Math.max(16, Math.round(vw * S));
+  const ch = Math.max(16, Math.round(vh * S));
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  if (!x) return undefined;
+  const keep = v.currentTime;
+  const dur = v.duration || 0;
+  const times = dur > 2 ? [0.2, 0.45, 0.7].map((f) => f * dur) : [0];
+  let L = cw, R = cw, T = ch, B = ch;
+  for (const tm of times) {
+    await new Promise<void>((r) => {
+      const done = () => (v.removeEventListener("seeked", done), r());
+      v.addEventListener("seeked", done);
+      v.currentTime = tm;
+      window.setTimeout(done, 1500);
+    });
+    x.drawImage(v, 0, 0, cw, ch);
+    const d = x.getImageData(0, 0, cw, ch).data;
+    const dark = (i: number) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] < 40;
+    const col = (cx: number) => {
+      let n = 0;
+      for (let y = 0; y < ch; y++) if (dark((y * cw + cx) * 4)) n++;
+      return n >= ch * 0.9;
+    };
+    const row = (cy: number) => {
+      let n = 0;
+      for (let xx = 0; xx < cw; xx++) if (dark((cy * cw + xx) * 4)) n++;
+      return n >= cw * 0.9;
+    };
+    let l = 0;
+    while (l < cw / 2 && col(l)) l++;
+    let r = 0;
+    while (r < cw / 2 && col(cw - 1 - r)) r++;
+    let t = 0;
+    while (t < ch / 2 && row(t)) t++;
+    let b = 0;
+    while (b < ch / 2 && row(ch - 1 - b)) b++;
+    // أقل قص في كل الفريمات: عشان مشهد غامق ميتقصش بالغلط
+    L = Math.min(L, l);
+    R = Math.min(R, r);
+    T = Math.min(T, t);
+    B = Math.min(B, b);
+  }
+  v.currentTime = keep;
+  // هامش صغير جوه عشان خط رمادي على الحافة ميفضلش ظاهر
+  const pad = 2;
+  const lx = L ? L + pad : 0, rx = R ? R + pad : 0, ty = T ? T + pad : 0, by = B ? B + pad : 0;
+  if (!lx && !rx && !ty && !by) return undefined;
+  const crop = { x: (lx / cw) * vw, y: (ty / ch) * vh, w: ((cw - lx - rx) / cw) * vw, h: ((ch - ty - by) / ch) * vh };
+  // لو القص هياكل أكتر من نص الفيديو، غالبًا الفيديو كله غامق: منقصش
+  return crop.w > vw * 0.4 && crop.h > vh * 0.4 ? crop : undefined;
 }
 /** علامات الوقف في المصحف بتيجي كلمة لوحدها: بنلزقها في الكلمة اللي قبلها */
 const WAQF = /^[\u06D6-\u06DC\u06E9]+$/;
@@ -190,7 +257,7 @@ function parseTime(v: string): number | null {
   return null;
 }
 /** علامة في الرابط: لو المتصفح حافظ نسخة من غير إذن CORS (من مشغّل الموقع)، منستخدمهاش */
-const corsUrl = (u: string) => (u.startsWith("/") ? u : `${u}${u.includes("?") ? "&" : "?"}reel=1`);
+const corsUrl = (u: string) => (u.startsWith("/") || u.startsWith("blob:") ? u : `${u}${u.includes("?") ? "&" : "?"}reel=1`);
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -796,14 +863,14 @@ class Painter {
       this.particles(t);
       return;
     }
-    const w = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
-    const h = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
+    const full = { x: 0, y: 0, w: el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth, h: el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight };
+    const cr = this.backdrop!.crop ?? full;
     ctx.fillStyle = "#0D1512";
     ctx.fillRect(0, 0, W, H);
-    if (w && h) {
+    if (cr.w && cr.h) {
       const zoom = el instanceof HTMLVideoElement ? 1 : 1.03 + 0.07 * clamp01(t / Math.max(1, dur));
-      const sc = Math.max(W / w, H / h) * zoom;
-      ctx.drawImage(el, (W - w * sc) / 2, (H - h * sc) / 2, w * sc, h * sc);
+      const sc = Math.max(W / cr.w, H / cr.h) * zoom;
+      ctx.drawImage(el, cr.x, cr.y, cr.w, cr.h, (W - cr.w * sc) / 2, (H - cr.h * sc) / 2, cr.w * sc, cr.h * sc);
     }
     const topG = ctx.createLinearGradient(0, 0, 0, 420);
     topG.addColorStop(0, "rgba(0,0,0,.55)");
@@ -845,11 +912,12 @@ class Painter {
     ctx.fillStyle = "#0D1512";
     ctx.fillRect(0, 0, W, HH);
     const el = this.backdrop?.el ?? this.cover;
-    const w = !el ? 0 : el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth || el.width;
-    const h = !el ? 0 : el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight || el.height;
-    if (el && w && h) {
-      const z = Math.max(W / w, HH / h) * (1.06 + 0.04 * Math.sin(t * 0.25));
-      ctx.drawImage(el, (W - w * z) / 2 + 14 * Math.sin(t * 0.2), (HH - h * z) / 2, w * z, h * z);
+    const fw = !el ? 0 : el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth || el.width;
+    const fh = !el ? 0 : el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight || el.height;
+    const cr = (this.backdrop?.el === el && this.backdrop?.crop) || { x: 0, y: 0, w: fw, h: fh };
+    if (el && cr.w && cr.h) {
+      const z = Math.max(W / cr.w, HH / cr.h) * (1.06 + 0.04 * Math.sin(t * 0.25));
+      ctx.drawImage(el, cr.x, cr.y, cr.w, cr.h, (W - cr.w * z) / 2 + 14 * Math.sin(t * 0.2), (HH - cr.h * z) / 2, cr.w * z, cr.h * z);
     }
     const g = ctx.createLinearGradient(0, 0, 0, HH);
     g.addColorStop(0, "rgba(13,21,18,.6)");
@@ -1411,8 +1479,15 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   /** الآيات المختارة دلوقتي: في الريل المقسوم الصلاة التانية بتاخدهم زي ما هم */
   const sharedRef = useRef({ surah: 0, from: 1, to: 1 });
   sharedRef.current = { surah, from, to };
-  const [bgInfo, setBgInfo] = useState<{ name: string; video: boolean; dur: number } | null>(null);
+  const [bgInfo, setBgInfo] = useState<{ name: string; video: boolean; dur: number; cropped?: boolean } | null>(null);
   const [bgFrom, setBgFrom] = useState(0);
+  /** ملف صوت أو فيديو من جهازك بدل تلاوة من الموقع */
+  const [localFile, setLocalFile] = useState<File | null>(null);
+  /** روابط الملفات اللي اترفعت: بتتمسح لما تقفل الأداة بس، عشان ريل الصلاتين ممكن يكون فيه ملفين شغالين مع بعض */
+  const localUrls = useRef<string[]>([]);
+  useEffect(() => () => localUrls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  /** الفيديو اللي رفعته هو نفسه الخلفية: بيمشي مع الصوت (بيبدأ من نفس نقطة البداية) */
+  const [bgLinked, setBgLinked] = useState(false);
   const backdrop = useRef<Backdrop | null>(null);
   /** الريل المقسوم: التاب، والصلاة اللي بتعدّلها دلوقتي، والصلاة التانية محفوظة هنا */
   const [tab, setTab] = useState<"one" | "two">("one");
@@ -1865,6 +1940,22 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     else playFrom(start + (previewT >= len - 0.2 ? 0 : previewT));
   }
 
+  /** ملف من جهازك: بيتعامل زي تلاوة من غير غلاف ولا سور (تختار الآيات أو الكلام في خطوة ٣) */
+  function pickLocal(f: File | null) {
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    localUrls.current.push(url);
+    setLocalFile(f);
+    setBgLinked(false);
+    pick({ id: `local:${f.name}:${f.size}`, category: "local", title: f.name.replace(/\.[^.]+$/, ""), sub: "", audio: url, cover: null, surahs: [], added: "" });
+  }
+  /** نفس الفيديو اللي رفعته يبقى خلفية الريل */
+  async function useLocalVideoAsBg() {
+    if (!localFile) return;
+    await pickBackdrop(localFile);
+    setBgLinked(true);
+  }
+
   /** اختيار تلاوة: صوت جديد + غلاف + بيانات */
   const pick = useCallback(async (s: ReelSource) => {
     setSrc(s);
@@ -1923,7 +2014,9 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
     }
 
     // الصوت لازم يعدّي على AudioContext عشان يتسجّل في الفيديو، وده محتاج إذن CORS من R2
-    try {
+    // (ملف من جهازك مش محتاج: بيتقري من المتصفح نفسه)
+    if (s.audio.startsWith("blob:")) setCorsOk(true);
+    else try {
       const r = await fetch(corsUrl(s.audio), { method: "HEAD", mode: "cors" });
       setCorsOk(r.ok || r.status === 405);
     } catch {
@@ -2074,7 +2167,15 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   }
 
   /** خلفية من عندك: صورة أو فيديو (صوته مش بيتاخد) */
+  // الفيديو المربوط: الخلفية بتبدأ من نفس ثانية الصوت، فالصورة بتمشي مع الكلام
+  useEffect(() => {
+    if (!bgLinked || !backdrop.current) return;
+    backdrop.current.from = start;
+    setBgFrom(start);
+  }, [bgLinked, start]);
+
   async function pickBackdrop(f: File | null) {
+    if (f !== localFile) setBgLinked(false);
     const old = backdrop.current?.el;
     if (old instanceof HTMLVideoElement) old.pause();
     if (bgUrl.current) URL.revokeObjectURL(bgUrl.current);
@@ -2101,8 +2202,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
       }
       const fromS = Math.min(bgFrom, Math.max(0, v.duration - 1));
       setBgFrom(fromS);
-      backdrop.current = { el: v, from: fromS };
-      setBgInfo({ name: f.name, video: true, dur: v.duration });
+      // الحواف السودا اللي جوه الفيديو نفسه بتتقص لوحدها
+      const crop = await detectBars(v).catch(() => undefined);
+      backdrop.current = { el: v, from: fromS, crop };
+      setBgInfo({ name: f.name, video: true, dur: v.duration, cropped: !!crop });
     } else {
       const img = new Image();
       img.src = url;
@@ -2777,6 +2880,33 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
               </p>
             )}
           </div>
+          <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-line p-4 text-sm">
+            <b>أو ارفع مقطع من جهازك</b>
+            <span className="text-xs leading-6 text-muted">
+              أي ملف صوت (MP3، M4A، WAV…) أو فيديو (MP4، MOV…). الفيديو بيتاخد منه الصوت، وتقدر تخليه هو نفسه خلفية الريل. الملف مش بيترفع على الموقع، بيفضل في المتصفح بس.
+            </span>
+            <label className={`${btnSec} cursor-pointer self-start`}>
+              اختار ملف
+              <input type="file" accept="audio/*,video/*" className="sr-only" onChange={(e) => (pickLocal(e.target.files?.[0] ?? null), (e.target.value = ""))} />
+            </label>
+            {src?.category === "local" && localFile && (
+              <span className="text-xs text-gold-soft">
+                شغّال على: {localFile.name}
+                {localFile.type.startsWith("video/") && (
+                  <>
+                    {" · "}
+                    {bgLinked ? (
+                      <b>الفيديو نفسه هو الخلفية ✓</b>
+                    ) : (
+                      <button type="button" className="underline" onClick={useLocalVideoAsBg}>
+                        خلّي الفيديو ده هو الخلفية
+                      </button>
+                    )}
+                  </>
+                )}
+              </span>
+            )}
+          </div>
           {corsOk === false && (
             <div className="flex flex-col gap-2 rounded-2xl border border-[#E5636B]/40 bg-[#E5636B]/[.08] p-4 text-sm leading-7">
               <b>الصوت مش هيتسجّل في الفيديو لسه</b>
@@ -3235,7 +3365,12 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                       شيل الخلفية
                     </button>
                   )}
-                  {bgInfo && <span className="text-xs text-muted">{bgInfo.name}</span>}
+                  {bgInfo && (
+                    <span className="text-xs text-muted">
+                      {bgInfo.name}
+                      {bgInfo.cropped && <span className="text-gold-soft"> · اتشالت الحواف السودا اللي في الفيديو</span>}
+                    </span>
+                  )}
                 </div>
                 {bgInfo?.video && (
                   <label className={`${field} max-w-xs`}>
