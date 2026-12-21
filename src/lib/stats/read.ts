@@ -100,6 +100,9 @@ const TAGS: Record<string, string> = {
   tiktok: "تيك توك",
   youtube: "يوتيوب",
   push: "الإشعارات",
+  radio: "إشعار الإذاعة",
+  weekly: "إشعار أحسن مقطع في الأسبوع",
+  share: "مشاركة من الموقع",
   // مساعدات الذكاء الاصطناعي بتحط utm_source=chatgpt.com، والنقطة بتتشال وهو بيتسجّل
   chatgptcom: "ChatGPT",
   chatgpt: "ChatGPT",

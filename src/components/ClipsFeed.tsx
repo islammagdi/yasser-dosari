@@ -9,6 +9,8 @@ import { HeartIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { track } from "@/lib/stats/track";
 import { mediaFailed, mediaUrl, onPrimary, useMediaFallback } from "@/lib/media";
+import { INSTAGRAM, shareUrl } from "@/lib/site";
+import { FollowCard, useFollowCard } from "./ClipsFollowCard";
 
 export interface FeedClip {
   id: string;
@@ -226,6 +228,9 @@ export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; 
   // الصفحة واخدة الشاشة كلها: السكرول بتاع الموقع ورا يتقفل
   useEffect(() => lockScroll(), []);
 
+  // بعد ٤ مقاطع: كارت «تابعنا» (إنستجرام وقناة الواتساب والإشعارات)
+  const follow = useFollowCard(active);
+
   // لو فيه تلاوة شغالة في المشغّل، تقف أول ما مقطع يشتغل بصوت
   const pausePlayer = useCallback(() => {
     if (player.isPlaying) player.toggle();
@@ -303,6 +308,7 @@ export function ClipsFeed({ clips: source, startId, tag }: { clips: FeedClip[]; 
           />
         ))}
       </div>
+      {follow.open && <FollowCard onClose={follow.close} />}
     </div>
   );
 }
@@ -436,7 +442,9 @@ function ClipSlide({
     }, 300);
   };
 
-  const pageUrl = () => `${window.location.origin}${en ? "/en" : ""}/clips?c=${clip.id}`;
+  const pageUrl = () => shareUrl(`${window.location.origin}${en ? "/en" : ""}/clips?c=${clip.id}`);
+  /** النص اللي بيتبعت مع المقطع: العنوان والرابط واسم الحساب، عشان اللي يشوف الحالة يوصل للموقع ولإنستجرام */
+  const shareText = () => `${clip.title}\n${pageUrl()}\n${t("📲 تابعنا على إنستجرام: @{x}", { x: INSTAGRAM.handle })}`;
 
   const getFile = async () => {
     if (fileRef.current) return fileRef.current;
@@ -451,9 +459,8 @@ function ClipSlide({
   };
 
   const shareLink = async () => {
-    const text = `${clip.title}\n${pageUrl()}`;
     if (navigator.share) {
-      await navigator.share({ title: clip.title, text, url: pageUrl() });
+      await navigator.share({ title: clip.title, text: shareText() });
       track({ type: "clip_share", id: clip.id });
     } else {
       await navigator.clipboard.writeText(pageUrl());
@@ -473,7 +480,7 @@ function ClipSlide({
 
   /** بيفتح قايمة المشاركة بالملف. لازم يتنادى من ضغطة مباشرة (مفيش await قبله) */
   const shareFile = async (file: File) => {
-    await navigator.share({ files: [file], title: clip.title, text: `${clip.title}\n${pageUrl()}` });
+    await navigator.share({ files: [file], title: clip.title, text: shareText() });
     track({ type: "clip_share", id: clip.id });
   };
 

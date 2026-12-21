@@ -10,7 +10,7 @@ import { IMAMATE_TAG, cleanFridays, cleanNights, cleanWeeks, loadImamateDoc, sav
 import { imamateFallback } from "@/lib/api/mock";
 import { BACKUP_FILES, restoreBackup, type BackupName } from "@/lib/admin/backup";
 import { broadcast } from "@/lib/push/server";
-import { saveRadioAuto, type RadioEvery } from "@/lib/push/radio";
+import { saveRadioAuto } from "@/lib/push/radio";
 import { DAILY_TAG, loadDailyData, saveDaily } from "@/lib/admin/daily";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
@@ -489,14 +489,13 @@ export async function sendPush(title: string, body: string, url: string, en?: { 
   }
 }
 
-/** تشغيل/إيقاف إشعار الإذاعة التلقائي، وكل كام يوم يتبعت */
-export async function setRadioAuto(enabled: boolean, every: RadioEvery): Promise<ActionResult> {
+/** تشغيل/إيقاف الإشعارات التلقائية: الإذاعة (٣ مرات في اليوم) وأحسن مقطع في الأسبوع */
+export async function setRadioAuto(enabled: boolean, weekly: boolean): Promise<ActionResult> {
   try {
     await assertAdmin();
-    const e: RadioEvery = every === 1 || every === 3 ? every : 2;
-    await saveRadioAuto({ enabled, every: e });
+    await saveRadioAuto({ enabled: Boolean(enabled), weekly: Boolean(weekly) });
     revalidatePath("/admin/notify");
-    return { ok: true, message: enabled ? "اتفعّل ✓ أول إشعار هيتبعت في أقرب ميعاد." : "اتوقف ✓" };
+    return { ok: true, message: "اتحفظ ✓ التغيير هيمشي من أقرب ميعاد." };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }

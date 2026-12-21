@@ -811,4 +811,10 @@ export const EN: Record<string, string> = {
   "ضيف رابط التلاوة في الستوري بملصق «الرابط».": "Add the recitation link to your story with the “Link” sticker.",
   "تعذّر عمل الصورة. حاول تاني.": "Couldn’t create the image. Please try again.",
   "وكل استماع هنا أثرٌ طيب نرجو أن يبقى.": "“A person is but the trace they leave, so make yours a good one.”",
+  "📲 تابعنا على إنستجرام: @{x}": "📲 Follow us on Instagram: @{x}",
+  "عاجباك المقاطع؟ 🤍": "Enjoying the clips? 🤍",
+  "تابعنا علشان يوصلك كل مقطع جديد للشيخ أول ما ينزل.": "Follow us to get every new clip of the Sheikh as soon as it's out.",
+  "✓ الإشعارات شغّالة": "✓ Notifications on",
+  "🔔 فعّل الإشعارات": "🔔 Turn on notifications",
+  "تابعنا": "Follow us",
 };

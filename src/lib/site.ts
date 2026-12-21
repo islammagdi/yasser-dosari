@@ -51,3 +51,17 @@ export const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbEbxgR5Ui2Uu7
 /** رقم واتساب للتواصل المباشر (بصيغة دولية من غير +) */
 export const WHATSAPP_NUMBER = "201140187813";
 export const whatsappChat = `https://wa.me/${WHATSAPP_NUMBER}`;
+
+/**
+ * الروابط اللي الزائر بيشاركها من الموقع بتتعلّم ?src=share، عشان الإحصائيات تعرف قد إيه المشاركة بتجيب ناس جداد
+ * (من غيرها بتتحسب «مباشر»). الإحصائيات بتشيل المصدر من الرابط أول ما يتسجّل، فاللي يعيد المشاركة بيبعت رابط نضيف.
+ */
+export function shareUrl(url: string, src = "share"): string {
+  try {
+    const u = new URL(url);
+    if (!u.searchParams.has("src")) u.searchParams.set("src", src);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}

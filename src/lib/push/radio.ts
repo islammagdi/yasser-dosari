@@ -1,33 +1,29 @@
-import { getFresh, putJson } from "@/lib/admin/r2";
-import { recordings } from "@/lib/api";
-import { makkahTime, makkahToday } from "@/lib/imamate";
-import { broadcast, pushHistory, type PushMessage } from "./server";
+import { getFresh, listKeys, putJson } from "@/lib/admin/r2";
+import { TZ_PREFIX, hashOfSubKey, listSubKeys, parseTzKey, sendToKeys, type PushMessage } from "./server";
 
 /**
- * إشعار الإذاعة التلقائي: بيدعو الناس يسمعوا الإذاعة في أوقات ثابتة (بتوقيت مكة).
- * عشان محدش يقفل الإشعارات:
- * - إشعار واحد بالكتير في اليوم، والميعاد بيلف بين الصبح وبعد العصر وبالليل.
- * - مبيتبعتش لو فيه أي إشعار تاني اتبعت في آخر ٢٠ ساعة (تلاوة جديدة، إمامة، ...).
- * - مبيتبعتش في يوم فيه إمامة للشيخ (إشعار البث كفاية).
- * التشغيل والإيقاف وعدد المرات من لوحة الإشعارات في /admin.
+ * إشعار الإذاعة التلقائي: ٣ مرات كل يوم، الساعة ٩ الصبح و٤ العصر و٨ بالليل،
+ * **بتوقيت موبايل المشترك نفسه** (مش مكة)، ومن غير ما نبص على أي إشعار اتبعت قبله.
+ * كل جهاز بيبعت منطقته الزمنية وهو بيشترك (أو أول ما يفتح الموقع بعد التحديث ده)؛
+ * اللي لسه منطقته مش معروفة بيوصله على توقيت مكة لحد ما يفتح الموقع.
+ * الرابط فيه ?src=radio، فلوحة الإحصائيات بتعرض الزيارات اللي جاية منه لوحدها.
+ * التشغيل والإيقاف من لوحة الإشعارات في /admin.
  */
 
 const SETTINGS_KEY = "push/radio-auto.json";
 const SENT_PREFIX = "push/radio-sent/";
 
-export type RadioEvery = 1 | 2 | 3;
 export interface RadioAutoSettings {
+  /** إشعار الإذاعة ٣ مرات في اليوم */
   enabled: boolean;
-  /** كل كام يوم يتبعت: ١ = كل يوم، ٢ = يوم ويوم، ٣ = كل ٣ أيام */
-  every: RadioEvery;
+  /** إشعار «أكتر مقطع اتشاف الأسبوع ده» كل جمعة (lib/push/weekly) */
+  weekly: boolean;
 }
-
-const DEFAULTS: RadioAutoSettings = { enabled: false, every: 2 };
 
 export async function loadRadioAuto(): Promise<RadioAutoSettings> {
   const s = await getFresh<Partial<RadioAutoSettings>>(SETTINGS_KEY).catch(() => null);
-  const every = s?.every === 1 || s?.every === 2 || s?.every === 3 ? s.every : DEFAULTS.every;
-  return { enabled: Boolean(s?.enabled), every };
+  // الأسبوعي شغال من الأول، إلا لو اتقفل من اللوحة
+  return { enabled: Boolean(s?.enabled), weekly: s?.weekly !== false };
 }
 
 export async function saveRadioAuto(s: RadioAutoSettings) {
@@ -36,18 +32,19 @@ export async function saveRadioAuto(s: RadioAutoSettings) {
 
 type SlotName = "morning" | "afternoon" | "night" | "friday";
 
-/** مواعيد الإرسال بتوقيت مكة (ساعة مصر في الشتا أقل بساعة) */
-export const RADIO_SLOTS: Record<SlotName, { at: string; label: string }> = {
-  morning: { at: "08:00", label: "الصبح" },
-  afternoon: { at: "16:45", label: "بعد العصر" },
-  night: { at: "21:30", label: "بالليل" },
-  friday: { at: "10:00", label: "الجمعة الصبح" },
-};
+/** المواعيد بتوقيت المشترك */
+export const RADIO_SLOTS: { name: Exclude<SlotName, "friday">; at: string; label: string }[] = [
+  { name: "morning", at: "09:00", label: "الصبح" },
+  { name: "afternoon", at: "16:00", label: "العصر" },
+  { name: "night", at: "20:00", label: "بالليل" },
+];
 
-/** لو المهمة اتأخرت أكتر من كده عن الميعاد، بنستنى المرة الجاية */
-const LATE_MIN = 60;
-/** أي إشعار اتبعت في آخر المدة دي بيلغي إشعار الإذاعة النهارده */
-const QUIET_HOURS = 20;
+/** اللي منطقته مش معروفة لسه */
+const DEFAULT_TZ = "Asia/Riyadh";
+/** لو المهمة اتأخرت أكتر من كده عن الميعاد، الإشعار ده بيتلغي (مش هنبعت «صباح الخير» الضهر) */
+const LATE_MIN = 50;
+/** لو الموبايل مقفول، الإشعار يفضل مستني ٣ ساعات بس */
+const TTL = 3 * 60 * 60;
 
 type Msg = Omit<PushMessage, "url" | "image"> & { en: { title: string; body: string } };
 
@@ -107,62 +104,82 @@ const toMin = (hhmm: string) => {
   return h * 60 + m;
 };
 
-/** النهارده: يوم إرسال ولا لأ، وأنهي ميعاد، وأنهي رسالة */
-export function radioPlanFor(today: string, every: RadioEvery): { slot: SlotName; msg: Msg } | null {
-  const day = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
-  const friday = new Date(`${today}T12:00:00Z`).getUTCDay() === 5;
-  if (friday) {
-    const list = MESSAGES.friday;
-    return { slot: "friday", msg: list[Math.floor(day / 7) % list.length] };
+/** الساعة والتاريخ واليوم دلوقتي في منطقة زمنية معيّنة */
+function localNow(tz: string, now: Date): { date: string; minutes: number; friday: boolean } | null {
+  try {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" })
+        .formatToParts(now)
+        .map((x) => [x.type, x.value]),
+    );
+    return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute), friday: p.weekday === "Fri" };
+  } catch {
+    return null;
   }
-  if (day % every !== 0) return null;
-  const turn = Math.floor(day / every);
-  const order: SlotName[] = ["morning", "afternoon", "night"];
-  const slot = order[turn % order.length];
+}
+
+/** الرسالة بتتغيّر كل يوم، والجمعة الصبح ليها رسالة خاصة */
+export function radioMessage(slot: Exclude<SlotName, "friday">, date: string, friday: boolean): Msg {
+  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+  if (friday && slot === "morning") {
+    const list = MESSAGES.friday;
+    return list[Math.floor(day / 7) % list.length];
+  }
   const list = MESSAGES[slot];
-  return { slot, msg: list[Math.floor(turn / order.length) % list.length] };
+  return list[day % list.length];
 }
 
 /**
- * بيتنادي من مهمة الـ cron كل ٥ دقايق. أغلب المرات بيرجع على طول من غير ما يقرا أي حاجة من R2،
- * لأن أول فحص هو الوقت بس.
+ * بيتنادي من مهمة الـ cron كل ٥ دقايق. كل مرة: قراءة الإعداد وقايمة أسماء واحدة،
+ * والاشتراكات نفسها مبتتقريش غير لما ميعاد منطقة يجي.
  */
-export async function sendDueRadioPush(now = new Date()): Promise<{ skipped?: string; sent?: number; removed?: number; failed?: number }> {
-  const today = makkahToday(now);
-  const nowMin = toMin(makkahTime(now));
-  // أول فحص من غير أي طلب: الإعدادات ممكن تخلّي اليوم مش يوم إرسال، بس الميعاد نفسه لازم يكون جه
-  const possible = (["morning", "afternoon", "night", "friday"] as SlotName[]).some((s) => {
-    const d = nowMin - toMin(RADIO_SLOTS[s].at);
-    return d >= 0 && d <= LATE_MIN;
-  });
-  if (!possible) return { skipped: "not-time" };
+type RadioGroup = { tz: string; slot: string; sent: number; removed: number; failed: number };
 
+export async function sendDueRadioPush(now = new Date()): Promise<{ skipped?: string; groups?: RadioGroup[] }> {
   const settings = await loadRadioAuto();
   if (!settings.enabled) return { skipped: "off" };
-  const plan = radioPlanFor(today, settings.every);
-  if (!plan) return { skipped: "not-today" };
-  const late = nowMin - toMin(RADIO_SLOTS[plan.slot].at);
-  if (late < 0 || late > LATE_MIN) return { skipped: "not-time" };
 
-  const marker = `${SENT_PREFIX}${today}.json`;
-  if (await getFresh(marker)) return { skipped: "already-sent" };
-
-  // فيه إشعار تاني اتبعت قريب؟ نسيب الناس ترتاح
-  const last = (await pushHistory())[0];
-  if (last && now.getTime() - Date.parse(last.at) < QUIET_HOURS * 3600_000) {
-    await putJson(marker, { skipped: "recent-push", at: now.toISOString() });
-    return { skipped: "recent-push" };
+  // المشتركين حسب المنطقة الزمنية
+  const byTz = new Map<string, Set<string>>();
+  for (const key of await listKeys(TZ_PREFIX)) {
+    const x = parseTzKey(key);
+    if (!x) continue;
+    if (!byTz.has(x.tz)) byTz.set(x.tz, new Set());
+    byTz.get(x.tz)!.add(x.hash);
   }
 
-  // يوم فيه إمامة للشيخ: إشعار البث المباشر كفاية
-  const slots = await recordings.imamate().catch(() => []);
-  if (slots.some((s) => !s.backup && s.date === today)) {
-    await putJson(marker, { skipped: "imamate-day", at: now.toISOString() });
-    return { skipped: "imamate-day" };
+  // المناطق اللي ميعادها جه دلوقتي
+  const due: { tz: string; slot: Exclude<SlotName, "friday">; date: string; friday: boolean }[] = [];
+  for (const tz of new Set([...byTz.keys(), DEFAULT_TZ])) {
+    const local = localNow(tz, now);
+    if (!local) continue;
+    const slot = RADIO_SLOTS.find((s) => {
+      const d = local.minutes - toMin(s.at);
+      return d >= 0 && d <= LATE_MIN;
+    });
+    if (slot) due.push({ tz, slot: slot.name, date: local.date, friday: local.friday });
   }
+  if (!due.length) return { skipped: "not-time" };
 
-  // العلامة قبل الإرسال: لو مهمتين اشتغلوا مع بعض، التانية مش هتبعت تاني
-  await putJson(marker, { slot: plan.slot, at: now.toISOString() });
-  const r = await broadcast("recitations", { ...plan.msg, url: "/radio", en: { ...plan.msg.en, url: "/en/radio" } });
-  return { ...r };
+  const subKeys = await listSubKeys();
+  const known = new Set([...byTz.values()].flatMap((s) => [...s]));
+  const groups: RadioGroup[] = [];
+
+  for (const d of due) {
+    const marker = `${SENT_PREFIX}${d.date}/${d.slot}/${encodeURIComponent(d.tz)}.json`;
+    if (await getFresh(marker)) continue;
+    const hashes = byTz.get(d.tz) ?? new Set<string>();
+    // منطقة مكة: كمان كل اللي منطقته لسه مش معروفة
+    const keys = subKeys.filter((k) => {
+      const h = hashOfSubKey(k);
+      return hashes.has(h) || (d.tz === DEFAULT_TZ && !known.has(h));
+    });
+    // العلامة قبل الإرسال: لو مهمتين اشتغلوا مع بعض، التانية مش هتبعت تاني
+    await putJson(marker, { at: now.toISOString(), count: keys.length });
+    if (!keys.length) continue;
+    const msg = radioMessage(d.slot, d.date, d.friday);
+    const r = await sendToKeys(keys, { ...msg, url: "/radio?src=radio", en: { ...msg.en, url: "/en/radio?src=radio" } } satisfies PushMessage, TTL);
+    groups.push({ tz: d.tz, slot: d.slot, ...r });
+  }
+  return groups.length ? { groups } : { skipped: "already-sent" };
 }

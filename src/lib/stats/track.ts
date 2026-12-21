@@ -14,6 +14,8 @@ export type StatEvent =
   | { type: "save_offline"; id: string }
   | { type: "install" }
   | { type: "push_subscribe" }
+  | { type: "follow_ig" }
+  | { type: "follow_wa" }
   | { type: "search" };
 
 /** مصدر الزيارة بيتبعت مع أول صفحة بس (الـ referrer بيفضل هو هو وإنت بتتنقل جوه الموقع) */

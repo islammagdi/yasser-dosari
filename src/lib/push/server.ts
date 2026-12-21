@@ -18,6 +18,8 @@ export interface StoredSub {
   topics: { recitations?: boolean; imamate?: boolean };
   /** لغة الموقع وقت الاشتراك (الاشتراكات القديمة من غيرها = عربي) */
   lang?: PushLang;
+  /** المنطقة الزمنية بتاعة الجهاز (زي Africa/Cairo)، عشان إشعار الإذاعة يوصل على ساعته هو */
+  tz?: string;
   createdAt: string;
 }
 
@@ -59,14 +61,64 @@ export function validSubscription(s: unknown): s is webpush.PushSubscription {
   }
 }
 
-export async function saveSubscription(sub: webpush.PushSubscription, topics: StoredSub["topics"], lang: PushLang = "ar") {
-  await putJson(keyFor(sub.endpoint, lang), { subscription: sub, topics, lang, createdAt: new Date().toISOString() } satisfies StoredSub);
+// ---------- المنطقة الزمنية لكل مشترك ----------
+// ملف فاضي لكل جهاز، والمنطقة الزمنية في اسمه: push/tz/<بصمة>@Africa%2FCairo.json
+// كده مهمة الإذاعة بتعرف مين في أنهي منطقة من قايمة أسماء واحدة، من غير ما تفتح ملف كل مشترك.
+export const TZ_PREFIX = "push/tz/";
+
+/** منطقة زمنية حقيقية؟ (اللي المتصفح بيبعتها زي Africa/Cairo) */
+export function validTz(tz: unknown): tz is string {
+  if (typeof tz !== "string" || tz.length > 64 || !/^[A-Za-z_+\-/0-9]+$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** من اسم الملف: بصمة الجهاز ومنطقته */
+export function parseTzKey(key: string): { hash: string; tz: string } | null {
+  const m = key.slice(TZ_PREFIX.length).match(/^([0-9a-f]+)@(.+)\.json$/);
+  if (!m) return null;
+  try {
+    return { hash: m[1], tz: decodeURIComponent(m[2]) };
+  } catch {
+    return null;
+  }
+}
+
+async function clearTzKeys(hash: string, keep?: string) {
+  const keys = (await listKeys(`${TZ_PREFIX}${hash}@`).catch(() => [] as string[])).filter((k) => k !== keep);
+  await Promise.all(keys.map((k) => deleteKey(k)));
+}
+
+export async function saveSubscription(sub: webpush.PushSubscription, topics: StoredSub["topics"], lang: PushLang = "ar", tz?: string) {
+  const zone = validTz(tz) ? tz : undefined;
+  await putJson(keyFor(sub.endpoint, lang), { subscription: sub, topics, lang, tz: zone, createdAt: new Date().toISOString() } satisfies StoredSub);
   // لو الجهاز كان مشترك باللغة التانية، نشيل الملف القديم عشان الإشعار ميوصلش مرتين
   await deleteKey(keyFor(sub.endpoint, lang === "en" ? "ar" : "en"));
+  if (zone) {
+    const hash = hashOf(sub.endpoint);
+    const key = `${TZ_PREFIX}${hash}@${encodeURIComponent(zone)}.json`;
+    await putJson(key, {});
+    await clearTzKeys(hash, key);
+  }
 }
 
 export async function deleteSubscription(endpoint: string) {
-  await Promise.all([deleteKey(keyFor(endpoint, "ar")), deleteKey(keyFor(endpoint, "en"))]);
+  await Promise.all([deleteKey(keyFor(endpoint, "ar")), deleteKey(keyFor(endpoint, "en")), clearTzKeys(hashOf(endpoint))]);
+}
+
+/** بصمة الجهاز من اسم ملف الاشتراك (push/subs/<بصمة>[.en].json) */
+export const hashOfSubKey = (key: string) => key.slice(PREFIX.length).replace(/(\.en)?\.json$/, "");
+export const listSubKeys = () => listKeys(PREFIX);
+
+/** بيضيف ?src=... للروابط الداخلية، عشان الإحصائيات تعرف إن الزيارة جاية من الإشعار */
+export function withSrc(url: string | undefined, src: string): string | undefined {
+  if (!url || !url.startsWith("/") || /[?&]src=/.test(url)) return url;
+  const [path, hash = ""] = url.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}src=${src}${hash ? `#${hash}` : ""}`;
 }
 
 export async function countSubscriptions(): Promise<number> {
@@ -116,8 +168,20 @@ function configure() {
 
 /** بيبعت لكل المشتركين في النوع ده، وبيمسح الاشتراكات اللي انتهت (الزائر لغى أو مسح المتصفح) */
 export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
+  // الإشعارات العامة كلها بتتعلّم ?src=push، إلا لو الرابط فيه مصدر تاني
+  void topic;
+  const tagged: PushMessage = { ...msg, url: withSrc(msg.url, "push"), en: msg.en && { ...msg.en, url: withSrc(msg.en.url, "push") } };
+  const r = await sendToKeys(await listKeys(PREFIX), tagged);
+  await logPush({ title: msg.title, body: msg.body, url: msg.url, sent: r.sent, at: new Date().toISOString() });
+  return r;
+}
+
+/**
+ * بيبعت لاشتراكات معيّنة (أسماء ملفاتها)، وبيمسح اللي انتهت. من غير سجل.
+ * ttl: لو الموبايل مقفول، الإشعار يفضل مستني قد إيه (بالثواني) قبل ما يتلغي
+ */
+export async function sendToKeys(keys: string[], msg: PushMessage, ttl = 60 * 60 * 24): Promise<{ sent: number; removed: number; failed: number }> {
   configure();
-  const keys = await listKeys(PREFIX);
   const { en, ...ar } = msg;
   const payload = JSON.stringify({ ...ar, image: msg.image || DEFAULT_IMAGE, lang: "ar" });
   // المشترك الإنجليزي: النسخة الإنجليزي لو موجودة، وإلا العربي
@@ -130,25 +194,22 @@ export async function broadcast(topic: keyof StoredSub["topics"], msg: PushMessa
     await Promise.all(
       keys.slice(i, i + 50).map(async (key) => {
         const s = await getFresh<StoredSub>(key);
-        // الإشعارات عامة: أي مشترك بيوصله كل جديد (التلاوات، وبداية صلاة الشيخ، وأي تحديث).
-        // topic بيفضل للتسجيل بس، وعشان لو حبينا نرجّع الاختيار بعدين
-        void topic;
+        // الإشعارات عامة: أي مشترك بيوصله كل جديد (التلاوات، وبداية صلاة الشيخ، وأي تحديث)
         if (!s?.subscription) return;
         try {
           // high: بيوصل على طول حتى لو الموبايل في وضع توفير البطارية (Doze)، بدل ما يستنى لحد ما يصحى
-          await webpush.sendNotification(s.subscription, isEnKey(key) ? payloadEn : payload, { TTL: 60 * 60 * 24, urgency: "high" });
+          await webpush.sendNotification(s.subscription, isEnKey(key) ? payloadEn : payload, { TTL: ttl, urgency: "high" });
           sent++;
         } catch (err) {
           const code = (err as { statusCode?: number }).statusCode;
           if (code === 404 || code === 410) {
-            await deleteKey(key);
+            await Promise.all([deleteKey(key), clearTzKeys(hashOfSubKey(key))]);
             removed++;
           } else failed++;
         }
       }),
     );
   }
-  await logPush({ title: msg.title, body: msg.body, url: msg.url, sent, at: new Date().toISOString() });
   return { sent, removed, failed };
 }
 
