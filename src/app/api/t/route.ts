@@ -12,7 +12,7 @@ import { clientCountry, clientIp } from "@/lib/clientInfo";
 export const dynamic = "force-dynamic";
 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|headless|lighthouse|vercel|monitor/i;
-const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search"]);
+const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search", "follow_ig", "follow_wa"]);
 
 async function sha(text: string): Promise<string> {
   const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));

@@ -1026,4 +1026,10 @@ export const EN: Record<string, string> = {
   "سورة يوسف": "Surah Yusuf",
   "سورة ق": "Surah Qaf",
   "الخطب والدروس": "Sermons & lessons",
+  "📲 تابعنا على إنستجرام: @{x}": "📲 Follow us on Instagram: @{x}",
+  "عاجباك المقاطع؟ 🤍": "Enjoying the clips? 🤍",
+  "تابعنا علشان يوصلك كل مقطع جديد للشيخ أول ما ينزل.": "Follow us to get every new clip of the Sheikh as soon as it's out.",
+  "✓ الإشعارات شغّالة": "✓ Notifications on",
+  "🔔 فعّل الإشعارات": "🔔 Turn on notifications",
+  "تابعنا": "Follow us",
 };

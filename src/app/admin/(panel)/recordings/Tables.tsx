@@ -10,6 +10,7 @@ import { btnDanger, Tag, type Tone } from "../../ui";
 import { confirmDelete } from "./confirm";
 import { ClassifyButton, EditButton } from "./Modals";
 import { sectionLabel, sectionOf } from "./sections";
+import { StoryLink } from "../../StoryLink";
 
 export interface EntryRowData {
   id: string;
@@ -211,6 +212,7 @@ function Row({ r, checked, onCheck }: { r: EntryRowData; checked: boolean; onChe
       <td>{entry.hidden ? <Tag tone="grey">مخفي</Tag> : <Tag tone="green">ظاهر</Tag>}</td>
       <td>
         <span className="flex items-center justify-end gap-0.5">
+          {!entry.hidden && <StoryLink path={pageHref} label={r.label} className={iconBtn} />}
           {!entry.hidden && <AddToDaily id={recIdOf(id)} />}
           <EditButton id={id} entry={entry} hasCover={!!r.cover} label={r.label} />
           <RowIcons id={id} hidden={!!entry.hidden} label={r.label} />

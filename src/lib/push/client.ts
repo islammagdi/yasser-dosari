@@ -17,6 +17,15 @@ function keyBytes(base64: string): Uint8Array {
 /** لغة الصفحة: الإشعارات بتوصل بيها */
 const siteLang = () => (document.documentElement.lang === "en" ? "en" : "ar");
 
+/** المنطقة الزمنية بتاعة الجهاز: إشعار الإذاعة بيوصل على ساعته هو (٩ الصبح و٤ العصر و٨ بالليل) */
+const deviceTz = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export async function pushState(): Promise<PushState> {
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   // الآيفون بيدعم الإشعارات بس للموقع المتثبّت على الشاشة الرئيسية
@@ -29,19 +38,20 @@ export async function pushState(): Promise<PushState> {
 }
 
 /**
- * لو الزائر مشترك ولغة الصفحة غير اللغة اللي اتسجل بيها (أو اشترك قبل ما نحفظ اللغة)، بنبلغ السيرفر مرة واحدة،
- * عشان الإشعارات توصله بلغة الموقع اللي بيستخدمه.
+ * لو الزائر مشترك ولغة الصفحة أو المنطقة الزمنية غير اللي اتسجل بيها (أو اشترك قبل ما نحفظهم)، بنبلغ السيرفر مرة واحدة،
+ * عشان الإشعارات توصله بلغة الموقع اللي بيستخدمه، وإشعار الإذاعة على ساعته.
  */
 const LANG_KEY = "yd-push-lang";
+const syncMark = () => `${siteLang()}|${deviceTz() ?? ""}`;
 function syncLang(sub: PushSubscription) {
   try {
     const lang = siteLang();
-    if (localStorage.getItem(LANG_KEY) === lang) return;
-    localStorage.setItem(LANG_KEY, lang);
+    if (localStorage.getItem(LANG_KEY) === syncMark()) return;
+    localStorage.setItem(LANG_KEY, syncMark());
     fetch("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang }),
+      body: JSON.stringify({ subscription: sub.toJSON(), topics: pushTopics(), lang, tz: deviceTz() }),
     }).catch(() => localStorage.removeItem(LANG_KEY));
     // تذكير الورد كمان بيتبعت بلغة الموقع
     const time = wirdReminderTime();
@@ -95,7 +105,7 @@ export async function setPushTopics(topics: PushTopics): Promise<void> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...topics, chosen: true }, lang: siteLang() }),
+    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...topics, chosen: true }, lang: siteLang(), tz: deviceTz() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
 }
@@ -111,12 +121,12 @@ export async function enablePush(): Promise<PushState> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     // chosen: لو اختار الأنواع قبل كده من الإعدادات، السيرفر يفضل يحترم اختياره
-    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...pushTopics(), chosen: hasChosenTopics() }, lang: siteLang() }),
+    body: JSON.stringify({ subscription: sub.toJSON(), topics: { ...pushTopics(), chosen: hasChosenTopics() }, lang: siteLang(), tz: deviceTz() }),
   });
   if (!res.ok) throw new Error("subscribe failed");
   track({ type: "push_subscribe" });
   try {
-    localStorage.setItem(LANG_KEY, siteLang());
+    localStorage.setItem(LANG_KEY, syncMark());
   } catch {
     /* تجاهل */
   }

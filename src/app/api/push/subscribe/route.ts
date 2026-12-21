@@ -5,7 +5,7 @@ import { saveSubscription, validSubscription } from "@/lib/push/server";
 export async function POST(req: Request) {
   const text = await req.text();
   if (text.length > 5000) return NextResponse.json({ error: "too large" }, { status: 413 });
-  let body: { subscription?: unknown; topics?: { recitations?: boolean; imamate?: boolean; ramadan?: boolean; chosen?: boolean }; lang?: unknown };
+  let body: { subscription?: unknown; topics?: { recitations?: boolean; imamate?: boolean; ramadan?: boolean; chosen?: boolean }; lang?: unknown; tz?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
@@ -18,6 +18,6 @@ export async function POST(req: Request) {
     ramadan: body.topics?.ramadan !== false,
     // اختارها بنفسه من الإعدادات؟ (من غيرها السيرفر بيبعتله كل حاجة)
     chosen: body.topics?.chosen === true,
-  }, body.lang === "en" ? "en" : "ar");
+  }, body.lang === "en" ? "en" : "ar", typeof body.tz === "string" ? body.tz : undefined);
   return NextResponse.json({ ok: true });
 }

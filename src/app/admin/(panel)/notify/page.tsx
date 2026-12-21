@@ -54,11 +54,7 @@ export default async function AdminNotifyPage(
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
         <div className="flex flex-col gap-4">
           <NotifyForm recs={recs} total={total} preset={searchParams} />
-          <RadioAutoForm
-            enabled={radio.enabled}
-            every={radio.every}
-            slots={[RADIO_SLOTS.morning, RADIO_SLOTS.afternoon, RADIO_SLOTS.night]}
-          />
+          <RadioAutoForm enabled={radio.enabled} weekly={radio.weekly} slots={RADIO_SLOTS} />
         </div>
         <section className={`${card} flex flex-col gap-2 p-5`}>
           <h2 className="text-lg font-bold">اللي اتبعت قبل كده</h2>

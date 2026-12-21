@@ -9,6 +9,7 @@ import { deleteClip, updateClip, type ActionResult, type ClipInput } from "../..
 import { MetaFields, type Rec } from "./ClipForms";
 import { lockScroll } from "@/lib/scrollLock";
 import { btnPri, btnSec, chip, input, Tag } from "../../ui";
+import { StoryLink } from "../../StoryLink";
 
 export type ClipItem = Clip & { posterUrl?: string; videoUrl?: string; views?: number };
 
@@ -100,6 +101,7 @@ export function ClipsTable({ clips, recordings, tags }: { clips: ClipItem[]; rec
           </svg>
         </a>
       )}
+      {!c.hidden && <StoryLink path={`/clips?c=${encodeURIComponent(c.id)}`} label={c.title} className={iconBtn} />}
       <button type="button" onClick={() => setEditing(c)} className="min-h-9 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-gold/60">
         تعديل
       </button>

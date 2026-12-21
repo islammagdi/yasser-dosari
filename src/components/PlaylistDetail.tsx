@@ -1,5 +1,6 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link, { useRouter } from "@/lib/i18n/nav";
@@ -141,7 +142,7 @@ export function PlaylistDetail({
   // مشاركة القايمة بلينك: على الموبايل قايمة المشاركة بتاعة النظام، وعلى الكمبيوتر بيتنسخ
   const share = async () => {
     const code = await encodeShare({ n: list.name, k: list.id, i: items.map((r) => r.id) });
-    const url = `${window.location.origin}${href(`/playlists/s/${code}`)}`;
+    const url = shareUrl(`${window.location.origin}${href(`/playlists/s/${code}`)}`);
     const text = t("قائمة «{name}» من تلاوات الشيخ ياسر الدوسري", { name: list.name });
     if (navigator.share) {
       try {

@@ -1,5 +1,6 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import { useState } from "react";
 import { usePlayer } from "./PlayerProvider";
@@ -15,7 +16,7 @@ export function ShareBox({ id, title, sub, path }: { id: string; title: string; 
 
   const at = p.current?.id === id && p.currentTime > 5 ? Math.floor(p.currentTime) : 0;
   const useTime = fromTime && at > 0;
-  const url = () => `${window.location.origin}${en ? "/en" : ""}${path}${useTime ? `?t=${at}` : ""}`;
+  const url = () => shareUrl(`${window.location.origin}${en ? "/en" : ""}${path}${useTime ? `?t=${at}` : ""}`);
   const text = useTime ? t("{title}، من الدقيقة {time}", { title, time: formatDuration(at) }) : title;
 
   const copy = async () => {
