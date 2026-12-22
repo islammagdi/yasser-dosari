@@ -1,12 +1,14 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import { useState } from "react";
 import { usePlayer } from "./PlayerProvider";
 import { track } from "@/lib/stats/track";
+import { StoryShare } from "./StoryShare";
 
 /** مشاركة التلاوة: من الموبايل بقايمة المشاركة، أو واتساب، أو نسخ الرابط. ولو بتسمعها، تقدر تشاركها من الدقيقة دي */
-export function ShareBox({ id, title, path }: { id: string; title: string; path: string }) {
+export function ShareBox({ id, title, sub, path }: { id: string; title: string; sub?: string; path: string }) {
   const { t, formatDuration, en } = useL();
   const p = usePlayer();
   const [fromTime, setFromTime] = useState(true);
@@ -14,7 +16,7 @@ export function ShareBox({ id, title, path }: { id: string; title: string; path:
 
   const at = p.current?.id === id && p.currentTime > 5 ? Math.floor(p.currentTime) : 0;
   const useTime = fromTime && at > 0;
-  const url = () => `${window.location.origin}${en ? "/en" : ""}${path}${useTime ? `?t=${at}` : ""}`;
+  const url = () => shareUrl(`${window.location.origin}${en ? "/en" : ""}${path}${useTime ? `?t=${at}` : ""}`);
   const text = useTime ? t("{title}، من الدقيقة {time}", { title, time: formatDuration(at) }) : title;
 
   const copy = async () => {
@@ -69,6 +71,7 @@ export function ShareBox({ id, title, path }: { id: string; title: string; path:
         <button type="button" onClick={copy} className={`${btn} glass-card text-text hover:border-gold/50`} aria-live="polite">
           {copied ? t("تم النسخ ✓") : t("نسخ الرابط")}
         </button>
+        <StoryShare id={id} title={title} sub={sub} url={url} className={`${btn} glass-card text-text hover:border-gold/50 disabled:opacity-60`} />
       </div>
       {at > 0 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 self-start text-[15px] text-muted">

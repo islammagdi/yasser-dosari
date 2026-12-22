@@ -1,0 +1,101 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://www.dosari-quran.com/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/video-sitemap.xml",
+      "destination": "https://www.dosari-quran.com/video-sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://www.dosari-quran.com/robots.txt",
+      "permanent": true
+    },
+    {
+      "source": "/llms.txt",
+      "destination": "https://www.dosari-quran.com/llms.txt",
+      "permanent": true
+    },
+    {
+      "source": "/imamate.ics",
+      "destination": "https://www.dosari-quran.com/imamate.ics",
+      "permanent": true
+    },
+    {
+      "source": "/og.jpg",
+      "destination": "https://www.dosari-quran.com/og.jpg",
+      "permanent": true
+    },
+    {
+      "source": "/icon.png",
+      "destination": "https://www.dosari-quran.com/icon.png",
+      "permanent": true
+    },
+    {
+      "source": "/apple-icon.png",
+      "destination": "https://www.dosari-quran.com/apple-icon.png",
+      "permanent": true
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "destination": "https://www.dosari-quran.com/manifest.webmanifest",
+      "permanent": true
+    },
+    {
+      "source": "/manifest-en.webmanifest",
+      "destination": "https://www.dosari-quran.com/manifest-en.webmanifest",
+      "permanent": true
+    },
+    {
+      "source": "/icons/:path*",
+      "destination": "https://www.dosari-quran.com/icons/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/images/:path*",
+      "destination": "https://www.dosari-quran.com/images/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/data/:path*",
+      "destination": "https://www.dosari-quran.com/data/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://www.dosari-quran.com/api/:path*",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}

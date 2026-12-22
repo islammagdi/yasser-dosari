@@ -7,7 +7,8 @@ import { RamadanClips, type RamadanClip } from "@/components/RamadanClips";
 
 export const revalidate = 600;
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const { t } = pageL(params);
   return pageMeta(params, "/clips/ramadan", {
     title: t("مقاطع رمضان"),
@@ -16,7 +17,8 @@ export function generateMetadata({ params }: { params: LangParams }): Metadata {
 }
 
 /** مقاطع رمضان: المقتطفات اللي اتقصّت من تسجيلات التراويح والتهجد، متجمعة بالليلة */
-export default async function RamadanClipsPage({ params }: { params: LangParams }) {
+export default async function RamadanClipsPage(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   const { t } = pageL(params);
   const [clips, taraweeh] = await Promise.all([loadClips(), listRecordings({ category: "taraweeh" })]);
   const recs = new Map(taraweeh.filter((r) => r.hijriYear && r.night).map((r) => [r.id, r]));

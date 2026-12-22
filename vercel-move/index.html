@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الموقع اتنقل · تلاوات الشيخ ياسر الدوسري</title>
+<meta name="theme-color" content="#0E1A16">
+<link rel="icon" href="https://www.dosari-quran.com/icon.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    background: #0E1A16; color: #F6F1E6; font: 17px/1.8 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; text-align: center; }
+  main { max-width: 26rem; }
+  h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+  p { margin: 0 0 1.25rem; color: #F6F1E6B3; }
+  b { color: #E7CD94; }
+  a.btn, button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 1.75rem;
+    border: 0; border-radius: 999px; background: #D4AF6A; color: #1A1408; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .hide { display: none; }
+  .spin { width: 28px; height: 28px; margin: 0 auto 1rem; border: 3px solid #E7CD9433; border-top-color: #E7CD94; border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <div id="wait">
+    <div class="spin" aria-hidden="true"></div>
+    <p>بننقلك للعنوان الجديد…</p>
+  </div>
+  <div id="box" class="hide">
+    <h1>الموقع اتنقل 🤍</h1>
+    <p>العنوان الجديد: <b>dosari-quran.com</b><br>افتحه ومعاك كل بياناتك (المفضلة والقوايم والختمة والورد)، ولو كنت مثبّت الموقع على الشاشة الرئيسية ثبّته تاني من هناك.</p>
+    <button type="button" id="go">افتح العنوان الجديد</button>
+    <p id="msg" class="hide" style="margin-top:1rem"></p>
+  </div>
+  <noscript><p>الموقع اتنقل: <a class="btn" href="https://www.dosari-quran.com/">افتح www.dosari-quran.com</a></p></noscript>
+</main>
+<script>
+/*
+ * الرابط القديم بقى صفحة ثابتة (من غير سيرفر، فمبتصرفش من حصة Vercel).
+ * نفس اللي كان بيعمله src/lib/domainMove.ts (moveOut) بالظبط:
+ * بنجمّع بيانات الزائر (مفاتيح yd-) ونضغطها ونحوّله على نفس الصفحة في الدومين الجديد، والبيانات بعد #yd-move=
+ * والدومين الجديد (moveIn) بيقراها ويكتبها عنده. أي تعديل في الصيغة لازم يتعمل في الملفين.
+ */
+(function () {
+  var TARGET = "https://www.dosari-quran.com";
+  var HASH = "#yd-move=";
+  var MOVED_KEY = "yd-moved-out";
+  var OFFLINE_PENDING_KEY = "yd-move-offline";
+  var OLD_PUSH_KEY = "yd-move-push";
+  var WAS_INSTALLED_KEY = "yd-move-installed";
+  var SKIP = { "yd-moved-out": 1, "yd-offline-v1": 1, "yd-push-banner-dismissed": 1, "yd-install-dismissed": 1 };
+
+  var here = location.pathname + location.search;
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function $(id) { return document.getElementById(id); }
+  function standalone() {
+    return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  }
+  function b64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  // نفس toCode في src/lib/transfer.ts: "YD1:" مضغوط gzip، أو "YD0:" لو المتصفح مبيدعمش الضغط
+  async function toCode(backup) {
+    var raw = new TextEncoder().encode(JSON.stringify(backup));
+    if (typeof CompressionStream === "undefined") return "YD0:" + b64(raw);
+    var out = new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("gzip")));
+    return "YD1:" + b64(new Uint8Array(await out.arrayBuffer()));
+  }
+
+  async function moveOut() {
+    if (!navigator.onLine) return false;
+    // اتنقل قبل كده: تحويل بس، من غير بيانات (عشان مانكتبش نسخة قديمة فوق الجديدة)
+    if (read(MOVED_KEY)) { location.replace(TARGET + here); return true; }
+
+    var data = {}, n = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf("yd-") === 0 && !SKIP[k]) { data[k] = localStorage.getItem(k) || ""; n++; }
+      }
+    } catch (e) { /* التخزين مقفول: نحوّل من غير بيانات */ }
+
+    var offline = read("yd-offline-v1");
+    if (offline && offline !== "[]") { data[OFFLINE_PENDING_KEY] = offline; n++; }
+    try {
+      var reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      var sub = reg && reg.pushManager && (await reg.pushManager.getSubscription());
+      if (sub) { data[OLD_PUSH_KEY] = sub.endpoint; n++; }
+    } catch (e) { /* تجاهل */ }
+    if (standalone()) { data[WAS_INSTALLED_KEY] = "1"; n++; }
+
+    var code = "";
+    if (n) {
+      try { code = await toCode({ v: 1, at: new Date().toISOString(), data: data }); } catch (e) { code = ""; }
+    }
+    try { localStorage.setItem(MOVED_KEY, new Date().toISOString()); } catch (e) { /* تجاهل */ }
+    location.replace(TARGET + here + (code ? HASH + code : ""));
+    return true;
+  }
+
+  function showBox(msg) {
+    $("wait").className = "hide";
+    $("box").className = "";
+    if (msg) { $("msg").textContent = msg; $("msg").className = ""; }
+  }
+
+  $("go").onclick = async function () {
+    $("go").disabled = true;
+    if (!(await moveOut())) { $("go").disabled = false; showBox("محتاج إنترنت عشان تنتقل. جرّب تاني لما النت يرجع."); }
+  };
+
+  // التطبيق المثبّت من الرابط القديم: نعرّفه الأول بدل ما نفتح المتصفح فجأة
+  if (standalone()) { showBox(); return; }
+  moveOut().then(function (ok) { if (!ok) showBox("محتاج إنترنت عشان تنتقل. جرّب تاني لما النت يرجع."); }, function () { showBox(); });
+})();
+</script>
+</body>
+</html>

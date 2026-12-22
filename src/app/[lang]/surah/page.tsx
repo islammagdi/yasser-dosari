@@ -6,7 +6,8 @@ import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 
 export const revalidate = 21600;
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/surah", {
     title: "السور",
     description: "تلاوات الشيخ ياسر الدوسري مرتبة بالسور: التلاوة الكاملة من المصحف، وكل ما قرأه من السورة في صلوات المسجد الحرام.",
@@ -14,7 +15,8 @@ export function generateMetadata({ params }: { params: LangParams }): Metadata {
 }
 
 /** فهرس السور: كل سورة وعدد التلاوات اللي فيها */
-export default async function SurahIndexPage({ params }: { params: LangParams }) {
+export default async function SurahIndexPage(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   const { t, toArabicDigits, surahName, recitationsLabel } = pageL(params);
   const index = await surahIndex();
 

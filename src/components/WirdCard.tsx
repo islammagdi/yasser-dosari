@@ -1,5 +1,6 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import type { L } from "@/lib/i18n";
 import { useEffect, useState } from "react";
@@ -504,7 +505,7 @@ async function shareKhatma(n: number, { t, toArabicDigits, en }: L) {
   const text = en
     ? `Alhamdulillah, I completed listening to the whole Quran${ordinal} in the voice of Sheikh Yasser Al-Dosari`
     : `الحمد لله، أتممت ختم القرآن الكريم ${ordinal ? `للمرة ${ordinal}` : `${toArabicDigits(n)} مرة`} استماعًا بصوت الشيخ ياسر الدوسري`;
-  const url = `${window.location.origin}${en ? "/en" : ""}`;
+  const url = shareUrl(`${window.location.origin}${en ? "/en" : ""}`);
   if (navigator.share) {
     try {
       await navigator.share({ text, url });

@@ -1,3 +1,4 @@
+import { PlayLatest } from "@/components/PlayLatest";
 import type { Metadata } from "next";
 import { recordings } from "@/lib/api";
 import { NIGHT_PART_LABELS, makkahToday, nextSlot } from "@/lib/imamate";
@@ -15,7 +16,8 @@ const LATEST = 4;
 
 export const revalidate = 3600;
 
-export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const l = pageL(params);
   // الكلمات اللي الناس بتدوّر بيها (Search Console): "yasser al dosari schedule" و"makkah schedule"
   const title = l.t("جدول إمامة الشيخ ياسر الدوسري اليوم | الحرم المكي");
@@ -51,7 +53,8 @@ function groupByDay(slots: ImamateSlot[]): [string, ImamateSlot[]][] {
   return Array.from(days.entries());
 }
 
-export default async function ImamatePage({ params }: { params: LangParams }) {
+export default async function ImamatePage(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   const l = pageL(params);
   const { t, hijriDayLabel, imamatePrayer } = l;
   const [slots, fard] = await Promise.all([recordings.imamate(), recordings.list({ category: "fard" })]);
@@ -78,33 +81,12 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
             
             {t("مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام حسب الجدول الأسبوعي المعلن. الأوقات المذكورة هي وقت الأذان بتوقيت مكة المكرمة، وتُقام الصلاة بعده بدقائق.")}
           </p>
+          {latest[0] && <PlayLatest recording={latest[0]} />}
         </header>
 
-        {/* التنبيه والتقويم جنب بعض على الشاشة الكبيرة (ولو التنبيه مش مدعوم، التقويم بياخد العرض كله) */}
-        <div className="grid gap-4 lg:grid-cols-2 [&>*:only-child]:lg:col-span-2">
+        {/* أهم حاجة في الصفحة: التنبيه أول ما الصلاة تبدأ، بعرض الصفحة كلها فوق الجدول */}
         <ImamateAlerts />
 
-        <section aria-labelledby="subscribe-title" className="glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-col gap-1">
-            <h2 id="subscribe-title" className="font-display text-2xl font-bold text-gold-soft">
-              
-              {t("اشترك في التقويم")}
-            </h2>
-            <p className="leading-7 text-muted">
-              
-              {t("اشترك مرة واحدة، وكل موعد جديد يُعلَن ينزل في تقويم جوالك تلقائيًا، مع تنبيه قبل الصلاة بنصف ساعة.")}
-            </p>
-          </div>
-          <CalendarButtons google={google} webcal={webcal} feed={feed} />
-          <p className="text-sm leading-6 text-muted">
-            
-            {t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}{" "}
-            <span dir="ltr" className="select-all break-all font-mono text-[13px] text-text">
-              {feed}
-            </span>
-          </p>
-        </section>
-        </div>
 
         <section aria-labelledby="schedule-title" className="flex flex-col gap-4">
           <h2 id="schedule-title" className="px-1 font-display text-2xl font-bold text-gold-soft">
@@ -157,6 +139,27 @@ export default async function ImamatePage({ params }: { params: LangParams }) {
               })}
             </ul>
           )}
+        </section>
+
+        <section aria-labelledby="subscribe-title" className="glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 id="subscribe-title" className="font-display text-2xl font-bold text-gold-soft">
+              
+              {t("اشترك في التقويم")}
+            </h2>
+            <p className="leading-7 text-muted">
+              
+              {t("اشترك مرة واحدة، وكل موعد جديد يُعلَن ينزل في تقويم جوالك تلقائيًا، مع تنبيه قبل الصلاة بنصف ساعة.")}
+            </p>
+          </div>
+          <CalendarButtons google={google} webcal={webcal} feed={feed} />
+          <p className="text-sm leading-6 text-muted">
+            
+            {t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}{" "}
+            <span dir="ltr" className="select-all break-all font-mono text-[13px] text-text">
+              {feed}
+            </span>
+          </p>
         </section>
 
         {latest.length > 0 && (

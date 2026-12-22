@@ -1,5 +1,6 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
@@ -28,7 +29,7 @@ export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; 
   const playingNow = current?.id === r.id && isPlaying;
 
   const share = async () => {
-    const url = `${window.location.origin}${en ? "/en" : ""}${href}`;
+    const url = shareUrl(`${window.location.origin}${en ? "/en" : ""}${href}`);
     const text = t("تلاوة اليوم بصوت الشيخ ياسر الدوسري: {title}", { title });
     if (navigator.share) {
       try {

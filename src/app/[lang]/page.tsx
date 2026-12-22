@@ -2,6 +2,7 @@ import { FridayCard } from "@/components/FridayCard";
 import { loadDaily } from "@/lib/admin/daily";
 import { WirdCard } from "@/components/WirdCard";
 import { FridayKahf } from "@/components/FridayKahf";
+import { WeeklyTop } from "@/components/WeeklyTop";
 import { Hero } from "@/components/Hero";
 import { TodayStrip } from "@/components/TodayStrip";
 import { ClipOfDay } from "@/components/ClipOfDay";
@@ -25,7 +26,8 @@ import type { Metadata } from "next";
 import { langOf, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { makeL } from "@/lib/i18n";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const { t } = makeL(langOf(params));
   // عنوان الرئيسية كامل (من غير «| الشيخ ياسر الدوسري» اللي بيتضاف لباقي الصفحات): ده اللي بيظهر في نتايج جوجل
   // «موقع» في العنوان: الناس بتدوّر «موقع ياسر الدوسري»، و«بدون إعلانات» بيفرّقه عن يوتيوب في النتايج
@@ -165,6 +167,8 @@ export default async function HomePage() {
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />
       <FridayCard slots={imamate} />
+      {/* يوم الخميس بس: الأكثر استماعًا في آخر أسبوع */}
+      <WeeklyTop />
       <HomePlaylists />
       <ClipOfDay clips={clipCards} />
       <WirdCard items={wirdItems} dismissible />

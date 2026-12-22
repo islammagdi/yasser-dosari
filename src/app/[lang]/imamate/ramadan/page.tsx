@@ -10,7 +10,8 @@ import { RamadanSchedule, type ScheduleRow } from "@/components/RamadanSchedule"
 // الحالة (عدّى، الليلة، جاي) بتتحسب في المتصفح، فساعة كفاية
 export const revalidate = 3600;
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   const { t, toArabicDigits } = pageL(params);
   const h = hijriOf(new Date());
   const year = toArabicDigits(h.m > 9 ? h.y + 1 : h.y);

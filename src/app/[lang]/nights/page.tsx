@@ -8,7 +8,8 @@ import { pageL, type LangParams } from "@/lib/i18n/server";
 export const dynamic = "force-dynamic";
 
 /** «الليالي» بتفتح على آخر ليلة نزلت، أو الليلة اللي شغالة دلوقتي */
-export default async function NightsIndex({ params }: { params: LangParams }) {
+export default async function NightsIndex(props: { params: Promise<LangParams> }) {
+  const params = await props.params;
   const [schedule, taraweeh] = await Promise.all([ramadanNights(), listRecordings({ category: "taraweeh" })]);
   const ref = latestNight(schedule, taraweeh, new Date());
   const l = pageL(params);

@@ -51,6 +51,23 @@ export async function putJson(key: string, data: unknown): Promise<void> {
   if (!res.ok) throw new Error(`R2 PUT ${key}: ${res.status} ${await res.text()}`);
 }
 
+/** قراءة ملف كـ bytes من غير cache (صور المشاركة المحفوظة). null لو مش موجود */
+export async function getBytes(key: string): Promise<ArrayBuffer | null> {
+  if (!r2Enabled()) return null;
+  const res = await r2().fetch(url(key), { method: "GET", cache: "no-store" } as RequestInit);
+  if (!res.ok) return null;
+  return res.arrayBuffer();
+}
+
+/** حفظ ملف bytes (صورة مثلًا) */
+export async function putBytes(key: string, data: ArrayBuffer, contentType: string): Promise<void> {
+  if (!r2Enabled()) return;
+  const body = new Uint8Array(data);
+  const signed = await r2().sign(url(key), { method: "PUT", headers: { "Content-Type": contentType }, body });
+  const res = await fetch(signed.url, { method: "PUT", headers: signed.headers, body, cache: "no-store" });
+  if (!res.ok) throw new Error(`R2 PUT ${key}: ${res.status} ${await res.text()}`);
+}
+
 /** حذف ملف (بيتجاهل لو مش موجود) */
 export async function deleteKey(key: string): Promise<void> {
   if (!r2Enabled()) return;

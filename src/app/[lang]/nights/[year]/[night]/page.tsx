@@ -14,7 +14,7 @@ import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { expandRamadan } from "@/lib/imamate";
 
 interface Props {
-  params: { year: string; night: string } & LangParams;
+  params: Promise<{ year: string; night: string } & LangParams>;
 }
 
 /** الصفحة بتتخزن ١٠ دقايق: حالة «بينزل دلوقتي» بتتحسب في المتصفح، فالكاش مش بيأثر عليها */
@@ -48,7 +48,8 @@ const load = cache(async (y: string, n: string) => {
   return { year, night, schedule, taraweeh, yearNights, items: nightItems(schedule, recs, ref, times), recs };
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const data = await load(params.year, params.night);
   if (!data) return {};
   const { t, toArabicDigits, surahTitle, comma } = pageL(params);
@@ -67,7 +68,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { ...meta, title: { absolute: title } };
 }
 
-export default async function NightPage({ params }: Props) {
+export default async function NightPage(props: Props) {
+  const params = await props.params;
   const data = await load(params.year, params.night);
   if (!data) notFound();
   const { year, night, schedule, taraweeh, yearNights, items, recs } = data;

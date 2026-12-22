@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { track } from "@/lib/stats/track";
 import { useL } from "@/lib/i18n/client";
 import { usePathname } from "@/lib/i18n/nav";
 import { canSaveOffline, saveOffline } from "@/lib/offline";
@@ -34,6 +35,28 @@ export function DomainMove() {
   const [wasInstalled, setWasInstalled] = useState(false);
   const [busy, setBusy] = useState<"" | "push" | "offline" | "move">("");
   const [msg, setMsg] = useState("");
+  // تثبيت الموقع تاني (للي كان مثبّته من الرابط القديم): كروم وأندرويد بيدّونا زرار، وآيفون بنشرح الخطوات
+  const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
+  const [ios, setIos] = useState(false);
+
+  useEffect(() => {
+    setIos(isIOS());
+    const onPrompt = (e: Event) => setInstallEvent(e as InstallEvent);
+    const onInstalled = () => {
+      setWasInstalled(false);
+      try {
+        localStorage.removeItem(WAS_INSTALLED_KEY);
+      } catch {
+        /* تجاهل */
+      }
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     if (pathname.startsWith("/admin")) return;
@@ -154,12 +177,40 @@ export function DomainMove() {
               </Btn>
             </Row>
           )}
-          {wasInstalled && <Row text={t("الموقع كان متثبّت على شاشتك. ثبّته تاني من هنا، وامسح الأيقونة القديمة.")} />}
+          {wasInstalled && (
+            <Row text={t("الموقع اتنقل لعنوان جديد. ثبّت التطبيق من هنا علشان يفضل شغال معاك، وامسح الأيقونة القديمة.")}>
+              {installEvent ? (
+                <Btn
+                  disabled={!!busy}
+                  onClick={async () => {
+                    await installEvent.prompt();
+                    const { outcome } = await installEvent.userChoice;
+                    if (outcome === "accepted") track({ type: "install" });
+                    setInstallEvent(null);
+                  }}
+                >
+                  {t("ثبّت التطبيق")}
+                </Btn>
+              ) : (
+                ios && <p className="basis-full text-muted">{t("من سفاري: اضغط زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».")}</p>
+              )}
+            </Row>
+          )}
         </div>
       )}
       {msg && <p className="basis-full text-muted">{msg}</p>}
     </Box>
   );
+}
+
+interface InstallEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+function isIOS() {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }
 
 function Box({ label, onClose, children }: { label: string; onClose?: () => void; children: React.ReactNode }) {

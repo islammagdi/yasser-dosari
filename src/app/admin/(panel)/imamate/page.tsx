@@ -15,7 +15,8 @@ const time12 = (t?: string) => {
   return ` · ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "ص" : "م"} بتوقيت مكة`;
 };
 
-export default async function AdminImamatePage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function AdminImamatePage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const tab = searchParams.tab === "fridays" ? "fridays" : "weeks";
   const today = makkahToday(new Date());
   const [doc, slots] = await Promise.all([loadImamateDoc(), recordings.imamate().catch(() => [])]);

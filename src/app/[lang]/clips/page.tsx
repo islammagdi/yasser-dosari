@@ -11,9 +11,16 @@ const DEFAULT_DESC = "مقاطع قصيرة من تلاوات الشيخ ياس�
  * لما حد يشارك رابط مقطع (/clips?c=...)، المعاينة في واتساب وغيره بتظهر صورة المقطع وعنوانه
  * بدل صورة الموقع العادية.
  */
-export async function generateMetadata({ params, searchParams }: { params: LangParams; searchParams: { c?: string; tag?: string; ramadan?: string } }): Promise<Metadata> {
+export async function generateMetadata(
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
+): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const clip = searchParams.c ? (await loadClips()).find((c) => c.id === searchParams.c) : undefined;
-  if (!clip) return pageMeta(params, "/clips", { title: "مقتطفات", description: DEFAULT_DESC });
+  if (!clip) {
+    const { t } = pageL(params);
+    return { ...pageMeta(params, "/clips", { description: DEFAULT_DESC }), title: { absolute: t("مقاطع قصيرة للشيخ ياسر الدوسري | مقتطفات من صلوات الحرم") } };
+  }
   const { t } = pageL(params);
   const poster = clipFileUrl(clip.posterKey);
   const video = clipFileUrl(clip.videoKey);
@@ -37,7 +44,11 @@ export async function generateMetadata({ params, searchParams }: { params: LangP
 // مع كل زيارة: المقاطع الجديدة بتظهر علطول
 export const dynamic = "force-dynamic";
 
-export default async function ClipsPage({ params, searchParams }: { params: LangParams; searchParams: { c?: string; tag?: string; ramadan?: string } }) {
+export default async function ClipsPage(
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const l = pageL(params);
   const visible = await loadClips();
   // ?tag=…: الضغط على تصنيف المقطع بيعرض المقاطع اللي ليها نفس التصنيف بس.

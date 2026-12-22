@@ -3,7 +3,8 @@ import { pageMeta, type LangParams } from "@/lib/i18n/server";
 import { QuranIndex } from "@/components/QuranIndex";
 import { surahIndex } from "@/lib/api/quranText";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
   return pageMeta(params, "/quran", { title: "القرآن الكريم", description: "اقرأ القرآن الكريم بالرسم العثماني، سورة سورة." });
 }
 

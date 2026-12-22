@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { cookies, headers } from "next/headers";
+import { cookies, headers, type UnsafeUnwrappedHeaders } from "next/headers";
+import { clientIp } from "@/lib/clientInfo";
 import { deleteKey, getFresh, putJson } from "./r2";
 import { ADMIN_COOKIE, readToken } from "./session";
 
@@ -7,7 +8,7 @@ export { ADMIN_COOKIE } from "./session";
 
 /** الدخول للوحة: الكوكي سليم ولسه ما انتهاش (ساعة من غير نشاط، أو ١٢ ساعة من الدخول) */
 export async function isAdmin(): Promise<boolean> {
-  return !!(await readToken(cookies().get(ADMIN_COOKIE)?.value));
+  return !!(await readToken((await cookies()).get(ADMIN_COOKIE)?.value));
 }
 
 export async function assertAdmin() {
@@ -35,7 +36,7 @@ interface Attempts {
 }
 
 function lockKey(): string {
-  const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || headers().get("x-real-ip") || "unknown";
+  const ip = clientIp((headers() as unknown as UnsafeUnwrappedHeaders), "unknown");
   return `admin/locks/${createHash("sha256").update(ip).digest("hex").slice(0, 32)}.json`;
 }
 

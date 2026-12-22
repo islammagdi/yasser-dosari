@@ -1,5 +1,6 @@
 "use client";
 
+import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export function usePlayerActions(r: Recording | null) {
 
   const share = async () => {
     if (!r) return;
-    const url = `${window.location.origin}${en ? "/en" : ""}/${r.category}/${r.id}`;
+    const url = shareUrl(`${window.location.origin}${en ? "/en" : ""}/${r.category}/${r.id}`);
     const title = recTitle(r);
     try {
       if (navigator.share) await navigator.share({ title, url });

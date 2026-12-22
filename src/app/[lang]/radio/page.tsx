@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { pageMeta, type LangParams } from "@/lib/i18n/server";
+import { pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { RadioView } from "@/components/RadioView";
 import { recordings } from "@/lib/api";
 import type { Category, Recording } from "@/types";
 
 const DESC = "إذاعة الشيخ ياسر الدوسري: تلاوات مختارة عشوائيًا تشتغل ورا بعض من غير توقف.";
 
-export function generateMetadata({ params }: { params: LangParams }): Metadata {
-  return pageMeta(params, "/radio", { title: "الإذاعة", description: DESC });
+export async function generateMetadata(props: { params: Promise<LangParams> }): Promise<Metadata> {
+  const params = await props.params;
+  // العنوان كامل: الناس بتدوّر «إذاعة ياسر الدوسري»، و«بدون إعلانات» بيفرّقها عن يوتيوب في النتايج
+  const { t } = pageL(params);
+  return { ...pageMeta(params, "/radio", { description: DESC }), title: { absolute: t("إذاعة الشيخ ياسر الدوسري | تلاوات متواصلة بدون إعلانات") } };
 }
 
 // نفس تحديث باقي الصفحات: التلاوات الجديدة بتدخل الإذاعة تلقائيًا

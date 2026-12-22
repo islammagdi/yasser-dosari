@@ -42,3 +42,26 @@ export const SOURCE_CHANNEL = {
 
 /** التسجيل جاي من القناة دي؟ (فيديوهاتها كلها IDs بتبدأ بـ yt-، ما عدا نسخة فيديو المصحف) */
 export const isFromChannel = (id: string) => id.startsWith("yt-") && !id.startsWith("yt-mushaf-");
+/** حساب الموقع على إنستجرام: بيظهر في الفوتر وصفحة التواصل وصور الستوري والريلز */
+export const INSTAGRAM = { handle: "tilawat.dosari", url: "https://www.instagram.com/tilawat.dosari/" };
+
+/** قناة الموقع على واتساب */
+export const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbEbxgR5Ui2Uu79Bf22T";
+
+/** رقم واتساب للتواصل المباشر (بصيغة دولية من غير +) */
+export const WHATSAPP_NUMBER = "201140187813";
+export const whatsappChat = `https://wa.me/${WHATSAPP_NUMBER}`;
+
+/**
+ * الروابط اللي الزائر بيشاركها من الموقع بتتعلّم ?src=share، عشان الإحصائيات تعرف قد إيه المشاركة بتجيب ناس جداد
+ * (من غيرها بتتحسب «مباشر»). الإحصائيات بتشيل المصدر من الرابط أول ما يتسجّل، فاللي يعيد المشاركة بيبعت رابط نضيف.
+ */
+export function shareUrl(url: string, src = "share"): string {
+  try {
+    const u = new URL(url);
+    if (!u.searchParams.has("src")) u.searchParams.set("src", src);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}

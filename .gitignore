@@ -6,6 +6,10 @@ next-env.d.ts
 *.tsbuildinfo
 links.txt
 links-done.txt
-
-# ملفات الباتش اللي بنطبقها من الترمينال
 *.patch
+
+# Cloudflare (OpenNext / Wrangler)
+.open-next
+.wrangler
+.dev.vars*
+!.dev.vars.example
