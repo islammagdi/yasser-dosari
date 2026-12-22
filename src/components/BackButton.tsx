@@ -60,8 +60,9 @@ export function BackButton() {
 
   if (!eligible || depth === 0) return null;
 
+  // أقل من ١٢٨٠px الموقع بشكل الموبايل، وفيه رجوع لوحده (MobileBack ورجوع الصفحات نفسها)
   return (
-    <div className="mb-4 flex">
+    <div className="mb-4 flex max-xl:hidden">
       <button
         type="button"
         onClick={() => router.back()}

@@ -15,6 +15,7 @@ import { DomainMove } from "@/components/DomainMove";
 import { MediaGuard } from "@/components/MediaGuard";
 import { Analytics } from "@/components/Analytics";
 import { BackButton } from "@/components/BackButton";
+import { MobileBack } from "@/components/MobileBack";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf, makeL, type Lang } from "@/lib/i18n";
 import { fontVars } from "@/lib/fonts";
@@ -53,6 +54,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             </div>
             <main id="main" className="mx-auto w-full max-w-page px-4 pb-[calc(8rem+var(--tabbar))] pt-6 sm:px-6 sm:pt-10">
               <BackButton />
+              <MobileBack />
               <MediaGuard />
               <DomainMove />
               <OfflineBar />
