@@ -7,6 +7,7 @@ import type { Recording } from "@/types";
 import { usePlayer } from "../PlayerProvider";
 import { useLongPress, useRecordingMenu } from "../RecordingMenu";
 import { YearNav } from "./YearNav";
+import { EmptyState } from "@/components/EmptyState";
 
 /**
  * التراويح على الموبايل: سنة سنة، وليالي الشيخ بس (من غير خانات فاضية للي مأمّهاش).
@@ -63,7 +64,7 @@ export function TaraweehBrowser({ items, years }: { items: Recording[]; years: n
       <YearNav years={years} year={year} onYear={setYear} title={yLabel} sub={sub} />
 
       {yearItems && count === 0 && (
-        <p className="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-muted">{t("لا توجد تسجيلات هنا بعد.")}</p>
+        <EmptyState icon="recordings" title={t("لسه مفيش تسجيلات هنا")} body={t("أول ما تتضاف هتلاقيها هنا، ولو مفعّل الإشعارات هتوصلك على طول.")} />
       )}
 
       {first.length > 0 && (

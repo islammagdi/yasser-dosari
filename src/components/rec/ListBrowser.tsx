@@ -9,6 +9,7 @@ import { usePlayer } from "../PlayerProvider";
 import { useLongPress, useRecordingMenu } from "../RecordingMenu";
 import { RecordingCover } from "../RecordingCover";
 import { PauseIcon, PlayIcon } from "../icons";
+import { EmptyState } from "@/components/EmptyState";
 
 const NEW_DAYS = 14;
 
@@ -115,7 +116,7 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
         </button>
       )}
 
-      {list.length === 0 && <p className="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-muted">{t("لا توجد تسجيلات هنا بعد.")}</p>}
+      {list.length === 0 && <EmptyState icon="recordings" title={t("لسه مفيش تسجيلات هنا")} body={t("أول ما تتضاف هتلاقيها هنا، ولو مفعّل الإشعارات هتوصلك على طول.")} />}
 
       {menu.node}
       <ul className="flex flex-col">

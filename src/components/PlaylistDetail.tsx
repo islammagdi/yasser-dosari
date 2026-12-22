@@ -18,6 +18,7 @@ import { usePlayer } from "./PlayerProvider";
 import { PlaylistCover } from "./PlaylistCover";
 import { RecordingCover } from "./RecordingCover";
 import { EqualizerIcon, HeartIcon, PauseIcon, PlayIcon, SearchIcon } from "./icons";
+import { EmptyState } from "@/components/EmptyState";
 
 const NO_ITEMS: Recording[] = [];
 
@@ -358,22 +359,24 @@ export function PlaylistDetail({
 
           {items.length === 0 ? (
             shared ? (
-              <p className="rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center leading-8 text-muted">
-                {t("التلاوات في هذا الرابط غير متاحة الآن.")}
-              </p>
+              <EmptyState icon="list" title={t("التلاوات في الرابط ده مش متاحة دلوقتي")} body={t("ممكن تكون اتشالت من الموقع. جرّب تفتح الرابط تاني بعدين.")} />
             ) : isFav ? (
-              <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center">
-                <HeartIcon className="h-9 w-9 text-[#E5636B]" />
-                <p className="text-lg font-semibold">{t("لم تُضف أي تلاوة إلى المفضلة بعد")}</p>
-                <p className="max-w-md leading-7 text-muted">{t("اضغط على القلب في أي تلاوة أو في المشغّل، وستجدها هنا.")}</p>
-              </div>
+              <EmptyState
+                icon="heart"
+                title={t("لسه مضفتش حاجة للمفضلة")}
+                body={t("دوس على القلب في أي تلاوة أو في المشغّل، وهتلاقيها هنا.")}
+                action={{ href: "/", label: t("تصفّح التلاوات") }}
+              />
             ) : (
-              <p className="rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center leading-8 text-muted">
-                {t("القائمة فارغة. افتح أي تلاوة واضغط زر «إضافة إلى قائمة».")}
-              </p>
+              <EmptyState
+                icon="list"
+                title={t("القايمة دي لسه فاضية")}
+                body={t("افتح أي تلاوة ودوس «إضافة إلى قائمة»، أو من قايمة ⋮ جنب أي تلاوة.")}
+                action={{ href: "/", label: t("تصفّح التلاوات") }}
+              />
             )
           ) : visible.length === 0 ? (
-            <p className="px-2 py-8 text-center text-muted">{t("لا توجد نتائج.")}</p>
+            <EmptyState compact icon="search" title={t("مفيش نتايج في القايمة دي")} body={t("جرّب كلمة تانية أو نوع تاني.")} />
           ) : (
             <ol className={`flex flex-col gap-1 ${drag.state ? "select-none" : ""}`}>
               {visible.map(({ r, i }, n) => {

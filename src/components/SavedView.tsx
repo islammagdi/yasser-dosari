@@ -7,6 +7,7 @@ import { formatSize, removeOffline, useOffline } from "@/lib/offline";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { PauseIcon, PlayIcon } from "./icons";
+import { EmptyState } from "@/components/EmptyState";
 
 /** صفحة المحفوظات: التلاوات اللي على الجهاز، ومساحتها، وتشغيلها من غير نت */
 export function SavedView() {
@@ -67,10 +68,12 @@ export function SavedView() {
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center leading-8 text-muted">
-          
-          {t("لا توجد تلاوات محفوظة بعد.")}
-        </p>
+        <EmptyState
+          icon="download"
+          title={t("لسه مفيش تلاوات محفوظة")}
+          body={t("دوس «من غير نت» في أي تلاوة، وتقدر تسمعها بعد كده في أي مكان حتى من غير إنترنت.")}
+          action={{ href: "/", label: t("تصفّح التلاوات") }}
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map(({ rec, size }, i) => {

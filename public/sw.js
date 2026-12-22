@@ -126,9 +126,27 @@ async function page(req) {
       (await cache.match(req, { ignoreSearch: true })) ||
       (await cache.match(new URL(req.url).pathname.startsWith("/en") ? "/en/saved" : "/saved")) ||
       (await cache.match("/saved")) ||
-      new Response("<h1 dir='rtl'>لا يوجد اتصال بالإنترنت</h1><h1 dir='ltr'>No internet connection</h1>", { headers: { "Content-Type": "text/html; charset=utf-8" } })
+      new Response(offlinePage(new URL(req.url).pathname.startsWith("/en")), { headers: { "Content-Type": "text/html; charset=utf-8" } })
     );
   }
+}
+
+// آخر حل لو الصفحة ولا «المحفوظ» مش في الكاش: صفحة بشكل الموقع، بتحاول تاني لوحدها أول ما النت يرجع
+function offlinePage(en) {
+  const tx = en
+    ? { dir: "ltr", lang: "en", title: "No internet connection", body: "This page isn't saved on your device. It will open by itself as soon as you're back online.", retry: "Try again", saved: "Saved recitations", savedHref: "/en/saved" }
+    : { dir: "rtl", lang: "ar", title: "مفيش إنترنت", body: "الصفحة دي مش محفوظة على جهازك. هتفتح لوحدها أول ما النت يرجع.", retry: "حاول تاني", saved: "التلاوات المحفوظة", savedHref: "/saved" };
+  return `<!doctype html><html lang="${tx.lang}" dir="${tx.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${tx.title}</title>
+<style>:root{color-scheme:light dark;--bg:#F6F1E6;--fg:#14201B;--mu:#14201B99;--gold:#A9822F;--btn:#CDAA62;--ink:#1A1408}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1A16;--fg:#F4EEE1;--mu:#F4EEE1A6;--gold:#E7CD94}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--fg);font:16px/1.8 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;text-align:center}
+main{max-width:22rem}.ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}
+h1{margin:0 0 6px;font-size:20px}p{margin:0 0 20px;color:var(--mu);font-size:14px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}a,button{min-height:44px;padding:0 20px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+button{border:0;background:var(--btn);color:var(--ink)}a{border:1px solid color-mix(in srgb,var(--fg) 20%,transparent);color:var(--fg)}</style></head>
+<body><main><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 4.2-2.7M9.6 5.1A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3.3-2.1M13.4 9.3A10 10 0 0 1 19 12M8.5 15.5a5 5 0 0 1 7 0M3 3l18 18"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg></div>
+<h1>${tx.title}</h1><p>${tx.body}</p><div class="row"><button onclick="location.reload()">${tx.retry}</button><a href="${tx.savedHref}">${tx.saved}</a></div></main>
+<script>addEventListener("online",function(){location.reload()})</script></body></html>`;
 }
 
 async function cacheFirst(req) {

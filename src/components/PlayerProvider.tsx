@@ -960,7 +960,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           if (current?.audioUrl) {
             setIsLoading(false);
             setIsPlaying(false);
-            setError(t("تعذّر تحميل التسجيل. تحقّق من الاتصال وحاول مرة أخرى."));
+            // من غير نت: التلاوة هتكمّل لوحدها أول ما النت يرجع (onOnline فوق)
+            setError(
+              navigator.onLine
+                ? t("تعذّر تحميل التسجيل. تحقّق من الاتصال وحاول مرة أخرى.")
+                : t("مفيش إنترنت، والتلاوة دي مش محفوظة على جهازك. هتكمّل لوحدها أول ما النت يرجع."),
+            );
           }
         }}
       />

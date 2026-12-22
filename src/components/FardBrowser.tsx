@@ -8,6 +8,7 @@ import type { Prayer, Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
 import { useLongPress, useRecordingMenu } from "./RecordingMenu";
 import { PauseIcon, PlayIcon, PrayerIcon } from "./icons";
+import { EmptyState } from "@/components/EmptyState";
 
 /**
  * الفروض على الموبايل (تاب التلاوات): شهر واحد في المرة.
@@ -118,7 +119,7 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
       </div>
 
       {yearItems && shown.length === 0 && (
-        <p className="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-muted">{t("لا توجد تسجيلات هنا بعد.")}</p>
+        <EmptyState icon="recordings" title={t("مفيش تسجيلات في الشهر ده")} body={t("قلّب بالأسهم للشهر اللي قبله أو اللي بعده.")} />
       )}
 
       {shown.map((run, ri) => {

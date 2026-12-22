@@ -18,6 +18,7 @@ import { BackButton } from "@/components/BackButton";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf, makeL, type Lang } from "@/lib/i18n";
 import { fontVars } from "@/lib/fonts";
+import { OfflineBar } from "@/components/OfflineBar";
 
 /**
  * هيكل الصفحة كله (html و body والهيدر والمشغّل والفوتر).
@@ -54,6 +55,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
               <BackButton />
               <MediaGuard />
               <DomainMove />
+              <OfflineBar />
               <div className="max-md:hidden">
                 <NotificationsBanner />
               </div>
