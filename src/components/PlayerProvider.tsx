@@ -13,6 +13,10 @@ import { track } from "@/lib/stats/track";
 import { markRadioSeen } from "@/lib/useRadioSeen";
 const STORAGE_KEY = "yd-player-v1";
 /** مواعيد إعادة المحاولة لو التحميل وقع (بالملّي ثانية): حوالي دقيقتين في المجموع */
+/** علامة في الـ sessionStorage: الصوت كان شغّال لحظة ما الصفحة اتقفلت (عشان نكمّل بعد إعادة التحميل) */
+const RESUME_KEY = "yd-resume-play";
+/** العلامة صالحة قد إيه: إعادة تحميل الصفحة بتاخد ثواني، ومش عايزين نشغّل لوحدنا لو رجع بعد مدة */
+const RESUME_MS = 20_000;
 const RETRY_DELAYS = [1500, 3000, 6000, 10_000, 20_000, 30_000, 45_000];
 /** @deprecated السرعة اتشالت من الواجهة */
 export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -251,7 +255,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const a = audioRef.current;
     if (!a || !current?.audioUrl) return null;
     return {
-      play: () => void a.play().catch(() => setIsPlaying(false)),
+      play: () => {
+        wantPlayRef.current = true;
+        // الملف ما اتحمّلش قبل كده (النت كان قاطع لحظة التحميل): المتصفح مش بيحاول تاني لوحده،
+        // فبنحمّله من جديد ونكمّل من نفس المكان، بدل ما زرار التشغيل ميعملش حاجة لحد ما الصفحة تتعمل refresh
+        if (a.error || a.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+          setError(null);
+          setIsLoading(true);
+          retriesRef.current = 0;
+          resumeAt.current = a.currentTime || lastProgress.current.time || resumeAt.current;
+          a.load();
+        }
+        void a.play().catch(() => setIsPlaying(false));
+      },
       pause: () => a.pause(),
       paused: () => a.paused,
       time: () => a.currentTime,
@@ -274,6 +290,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // السرعة اتشالت من المشغّل (مش مناسبة للقرآن): أي سرعة قديمة محفوظة بترجع ١×
       setRateState(1);
       resumeAt.current = saved.time || 0;
+      // الصفحة اتحمّلت من جديد والتلاوة كانت شغّالة (تحديث للموقع خلّى التنقل يعيد تحميل الصفحة):
+      // نكمّل التشغيل من نفس الثانية بدل ما الصوت يقف
+      const resume = sessionStorage.getItem(RESUME_KEY);
+      sessionStorage.removeItem(RESUME_KEY);
+      if (resume && Date.now() - Number(resume) < RESUME_MS) autoplay.current = true;
     } catch {
       /* تخزين تالف أو غير متاح — نبدأ من الصفر */
     }
@@ -312,11 +333,32 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // رجعنا للصفحة: الوقت اللي على الشاشة يلحق الصوت (كان متوقف عن التحديث وهي مستخبية)
       else if (audioRef.current?.currentSrc) setCurrentTime(audioRef.current.currentTime);
     };
+    // الصفحة بتتقفل أو بتتحمّل من جديد والصوت شغّال: علامة للصفحة الجاية في نفس التاب تكمّل التشغيل
+    const onHide = () => {
+      save();
+      const a = audioRef.current;
+      try {
+        if (a && !a.paused && a.currentSrc) sessionStorage.setItem(RESUME_KEY, String(Date.now()));
+      } catch {
+        /* تجاهل */
+      }
+    };
+    // الصفحة رجعت زي ما هي من الكاش بتاع زرار الرجوع (من غير إعادة تحميل): العلامة ملهاش لازمة
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      try {
+        sessionStorage.removeItem(RESUME_KEY);
+      } catch {
+        /* تجاهل */
+      }
+    };
     document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("pagehide", save);
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
     };
   }, []);
 
@@ -904,6 +946,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           // لو الملف موقعش وهو في أوله (ممكن يكون مش موجود أصلًا) بنحاول مرتين بس، عشان منسيبش الزائر مستني
           // الدومين الأساسي مش واصل: الاحتياطي الأول قبل ما نعيد المحاولة على نفس الرابط
           if (toBackup()) return;
+          // التلاوة متحمّلة من غير تشغيل (آخر تلاوة اتسمعت) والتحميل المبدئي فشل: منطلّعش رسالة خطأ،
+          // ولما الزائر يدوس تشغيل بنحمّلها من جديد (play فوق)
+          if (!wantPlayRef.current && a.currentTime === 0) {
+            setIsLoading(false);
+            return;
+          }
           const maxRetries = a.currentTime > 0 ? RETRY_DELAYS.length : 2;
           if (current?.audioUrl && (a.currentTime > 0 || wantPlayRef.current) && retriesRef.current < maxRetries) {
             recover(a.currentTime, RETRY_DELAYS[retriesRef.current++]);

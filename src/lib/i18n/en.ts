@@ -1032,4 +1032,7 @@ export const EN: Record<string, string> = {
   "✓ الإشعارات شغّالة": "✓ Notifications on",
   "🔔 فعّل الإشعارات": "🔔 Turn on notifications",
   "تابعنا": "Follow us",
+  "حصلت مشكلة في الصفحة دي": "Something went wrong on this page",
+  "التلاوة اللي شغّالة مكمّلة عادي. جرّب تفتح الصفحة تاني.": "Your recitation keeps playing. Try opening the page again.",
+  "حاول مرة أخرى": "Try again",
 };
