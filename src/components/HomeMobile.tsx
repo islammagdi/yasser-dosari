@@ -17,6 +17,7 @@ import { CATEGORY_TONES } from "./libraryTones";
 import { useLongPress, useRecordingMenu } from "./RecordingMenu";
 import { WirdCard, buildQueue, editionOf, EDITION_KEY, MURATTAL } from "./WirdCard";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
+import { FollowFooter } from "./FollowFooter";
 
 export const STAR = "M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z";
 const TONES: Record<HomeCollection["tone"], string> = {
@@ -153,6 +154,8 @@ export function HomeMobile({
           {mounted && !w.plan && <KhatmaInvite />}
         </>
       )}
+      {/* آخر حاجة: تابعنا وجملة الأثر (زي آخر مكتبتي) */}
+      <FollowFooter className="mx-4" />
     </div>
   );
 }
