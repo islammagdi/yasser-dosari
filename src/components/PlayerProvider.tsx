@@ -11,6 +11,7 @@ import { mediaFailed, mediaUrl, onPrimary, toFallback } from "@/lib/media";
 import { usePlayerSync } from "@/lib/playerSync";
 import { track } from "@/lib/stats/track";
 import { markRadioSeen } from "@/lib/useRadioSeen";
+import { useListenHeat } from "@/lib/heat";
 const STORAGE_KEY = "yd-player-v1";
 /** مواعيد إعادة المحاولة لو التحميل وقع (بالملّي ثانية): حوالي دقيقتين في المجموع */
 /** علامة في الـ sessionStorage: الصوت كان شغّال لحظة ما الصفحة اتقفلت (عشان نكمّل بعد إعادة التحميل) */
@@ -232,6 +233,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     track({ type: "play", id: current.id, title: current.title });
   }, [isPlaying, current]);
   const isYouTube = Boolean(current?.youtubeId);
+  // «الأكتر سماعًا»: الحتت اللي بتتسمع من التلاوة بتتبعت مجمّعة للإحصائيات (lib/heat)
+  useListenHeat(audioRef, current && !current.youtubeId ? current.id : undefined);
   // لوحة الفيديو: مقفولة يعني الفيديو واقف (يوتيوب مش بيسمح بتشغيل فيديو مستخبي)
   const [videoClosed, setVideoClosed] = useState(true);
   const videoOpen = isYouTube && !videoClosed;

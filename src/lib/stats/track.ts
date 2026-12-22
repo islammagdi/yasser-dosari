@@ -16,7 +16,9 @@ export type StatEvent =
   | { type: "push_subscribe" }
   | { type: "follow_ig" }
   | { type: "follow_wa" }
-  | { type: "search" };
+  | { type: "search" }
+  /** الحتت اللي اتسمعت من التلاوة (من ٥٠)، و s=1 مع أول دفعة في الاستماع ده */
+  | { type: "heat"; id: string; b: number[]; s?: 1 };
 
 /** مصدر الزيارة بيتبعت مع أول صفحة بس (الـ referrer بيفضل هو هو وإنت بتتنقل جوه الموقع) */
 let refSent = false;

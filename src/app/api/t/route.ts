@@ -12,7 +12,9 @@ import { clientCountry, clientIp } from "@/lib/clientInfo";
 export const dynamic = "force-dynamic";
 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|headless|lighthouse|vercel|monitor/i;
-const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search", "follow_ig", "follow_wa"]);
+const EVENTS = new Set(["pageview", "play", "clip_view", "clip_share", "clip_download", "share", "save_offline", "install", "push_subscribe", "search", "follow_ig", "follow_wa", "heat"]);
+const HEAT_BUCKETS = 50;
+const isRecId = (s: string) => /^[A-Za-z0-9_.:-]{1,120}$/.test(s);
 
 async function sha(text: string): Promise<string> {
   const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
@@ -100,6 +102,12 @@ export async function POST(req: NextRequest) {
         // الزيارة بتتعدّ مرة واحدة لمصدرها، مش مع كل صفحة
         if (ref) add(K.refVisits(day), "ZINCRBY", 1, ref);
       }
+    } else if (type === "heat") {
+      // الأكتر سماعًا: كل حتة اتسمعت +١ (ومش بتتحسب في أحداث اللوحة)
+      if (!id || !isRecId(id) || !Array.isArray(b.b)) continue;
+      const parts = [...new Set((b.b as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < HEAT_BUCKETS))];
+      for (const n of parts) add(K.heat(id), "HINCRBY", String(n), 1);
+      if (b.s === 1 && parts.length) add(K.heat(id), "HINCRBY", "n", 1);
     } else {
       add(K.ev(day), "HINCRBY", type, 1);
       if (type === "play" && id) {

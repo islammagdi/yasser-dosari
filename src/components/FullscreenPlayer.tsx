@@ -14,6 +14,7 @@ import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
 import { useCoverTint } from "@/lib/coverTint";
+import { HEAT_BUCKETS, useHeat } from "@/lib/heat";
 
 /**
  * وضع الاستماع بملء الشاشة: غلاف كبير وأزرار كبيرة، ونص الآية الحالية في سور المصحف.
@@ -35,6 +36,9 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   // لون الخلفية من غلاف التلاوة (زي المشغّل القديم)، ومن غير غلاف: أخضر الموقع
   const tint = useCoverTint(r ? r.imageUrl ?? CATEGORY_COVERS[r.category] : undefined);
   const sat = Math.min(tint.s, 45);
+  // «الأكتر سماعًا» (زي يوتيوب): منحنى خفيف فوق الشريط، بيظهر بس لما يبقى فيه مستمعين كفاية
+  const heat = useHeat(r && !r.youtubeId ? r.id : undefined);
+  const heatPath = useMemo(() => (heat ? areaPath(heat) : null), [heat]);
 
   // حركة الطلوع والنزول: بيترسم تحت الشاشة، وفي الفريم اللي بعده بيطلع لفوق
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -157,7 +161,6 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const upcoming = Math.max(0, p.queue.length - p.queueIndex - 1);
   const category = getCategory(r.category);
   const source = p.radio ? t("الإذاعة") : category ? t(category.title) : "";
-  const played = Math.round((pct / 100) * WAVE.length);
   const remaining = max ? Math.max(0, max - p.currentTime) : 0;
   const cb = "grid place-items-center text-[#F4EEE1] transition-opacity hover:opacity-80 disabled:opacity-30";
   const tool = "flex h-14 w-14 flex-col items-center justify-center gap-[3px] text-[10px] font-semibold text-[#F4EEE1]/85 disabled:opacity-30";
@@ -241,13 +244,26 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {/* موجات الصوت = شريط التقدّم (input شفاف فوقها للسحب) */}
+        {/* شريط التقدّم: خط ودايرة بتمشي، وفوقه منحنى «الأكتر سماعًا» لو موجود (input شفاف فوقهم للسحب) */}
         <div className="mt-[18px] flex shrink-0 flex-col gap-1.5">
           <div className="relative h-9">
-            <div aria-hidden dir="ltr" className="flex h-full items-end gap-0.5 rtl:-scale-x-100">
-              {WAVE.map((h, i) => (
-                <span key={i} className="flex-1 rounded-sm" style={{ height: h, background: i < played ? "#E7CD94" : "rgba(244,238,225,.22)" }} />
-              ))}
+            {heatPath && (
+              <svg aria-hidden viewBox={`0 0 ${HEAT_BUCKETS} 20`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-[13px] h-5 w-full rtl:-scale-x-100">
+                <defs>
+                  <clipPath id="heat-played">
+                    <rect x="0" y="0" width={(pct / 100) * HEAT_BUCKETS} height="20" />
+                  </clipPath>
+                </defs>
+                <path d={heatPath} fill="rgba(244,238,225,.16)" />
+                <path d={heatPath} fill="rgba(231,205,148,.42)" clipPath="url(#heat-played)" />
+              </svg>
+            )}
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[11px] h-1 rounded-full bg-[#F4EEE1]/[0.22]">
+              <div className="absolute inset-y-0 start-0 rounded-full bg-[#E7CD94]" style={{ width: `${pct}%` }} />
+              <span
+                className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-[#E7CD94] shadow-[0_0_0_4px_rgba(231,205,148,.18)]"
+                style={{ insetInlineStart: `calc(${pct}% - 7px)` }}
+              />
             </div>
             <input
               type="range"
@@ -384,8 +400,19 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** أطوال ثابتة لموجات الصوت (شكل بس، مش من الملف) */
-const WAVE = [8, 14, 22, 12, 26, 18, 30, 20, 12, 24, 28, 16, 22, 34, 18, 26, 14, 20, 30, 24, 16, 12, 22, 28, 18, 26, 20, 14, 24, 30, 16, 22, 18, 12, 26, 20, 28, 14, 22, 16, 10, 18, 24, 14];
+/** منحنى «الأكتر سماعًا»: مساحة ناعمة من ٥٠ نقطة (٠ لـ ١)، في مربع عرضه ٥٠ وطوله ٢٠ */
+function areaPath(v: number[]): string {
+  const y = (x: number) => 20 - Math.max(0.06, x) * 18;
+  let d = `M0 20 L0 ${y(v[0]).toFixed(2)}`;
+  for (let i = 0; i < v.length; i++) {
+    const x0 = i;
+    const x1 = i + 1;
+    const next = v[i + 1] ?? v[i];
+    // منحنى بين نص كل حتة واللي بعدها
+    d += ` Q${(x0 + 0.5).toFixed(2)} ${y(v[i]).toFixed(2)} ${x1.toFixed(2)} ${((y(v[i]) + y(next)) / 2).toFixed(2)}`;
+  }
+  return `${d} L${v.length} 20 Z`;
+}
 
 /** سهم دايري ورقم ١٥ جواه: dir = -1 رجوع، 1 تقديم */
 function SkipIcon({ dir }: { dir: -1 | 1 }) {
