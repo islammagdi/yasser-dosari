@@ -19,6 +19,7 @@ import { PlaylistCover } from "./PlaylistCover";
 import { RecordingCover } from "./RecordingCover";
 import { EqualizerIcon, HeartIcon, PauseIcon, PlayIcon, SearchIcon } from "./icons";
 import { EmptyState } from "@/components/EmptyState";
+import { useGoBack } from "./MobileBack";
 
 const NO_ITEMS: Recording[] = [];
 
@@ -58,6 +59,7 @@ export function PlaylistDetail({
   const fav = useFavorites();
   const off = useOffline();
   const router = useRouter();
+  const goBack = useGoBack();
 
   const isFav = !!favorites;
   const readOnly = isFav || !!shared;
@@ -179,14 +181,26 @@ export function PlaylistDetail({
     <div className="relative isolate flex flex-col gap-6">
       <div
         aria-hidden
-        className={`pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[400px] bg-gradient-to-b ${wash} opacity-80 [-webkit-mask-image:linear-gradient(to_bottom,#000_35%,transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] lg:hidden`}
+        className={`pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[400px] bg-gradient-to-b ${wash} opacity-80 [-webkit-mask-image:linear-gradient(to_bottom,#000_35%,transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] xl:hidden`}
       />
-      <Link href="/playlists" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted hover:text-text max-lg:text-[#F4EEE1]/85">
+      {/* الكمبيوتر: لينك لصفحة القوايم */}
+      <Link href="/playlists" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted hover:text-text max-xl:hidden">
         <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
         {t("قوائم التشغيل")}
       </Link>
+      {/* الموبايل: رجوع حقيقي للصفحة اللي قبلها (مكتبتي أو القوايم)، مش لينك لقدّام، عشان الرجوع ميلفّش بين المفضلة والقوايم */}
+      <button
+        type="button"
+        onClick={() => goBack(isFav || shared ? "/library" : "/playlists")}
+        className="-ms-2 -mt-2 inline-flex h-11 w-fit items-center gap-1.5 rounded-full pe-3 ps-2 text-[15px] font-semibold text-[#F4EEE1] xl:hidden"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+        {t("رجوع")}
+      </button>
 
       <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
         {/* ---------- الجنب: الكوفر والاسم والأزرار ---------- */}

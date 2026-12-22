@@ -10,19 +10,21 @@ import { usePlayer } from "./PlayerProvider";
 import { setThemeMode, themeMode, type ThemeMode } from "./ThemeToggle";
 import { editionOf } from "./WirdCard";
 import { PlayIcon } from "./icons";
+import { useGoBack } from "./MobileBack";
 
 /** هيدر القارئ على الموبايل: رجوع للفهرس، اسم السورة وجزءها، وزرار حجم الخط */
 export function SurahReaderHeader({ surah, sub }: { surah: number; sub: string }) {
+  const goBack = useGoBack();
   const { t, surahTitle } = useL();
   const [sheet, setSheet] = useState(false);
   return (
     <>
       <header className="sticky top-0 z-30 -mx-4 -mt-6 mb-2 flex items-center gap-1.5 border-b border-line bg-ink/95 px-2.5 py-2.5 backdrop-blur md:hidden">
-        <Link href="/quran" aria-label={t("رجوع للفهرس")} className="grid h-11 w-11 flex-none place-items-center rounded-full">
+        <button type="button" onClick={() => goBack("/quran")} aria-label={t("رجوع")} className="grid h-11 w-11 flex-none place-items-center rounded-full">
           <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="ltr:rotate-180">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
-        </Link>
+        </button>
         <span className="flex min-w-0 flex-1 flex-col items-center">
           <span className="truncate text-[22px] leading-[1.2] text-gold-soft rtl:font-ruqaa ltr:text-lg ltr:font-bold">{surahTitle(surah)}</span>
           <span className="text-[11px] leading-[14px] text-muted">{sub}</span>

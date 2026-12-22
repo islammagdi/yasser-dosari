@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useL } from "@/lib/i18n/client";
 import { usePathname, useRouter } from "@/lib/i18n/nav";
 import { CATEGORIES } from "@/lib/categories";
@@ -12,6 +12,18 @@ const ROOTS = new Set(["/", "/radio", "/clips", "/library", ...CATS.map((c) => `
 
 /** صفحات فيها رجوع خاص بيها في تصميمها (صفحة التلاوة، البحث، الإعدادات، القارئ، القوايم) */
 const OWN: RegExp[] = [new RegExp(`^/(${CATS.join("|")})/[^/]+$`), /^\/search/, /^\/settings/, /^\/quran\/\d+/, /^\/playlists\/.+/, /^\/favorites/];
+
+/**
+ * عدد الصفحات اللي ورانا جوه الموقع في التاب ده (تنقّل جديد +١، رجوع −١).
+ * متغيّر واحد للموقع كله، عشان أي زرار رجوع في صفحة (زي القوايم والمفضلة) يمشي بنفس المنطق:
+ * يرجع خطوة لورا لو جاي من جوه الموقع، وإلا يروح للصفحة الأم. كده الرجوع عمره ما يلف في دواير.
+ */
+let depth = 0;
+
+export function useGoBack() {
+  const router = useRouter();
+  return (parent: string) => (depth > 0 ? router.back() : router.push(parent));
+}
 
 /** لو الصفحة اتفتحت على طول (من لينك أو إشعار) ومفيش ورا: بنروح للصفحة الأم بدل ما نخرج من الموقع */
 function parentOf(path: string): string {
@@ -28,9 +40,8 @@ function parentOf(path: string): string {
  */
 export function MobileBack() {
   const { t } = useL();
-  const router = useRouter();
+  const goBack = useGoBack();
   const pathname = usePathname();
-  const [depth, setDepth] = useState(0);
   const last = useRef<string | null>(null);
   const popped = useRef(false);
 
@@ -49,7 +60,7 @@ export function MobileBack() {
       return;
     }
     last.current = pathname;
-    setDepth((d) => (popped.current ? Math.max(0, d - 1) : d + 1));
+    depth = popped.current ? Math.max(0, depth - 1) : depth + 1;
     popped.current = false;
   }, [pathname]);
 
@@ -59,7 +70,7 @@ export function MobileBack() {
     <div className="-mt-2 mb-3 flex xl:hidden">
       <button
         type="button"
-        onClick={() => (depth > 0 ? router.back() : router.push(parentOf(pathname)))}
+        onClick={() => goBack(parentOf(pathname))}
         className="-ms-2 inline-flex h-11 items-center gap-1.5 rounded-full pe-3 ps-2 text-[15px] font-semibold text-text"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -12,6 +12,7 @@ import { coverWords } from "./TextCover";
 import { CATEGORY_TONES } from "./libraryTones";
 import { STAR } from "./HomeMobile";
 import { PauseIcon, PlayIcon } from "./icons";
+import { useGoBack } from "./MobileBack";
 
 export interface SearchSurah {
   n: number;
@@ -66,6 +67,7 @@ export function SearchMobile({ surahs, clips, browse }: { surahs: SearchSurah[];
   const l = useL();
   const { t, toArabicDigits, en } = l;
   const router = useRouter();
+  const goBack = useGoBack();
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [recent, setRecent] = useState<string[]>([]);
@@ -179,7 +181,7 @@ export function SearchMobile({ surahs, clips, browse }: { surahs: SearchSurah[];
         </form>
         <button
           type="button"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+          onClick={() => goBack("/")}
           className="h-11 flex-none px-1 text-sm font-bold text-gold"
         >
           {t("إلغاء")}

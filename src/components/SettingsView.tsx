@@ -22,6 +22,7 @@ import {
 import { setThemeMode, themeMode, type ThemeMode } from "./ThemeToggle";
 import { useSync } from "./SyncProvider";
 import { usePlayer } from "./PlayerProvider";
+import { useGoBack } from "./MobileBack";
 
 /** حجم خط المصحف: صغير / عادي / كبير (من مقاسات القارئ) */
 const SIZE_STEPS = [1, 2, 4];
@@ -33,6 +34,7 @@ const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
  * التشغيل (السرعة، والمساحة)، الأجهزة، عن الموقع. كل سطر بيعمل حاجة حقيقية.
  */
 export function SettingsView() {
+  const goBack = useGoBack();
   const { t, lang, en, toArabicDigits } = useL();
   const pathname = usePathname();
   const sync = useSync();
@@ -140,11 +142,11 @@ export function SettingsView() {
   return (
     <div className="-mx-4 -mt-6 flex flex-col">
       <header className="flex items-center gap-1.5 px-2.5 pb-2 pt-3">
-        <Link href="/library" aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center">
+        <button type="button" onClick={() => goBack("/library")} aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center">
           <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
-        </Link>
+        </button>
         <h1 className="text-[22px] font-bold leading-[30px]">{t("الإعدادات")}</h1>
       </header>
 

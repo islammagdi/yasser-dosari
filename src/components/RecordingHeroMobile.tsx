@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import type { Recording } from "@/types";
@@ -19,6 +18,7 @@ import { usePlayerActions } from "./PlayerMore";
 import { RecordingCover } from "./RecordingCover";
 import { RecordingMenu } from "./RecordingMenu";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
+import { useGoBack } from "./MobileBack";
 
 /**
  * رأس صفحة التلاوة على الموبايل (أقل من md)، زي التصميم:
@@ -28,7 +28,7 @@ import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
  */
 export function RecordingHeroMobile({ recording: r, queue }: { recording: Recording; queue: Recording[] }) {
   const { formatDuration, toArabicDigits, t, recTitle, recSubtitle, surahName, en } = useL();
-  const router = useRouter();
+  const goBack = useGoBack();
   const [startAt, setStartAt] = useState(0);
   // الحفظ بدون نت بيتعرف على الجهاز بس: يظهر بعد التحميل عشان السيرفر والمتصفح يرسموا نفس الحاجة
   const [mounted, setMounted] = useState(false);
@@ -89,7 +89,7 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
       <span aria-hidden className="pattern-stars pointer-events-none absolute inset-x-0 top-0 h-80 opacity-[0.06]" />
 
       <div className="relative px-2 pt-3">
-        <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push(`${en ? "/en" : ""}/${r.category}`))} aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center rounded-full text-[#F4EEE1]">
+        <button type="button" onClick={() => goBack(`/${r.category}`)} aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center rounded-full text-[#F4EEE1]">
           <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
