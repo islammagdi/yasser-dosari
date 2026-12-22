@@ -116,7 +116,7 @@ export default async function SurahReadPage(props: Props) {
         ) : (
           <p className="glass-card rounded-3xl px-6 py-10 text-center text-muted">
             
-            {t("تعذّر تحميل نص السورة الآن. حاول مرة أخرى بعد قليل.")}
+            {t("نص السورة مفتحش. جرّب تاني كمان شوية.")}
           </p>
         )}
 

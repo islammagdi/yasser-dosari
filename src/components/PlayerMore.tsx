@@ -8,7 +8,7 @@ import type { Recording } from "@/types";
 import { getCategory } from "@/lib/playerLabels";
 import { canSaveOffline, removeOffline, saveOffline, useOffline } from "@/lib/offline";
 import { usePlaylists } from "@/lib/usePlaylists";
-import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
+import { usePlayer } from "./PlayerProvider";
 import { ReportProblem } from "./ReportProblem";
 import { RecordingCover } from "./RecordingCover";
 
@@ -104,13 +104,13 @@ export function PlayerMenu({
   onNavigate?: () => void;
   className?: string;
 }) {
-  const { t, recTitle, toArabicDigits, formatDuration, en } = useL();
+  const { t, recTitle, toArabicDigits, formatDuration } = useL();
   const p = usePlayer();
   const pl = usePlaylists();
   const r = p.current;
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"main" | "playlists" | "sleep">("main");
-  const [copied, setCopied] = useState(false);
+  // المؤقّت والمشاركة والسرعة مش هنا: المؤقّت والمشاركة في صف الأدوات في المشغّل نفسه، والسرعة اتشالت من الموقع
+  const [view, setView] = useState<"main" | "playlists">("main");
   const [newName, setNewName] = useState("");
   const box = useRef<HTMLDivElement>(null);
 
@@ -130,7 +130,6 @@ export function PlayerMenu({
   }, [open]);
 
   if (!r) return null;
-  const repeating = p.repeat > 0;
   const go = () => {
     setOpen(false);
     onNavigate?.();
@@ -184,48 +183,6 @@ export function PlayerMenu({
             <span className="flex-1">{t("أضف لقايمة")}</span>
             {inLists > 0 && <span className="text-xs text-gold">✓</span>}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${window.location.origin}${en ? "/en" : ""}/${r.category}/${r.id}`);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
-              } catch {
-                /* المتصفح منع النسخ */
-              }
-            }}
-            className={srow}
-          >
-            <span className={sico}>
-              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
-                <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-              </svg>
-            </span>
-            {copied ? t("اتنسخ") : t("انسخ اللينك")}
-          </button>
-          <button type="button" role="menuitem" onClick={() => p.setRate(SPEEDS[(SPEEDS.indexOf(p.rate) + 1) % SPEEDS.length] ?? 1)} className={srow}>
-            <span className={sico}>
-              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <path d="M4 17a8 8 0 1 1 16 0" />
-                <path d="m12 15 4-5" />
-              </svg>
-            </span>
-            <span className="flex-1">{t("السرعة")}</span>
-            <span className="text-[13px] font-normal tabular-nums text-muted">{toArabicDigits(p.rate)}×</span>
-          </button>
-          <button type="button" role="menuitem" onClick={() => setView("sleep")} className={srow}>
-            <span className={sico}>
-              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="13" r="8" />
-                <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
-              </svg>
-            </span>
-            <span className="flex-1">{t("مؤقّت النوم")}</span>
-            <span className="text-[13px] font-normal text-muted">{p.sleep ? t("شغال") : t("مقفول")}</span>
-          </button>
           <ReportProblem id={r.id} category={r.category} position={() => p.currentTime} buttonClassName={`${srow} text-[#B4452F] disabled:opacity-60`}>
             <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-ink text-[#B4452F]">
               <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -235,39 +192,6 @@ export function PlayerMenu({
             {t("بلّغ عن مشكلة في الصوت")}
           </ReportProblem>
         </>
-      )}
-
-      {view === "sleep" && (
-        <div className="flex flex-col gap-1">
-          <button type="button" onClick={() => setView("main")} className="flex min-h-10 items-center text-sm font-semibold text-gold-soft">
-            {t("← رجوع")}
-          </button>
-          {SLEEP_OPTIONS.map((o) => (
-            <button
-              key={String(o.value)}
-              type="button"
-              onClick={() => {
-                p.setSleepTimer(o.value);
-                setOpen(false);
-              }}
-              className="flex min-h-12 w-full items-center rounded-xl px-1 text-start text-[15px] hover:bg-fg/5"
-            >
-              {t(o.label)}
-            </button>
-          ))}
-          {p.sleep && (
-            <button
-              type="button"
-              onClick={() => {
-                p.setSleepTimer(null);
-                setOpen(false);
-              }}
-              className="flex min-h-12 w-full items-center rounded-xl border-t border-line px-1 text-start text-[15px] text-gold-soft"
-            >
-              {t("إلغاء التايمر")}
-            </button>
-          )}
-        </div>
       )}
 
       {view === "main" && variant === "popover" && (
@@ -358,6 +282,3 @@ export function PlayerMenu({
     </div>
   );
 }
-
-/** السرعات اللي «السرعة» في قايمة المشغّل بتلف عليها */
-const SPEEDS = [1, 1.25, 1.5, 2, 0.75];

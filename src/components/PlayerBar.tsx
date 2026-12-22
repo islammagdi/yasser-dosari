@@ -146,7 +146,7 @@ export function PlayerBar() {
               type="button"
               onClick={act.toggleOffline}
               disabled={act.saving !== null}
-              aria-label={act.saved ? t("محفوظة من غير نت (اضغط للمسح)") : t("حفظ من غير نت")}
+              aria-label={act.saved ? t("محفوظة من غير نت (دوس للمسح)") : t("حفظ من غير نت")}
               title={act.saving !== null ? `${Math.round(act.saving)}%` : undefined}
               className={`${iconBtn} hidden md:flex ${act.saved ? "!text-gold" : ""}`}
             >

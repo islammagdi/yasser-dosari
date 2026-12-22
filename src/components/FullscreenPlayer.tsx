@@ -6,13 +6,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Ayah, AyahTiming } from "@/lib/api/quranText";
 import { useFavorites } from "@/lib/useFavorites";
-import { PlayerQueue } from "./PlayerQueue";
+import { PlayerQueue, QueueIcon } from "./PlayerQueue";
 import { PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
 import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
-import { getCategory } from "@/lib/categories";
+import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
+import { useCoverTint } from "@/lib/coverTint";
 
 /**
  * وضع الاستماع بملء الشاشة: غلاف كبير وأزرار كبيرة، ونص الآية الحالية في سور المصحف.
@@ -31,6 +32,9 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState<{ surah: number; ayahs: Ayah[]; timings: AyahTiming[] } | null>(null);
   const act = usePlayerActions(r);
   const [sleepOpen, setSleepOpen] = useState(false);
+  // لون الخلفية من غلاف التلاوة (زي المشغّل القديم)، ومن غير غلاف: أخضر الموقع
+  const tint = useCoverTint(r ? r.imageUrl ?? CATEGORY_COVERS[r.category] : undefined);
+  const sat = Math.min(tint.s, 45);
 
   // حركة الطلوع والنزول: بيترسم تحت الشاشة، وفي الفريم اللي بعده بيطلع لفوق
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -171,12 +175,18 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label={t("المشغّل بملء الشاشة")}
-      className={`fixed inset-0 z-[60] flex h-[100dvh] flex-col overflow-hidden overscroll-contain bg-[linear-gradient(180deg,#245A49_0%,#163C30_40%,#0D1512_100%)] text-[#F4EEE1] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none ${
+      className={`fixed inset-0 z-[60] flex h-[100dvh] flex-col overflow-hidden overscroll-contain text-[#F4EEE1] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none ${
         shown ? "translate-y-0" : "translate-y-full"
       }`}
-      style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" } as React.CSSProperties}
+      style={
+        {
+          paddingTop: "env(safe-area-inset-top)",
+          paddingBottom: "env(safe-area-inset-bottom)",
+          background: `linear-gradient(180deg, hsl(${tint.h} ${sat}% 26%) 0%, hsl(${tint.h} ${sat}% 15%) 42%, #0D1512 100%)`,
+        } as React.CSSProperties
+      }
     >
-      {/* أخضر الموقع ثابت (زي التصميم)، ونقشة النجوم خفيفة */}
+      {/* الخلفية من لون الغلاف (فوق) لغامق (تحت)، ونقشة النجوم خفيفة */}
       <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
 
       <div className="relative mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col px-5 pt-3">
@@ -341,6 +351,11 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
               {act.saving !== null ? `${toArabicDigits(Math.round(act.saving))}${t("٪")}` : act.saved ? t("محفوظة") : t("حفظ")}
             </button>
           )}
+          {/* قايمة الاستماع: إيه اللي جاي، وترتيبها بالسحب (موجودة دايمًا، حتى لو التلاوة لوحدها) */}
+          <PlayerQueue className={tool}>
+            <QueueIcon className="h-[22px] w-[22px]" />
+            {t("القايمة")}
+          </PlayerQueue>
           <button type="button" onClick={act.share} aria-label={t("مشاركة")} className={tool}>
             <ShareIcon />
             {t("شارك")}

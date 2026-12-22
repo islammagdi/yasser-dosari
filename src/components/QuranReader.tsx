@@ -91,7 +91,7 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
   return (
     <section aria-label={t("نص السورة")} className={`flex flex-col md:glass-card md:gap-6 md:rounded-3xl md:p-10 ${light ? "glass-card reader-light" : ""}`}>
       <div className="flex items-center justify-between gap-3 max-md:hidden">
-        <p className="text-xs text-muted">{t("اضغط على أي آية للتفسير والعلامة والمشاركة.")}</p>
+        <p className="text-xs text-muted">{t("دوس على أي آية تشوف تفسيرها، أو تعلّم عندها، أو تشاركها.")}</p>
         <div className="flex shrink-0 items-center gap-2">
         {/* الوضع الفاتح: لون الورق، أريح في القراءة بالنهار */}
         <button

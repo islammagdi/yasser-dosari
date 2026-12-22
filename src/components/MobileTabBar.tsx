@@ -8,11 +8,11 @@ import { usePlayer } from "./PlayerProvider";
 
 /**
  * شريط التابات تحت (موبايل وتابلت، أقل من ١٢٨٠px) زي التطبيقات، ٥ تابات:
- * الرئيسية، التلاوات، المصحف، المقتطفات، مكتبتي.
+ * الرئيسية، التلاوات، الإذاعة (زرار في النص)، المقتطفات، مكتبتي. المصحف (القراءة) بيتفتح من مكتبتي ومن كارت الورد في الرئيسية.
  * اللي كان في «المزيد» (الإذاعة، الجدول، القوايم، المحفوظ، الربط، عن الموقع) بقى في «مكتبتي».
  * ارتفاعه في --tabbar (globals.css)، وشريط المشغّل والمقتطفات بيترفعوا فوقه بنفس المتغيّر.
  */
-const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings"];
+const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings", "/contact", "/quran", "/imamate"];
 
 export function MobileTabBar() {
   const { t } = useL();
@@ -27,9 +27,9 @@ export function MobileTabBar() {
     { key: "home", label: "الرئيسية", icon: <HomeIcon />, href: "/", active: pathname === "/" },
     // لحد ما صفحة التلاوات الجديدة تتبني: بتفتح على الفروض، وأي قسم بيعلّم التاب
     { key: "rec", label: "التلاوات", icon: <HeadphonesIcon />, href: "/fard", active: onCategory },
-    // الإذاعة في النص كزرار دهبي طالع فوق الشريط (FAB)، والمقتطفات اتنقلت للرئيسية والتلاوات
+    // الإذاعة في النص كزرار دهبي طالع فوق الشريط (FAB)
     { key: "radio", label: "الإذاعة", icon: <RadioIcon />, href: "/radio", active: under("/radio") },
-    { key: "quran", label: "المصحف", icon: <BookIcon />, href: "/quran", active: under("/quran") },
+    { key: "clips", label: "المقتطفات", icon: <ClipsIcon />, href: "/clips", active: onClips },
     { key: "library", label: "مكتبتي", icon: <LibraryIcon />, href: "/library", active: LIBRARY_PATHS.some(under) },
   ];
 
@@ -132,10 +132,10 @@ const RadioIcon = ({ big }: { big?: boolean }) => (
     <path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
   </svg>
 );
-const BookIcon = () => (
+const ClipsIcon = () => (
   <svg {...ico}>
-    <path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z" />
-    <path d="M12 6.5v13" />
+    <rect x="5" y="3" width="14" height="18" rx="3" />
+    <path d="M10.5 9.5v5l4-2.5z" fill="currentColor" />
   </svg>
 );
 const LibraryIcon = () => (

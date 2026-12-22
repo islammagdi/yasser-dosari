@@ -116,7 +116,7 @@ export function NowCard({ slots: given, times, last }: { slots: ImamateSlot[]; t
   if (!shown) {
     return (
       <Shell label={t("آخر ما أمّ به الشيخ")}>
-        {last ? <LastPrayer r={last} /> : <p className="text-sm leading-6 text-[#F4EEE1]/80">{t("لا توجد إمامة معلنة حاليًا، ويُعلن الجدول أسبوعيًا.")}</p>}
+        {last ? <LastPrayer r={last} /> : <p className="text-sm leading-6 text-[#F4EEE1]/80">{t("مفيش إمامة متعلنة دلوقتي، والجدول بينزل كل أسبوع.")}</p>}
         {week(t("مش في جدول الأسبوع ده"))}
       </Shell>
     );

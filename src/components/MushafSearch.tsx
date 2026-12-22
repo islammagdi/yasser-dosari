@@ -272,7 +272,7 @@ export function MushafSearch({ surahs, onClose }: { surahs: SurahInfo[]; onClose
               {tab === "ayahs" && (
                 <>
                   {res === "loading" && <p className="py-6 text-center text-sm text-muted">{t("جارٍ البحث…")}</p>}
-                  {res === "error" && <p className="py-6 text-center text-sm text-muted">{t("تعذّر البحث الآن. حاول مرة أخرى.")}</p>}
+                  {res === "error" && <p className="py-6 text-center text-sm text-muted">{t("البحث مشتغلش. جرّب تاني.")}</p>}
                   {res === null && quranSkeleton(query).length < 2 && <p className="py-6 text-center text-sm text-muted">{t("اكتب حرفين على الأقل")}</p>}
                   {typeof res === "object" && res && res.total === 0 && (
                     <div className="flex flex-col items-center gap-1.5 py-10 text-center">

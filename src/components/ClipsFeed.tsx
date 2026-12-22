@@ -567,9 +567,9 @@ function ClipSlide({
   const act = "flex flex-col items-center gap-1 text-[11px] font-semibold leading-[14px] [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]";
   const actIcon = "flex h-12 w-12 items-center justify-center rounded-full bg-[#0F1412]/35 backdrop-blur-[6px] transition-colors";
   const modeInfo: Record<PlayMode, { label: string; aria: string }> = {
-    auto: { label: t("تلقائي"), aria: t("التشغيل التلقائي مفعّل: اضغط للتكرار") },
-    repeat: { label: t("تكرار"), aria: t("تكرار المقطع مفعّل: اضغط للإيقاف بعد المقطع") },
-    once: { label: t("مقطع واحد"), aria: t("بيقف بعد المقطع: اضغط للتشغيل التلقائي") },
+    auto: { label: t("تلقائي"), aria: t("بيكمّل على اللي بعده: دوس علشان يكرر المقطع") },
+    repeat: { label: t("تكرار"), aria: t("بيكرر المقطع: دوس علشان يقف بعده") },
+    once: { label: t("مقطع واحد"), aria: t("بيقف بعد المقطع: دوس علشان يكمّل على اللي بعده") },
   };
   const spinner = (
     <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -623,7 +623,7 @@ function ClipSlide({
           onClick={shareReady}
           className="absolute inset-x-6 top-1/2 z-30 mx-auto max-w-xs -translate-y-1/2 rounded-2xl bg-[#E7CD94] px-5 py-4 text-center text-base font-bold text-[#1A1408] shadow-xl"
         >
-          {ready === "file" ? t("الفيديو جاهز، اضغط للمشاركة على الحالة") : t("اضغط لمشاركة رابط المقطع")}
+          {ready === "file" ? t("الفيديو جاهز، دوس وحطّه على حالتك") : t("دوس علشان تشارك لينك المقطع")}
         </button>
       )}
       {heart && (

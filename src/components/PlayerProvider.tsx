@@ -474,7 +474,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       audio.removeAttribute("src");
       audio.load();
       setIsPlaying(false);
-      setError(t("هذا التسجيل غير متاح بعد."));
+      setError(t("التسجيل ده لسه مش متاح."));
       return;
     }
     retriesRef.current = 0;
@@ -963,7 +963,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             // من غير نت: التلاوة هتكمّل لوحدها أول ما النت يرجع (onOnline فوق)
             setError(
               navigator.onLine
-                ? t("تعذّر تحميل التسجيل. تحقّق من الاتصال وحاول مرة أخرى.")
+                ? t("التسجيل مفتحش. اتأكد من النت وجرّب تاني.")
                 : t("مفيش إنترنت، والتلاوة دي مش محفوظة على جهازك. هتكمّل لوحدها أول ما النت يرجع."),
             );
           }

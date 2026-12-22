@@ -280,7 +280,7 @@ export function SearchMobile({ surahs, clips, browse }: { surahs: SearchSurah[];
           {(tab === "all" || tab === "recs") && (
             <section className="flex flex-col gap-1 px-4">
               {res === "loading" && <p className="py-6 text-center text-sm text-muted">{t("جارٍ البحث…")}</p>}
-              {res === "error" && <p className="py-6 text-center text-sm text-muted">{t("تعذّر البحث الآن. حاول مرة أخرى.")}</p>}
+              {res === "error" && <p className="py-6 text-center text-sm text-muted">{t("البحث مشتغلش. جرّب تاني.")}</p>}
               {query.length < 2 && <p className="py-6 text-center text-sm text-muted">{t("اكتب حرفين على الأقل")}</p>}
               {recs && recs.items.length > 0 && (
                 <>

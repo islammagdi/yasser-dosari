@@ -124,6 +124,8 @@ export function HomeMobile({
               <WirdRow items={wirdItems} />
             </section>
           )}
+          {/* الزائر الراجع اللي لسه مبدأش ختمة: نفس دعوة الختمة اللي بتظهر للزائر الجديد (كانت مختفية عنده) */}
+          {!w.plan && <KhatmaInvite />}
           <Newest newest={newest} />
           <MyLists />
           <Clips clips={clips} />

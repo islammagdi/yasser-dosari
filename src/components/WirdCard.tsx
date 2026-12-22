@@ -216,7 +216,7 @@ export function WirdCard({ items, dismissible = false }: { items: Recording[]; d
             className="self-start text-sm text-muted underline-offset-4 hover:text-text hover:underline"
           >
             
-            {t("ليس الآن")}
+            {t("مش دلوقتي")}
           </button>
         )}
       </section>
@@ -397,7 +397,7 @@ export function WirdCard({ items, dismissible = false }: { items: Recording[]; d
                     await saveOffline(todo[i]);
                   }
                 } catch {
-                  window.alert(t("تعذّر حفظ بعض السور الآن. تأكد من الاتصال وحاول مرة أخرى."));
+                  window.alert(t("شوية سور متحفظتش. اتأكد من النت وجرّب تاني."));
                 } finally {
                   setSaving(null);
                 }
@@ -443,7 +443,7 @@ export function WirdCard({ items, dismissible = false }: { items: Recording[]; d
                   else if (state === "needs-install") setPushMsg(t("على الآيفون: ثبّت الموقع على الشاشة الرئيسية أولًا، ثم افتحه من الأيقونة."));
                   else if (state === "unsupported") setPushMsg(t("متصفحك لا يدعم الإشعارات، استخدم التقويم."));
                 } catch {
-                  setPushMsg(t("تعذّر تفعيل الإشعار الآن."));
+                  setPushMsg(t("الإشعار متفعّلش. جرّب تاني."));
                 } finally {
                   setPushBusy(false);
                 }
@@ -513,7 +513,7 @@ async function shareKhatma(n: number, { t, toArabicDigits, en }: L) {
     }
   } else {
     await navigator.clipboard?.writeText(`${text}\n${url}`);
-    window.alert(t("تم نسخ الرسالة، الصقها حيث تريد."));
+    window.alert(t("الرسالة اتنسخت، الصقها في أي مكان."));
   }
 }
 

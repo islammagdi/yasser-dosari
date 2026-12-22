@@ -9,7 +9,7 @@ import { useFavorites } from "@/lib/useFavorites";
 import { canSaveOffline, saveOffline, useOffline } from "@/lib/offline";
 import { isPlayable } from "@/lib/labels";
 import { normalizeArabic } from "@/lib/format";
-import { filterLabel, filterOf, listTotalLabel, PLAYLIST_FILTERS, type PlaylistFilter } from "@/lib/playlistCover";
+import { filterLabel, filterOf, listTotalLabel, PLAYLIST_FILTERS, playlistTone, type PlaylistFilter } from "@/lib/playlistCover";
 import { ask } from "@/lib/confirm";
 import { encodeShare } from "@/lib/playlistShare";
 import { track } from "@/lib/stats/track";
@@ -172,9 +172,16 @@ export function PlaylistDetail({
 
   const iconBtn = "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line-strong text-text transition-colors hover:border-gold/60 hover:text-gold-soft disabled:opacity-40";
 
+  // على الموبايل: لون الغلاف بيغطي أعلى الصفحة ويخف لتحت (زي التصميم)، للمفضلة والقوايم والقوايم المتشاركة
+  const wash = isFav ? "from-[#7A2338] to-[#35101C]" : playlistTone(list.id);
+
   return (
-    <div className="flex flex-col gap-6">
-      <Link href="/playlists" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted hover:text-text">
+    <div className="relative isolate flex flex-col gap-6">
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[400px] bg-gradient-to-b ${wash} opacity-80 [-webkit-mask-image:linear-gradient(to_bottom,#000_35%,transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] lg:hidden`}
+      />
+      <Link href="/playlists" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted hover:text-text max-lg:text-[#F4EEE1]/85">
         <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
@@ -269,7 +276,7 @@ export function PlaylistDetail({
             </div>
             {copied && (
               <p role="status" className="text-sm font-semibold text-gold-soft">
-                {t("تم نسخ رابط القائمة")}
+                {t("لينك القايمة اتنسخ")}
               </p>
             )}
 
@@ -313,7 +320,7 @@ export function PlaylistDetail({
                       : t("حفظ القائمة للاستماع بدون إنترنت")}
                   </button>
                 )}
-                {dlError && <span className="text-[#E5636B]">{t("بعض التلاوات لم تُحفظ. تأكد من الاتصال وحاول مرة أخرى.")}</span>}
+                {dlError && <span className="text-[#E5636B]">{t("شوية تلاوات متحفظتش. اتأكد من النت وجرّب تاني.")}</span>}
               </div>
             )}
           </div>

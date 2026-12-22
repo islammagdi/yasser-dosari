@@ -14,8 +14,7 @@ const CHIPS = [
   { key: "khutbah", href: "/lectures?type=khutbah", label: "الخطب" },
   { key: "lesson", href: "/lectures?type=lesson", label: "الدروس" },
   { key: "rare", href: "/rare", label: "النادرة" },
-  // المقتطفات طلعت من شريط التابات (مكانها بقى للإذاعة): بتتفتح من هنا ومن الرئيسية
-  { key: "clips", href: "/clips", label: "المقتطفات" },
+  // المقتطفات ليها تاب لوحدها في الشريط اللي تحت، فمش هنا
 ] as const;
 
 /**

@@ -187,7 +187,7 @@ function AyahResults({ q, noSurahs }: { q: string; noSurahs: boolean }) {
       </div>
 
       {state === "loading" && <p className="text-sm text-muted">{t("جارٍ البحث…")}</p>}
-      {state === "error" && <p className="text-sm text-muted">{t("تعذّر البحث الآن. حاول مرة أخرى.")}</p>}
+      {state === "error" && <p className="text-sm text-muted">{t("البحث مشتغلش. جرّب تاني.")}</p>}
       {typeof state === "object" && state.total === 0 && <p className="text-sm text-muted">{t("مفيش آيات فيها «")}{state.q}».</p>}
       {typeof state === "object" && state.hits.length > 0 && (
         <ol className="flex flex-col gap-3">
