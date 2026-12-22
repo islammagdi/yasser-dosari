@@ -4,7 +4,6 @@ import { WirdCard } from "@/components/WirdCard";
 import { FridayKahf } from "@/components/FridayKahf";
 import { WeeklyTop } from "@/components/WeeklyTop";
 import { Hero } from "@/components/Hero";
-import { TodayStrip } from "@/components/TodayStrip";
 import { ClipOfDay } from "@/components/ClipOfDay";
 import { HomePromo } from "@/components/HomePromo";
 import { HomeCollections } from "@/components/HomeCollections";
@@ -153,17 +152,13 @@ export default async function HomePage() {
         />
       </div>
     </div>
+    {/* الوضع العادي = البرودكشن بالظبط (نفس الهيرو والترتيب). الريديزاين الجديد لرمضان بس */}
     <div className="season-regular flex flex-col gap-12">
-      {/* إعلان واحد أول الرئيسية: ربط الأجهزة أو الإذاعة، أو ولا حاجة (HomePromo) */}
-      <div className="empty:hidden">
+      {/* إعلان واحد فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم»: ربط الأجهزة أو الإذاعة (HomePromo) */}
+      <Hero recent={recent} imamate={imamate} dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} top={<HomePromo />} />
+      <div className="empty:hidden lg:hidden">
         <HomePromo />
       </div>
-      <Hero
-        latest={sections.find((s) => s.slug === "fard")?.latest[0] ?? recent[0] ?? null}
-        imamate={imamate}
-        stats={restStats}
-      />
-      <TodayStrip dailyPool={dailyPool} dailyPinned={dailyPinned} dailyPeriods={dailyPeriods} />
       {/* يوم الجمعة بس (من مغرب الخميس): أول حاجة بعد الهيرو */}
       <FridayKahf kahf={kahf} />
       <FridayCard slots={imamate} />

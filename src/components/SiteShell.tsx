@@ -8,6 +8,8 @@ import { SyncProvider } from "@/components/SyncProvider";
 import { RegisterSW } from "@/components/RegisterSW";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteHeaderClassic } from "@/components/SiteHeaderClassic";
+import { MobileTabBarClassic } from "@/components/MobileTabBarClassic";
 import { themeInitScript } from "@/components/ThemeToggle";
 import { seasonInitScript, type SeasonMode } from "@/lib/season";
 import { AdminShortcut } from "@/components/AdminShortcut";
@@ -47,7 +49,13 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
             >
               {t("تخطَّ إلى المحتوى")}
             </a>
-            <SiteHeader />
+            {/* الهيدر: العادي = البرودكشن، ورمضان = تصميم رمضان. الاتنين في الصفحة وواحد بس بيظهر حسب data-season (globals.css) */}
+            <div className="season-regular contents">
+              <SiteHeaderClassic />
+            </div>
+            <div className="season-ramadan contents">
+              <SiteHeader />
+            </div>
             <main id="main" className="mx-auto w-full max-w-page px-4 pb-[calc(8rem+var(--tabbar))] pt-6 sm:px-6 sm:pt-10">
               <BackButton />
               <MediaGuard />
@@ -58,7 +66,12 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
             <SiteFooter lang={lang} />
             <AdminShortcut />
             <PlayerBar />
-            <MobileTabBar />
+            <div className="season-regular contents">
+              <MobileTabBarClassic />
+            </div>
+            <div className="season-ramadan contents">
+              <MobileTabBar />
+            </div>
             <InstallPrompt />
             <ListenEndPrompt />
             </SyncProvider>
