@@ -52,7 +52,7 @@ export function cleanNights(input: unknown): RamadanNight[] {
     const year = Number(n?.year);
     const night = Number(n?.night);
     const prayer = n?.prayer === "taraweeh" || n?.prayer === "tahajjud" ? n.prayer : null;
-    const part = n?.part === "first" || n?.part === "second" || n?.part === "last" ? n.part : null;
+    const part = ["first", "second", "last", "witr"].includes(n?.part) ? (n.part as RamadanNight["part"]) : null;
     if (!Number.isInteger(year) || year < 1400 || !Number.isInteger(night) || night < 1 || night > 30 || !prayer || !part) continue;
     const key = `${year}-${night}-${prayer}-${part}`;
     if (seen.has(key)) continue;

@@ -20,6 +20,8 @@ import { makkahPrayerTimes } from "@/lib/api/prayerTimes";
 import { addDays, makkahToday } from "@/lib/imamate";
 import { newestAdded } from "@/lib/sort";
 import { RamadanCard } from "@/components/RamadanCard";
+import { RamadanHome } from "@/components/RamadanHome";
+import { EidHome } from "@/components/EidHome";
 import { HomeBrowser, type HomeSection } from "@/components/HomeBrowser";
 import { recordings } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
@@ -106,7 +108,34 @@ export default async function HomePage() {
   const collections = homeCollections(allLists.flat(), surahIndex);
 
   // مقتطف اليوم: من آخر ٣٠ مقطع، والاختيار بيحصل في المتصفح بتاريخ مكة
-  const clipCards = (await loadClips()).slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
+  const allClips = await loadClips();
+  const clipCards = allClips.slice(0, 30).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) }));
+  // رئيسية رمضان: مقاطع ليالي رمضان (المربوطة بتسجيل تراويح فيه السنة والليلة)، الأحدث الأول. ولو مفيش: كل المقاطع
+  const nightOf = new Map(taraweeh.filter((r) => r.hijriYear && r.night).map((r) => [r.id, r]));
+  const ramadanClipCards = allClips
+    .flatMap((c) => {
+      const r = c.recordingId ? nightOf.get(c.recordingId) : undefined;
+      return r ? [{ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey), year: r.hijriYear!, night: r.night!, at: c.createdAt }] : [];
+    })
+    .sort((a, b) => b.year - a.year || b.night - a.night || b.at.localeCompare(a.at))
+    .slice(0, 30)
+    .map(({ at: _at, night: _night, ...c }) => c);
+
+  // العيد: ملخص آخر رمضان عندنا تسجيلاته
+  const eidYear = Math.max(0, ...taraweeh.map((r) => r.hijriYear ?? 0));
+  const eidRecs = taraweeh.filter((r) => r.hijriYear === eidYear && r.night);
+  const eidIds = new Set(eidRecs.map((r) => r.id));
+  const eid = {
+    year: eidYear,
+    nights: new Set(eidRecs.map((r) => r.night)).size,
+    lastNight: eidRecs.length ? Math.max(...eidRecs.map((r) => r.night!)) : null,
+    hours: Math.round(eidRecs.reduce((s, r) => s + (r.durationSec ?? 0), 0) / 3600),
+    clips: allClips.filter((c) => c.recordingId && eidIds.has(c.recordingId)).map((c) => ({ id: c.id, title: c.title, poster: clipFileUrl(c.posterKey) })),
+  };
+
+  const restStats = sections.filter((s) => s.total > 0 && s.slug !== "rare").map((s) => ({ slug: s.slug, title: s.title, total: s.total }));
+  // رئيسية رمضان: «تلاوات الشيخ طول السنة» فيها كمان المقتطفات كلها (مش مقاطع رمضان بس)
+  const ramadanRest = allClips.length ? [...restStats, { slug: "clips", title: "مقتطفات", total: allClips.length }] : restStats;
 
   const newest = newestAdded(allLists.flat()).slice(0, 5);
 
@@ -118,7 +147,26 @@ export default async function HomePage() {
 
   return (
     <>
-    {/* الموبايل: الرئيسية الجديدة (زي التطبيق). من md وفوق: زي ما هي */}
+    {/*
+      رئيسيتين في نفس الصفحة، وواحدة بس بتظهر حسب data-season (globals.css):
+      رمضان الأول عشان رابط «ختمتي» (/#khatma) يلاقي بانر الختمة اللي في رمضان.
+    */}
+    <div className="season-ramadan">
+      <div className="season-eid">
+        <EidHome {...eid} />
+      </div>
+      <div className="season-no-eid">
+        <RamadanHome
+          taraweeh={taraweeh}
+          imamate={imamate}
+          clips={ramadanClipCards.length ? ramadanClipCards : clipCards}
+          stats={ramadanRest}
+          wirdItems={wirdItems}
+        />
+      </div>
+    </div>
+    {/* الوضع العادي: على الموبايل الرئيسية الجديدة (زي التطبيق)، ومن md وفوق زي البرودكشن */}
+    <div className="season-regular">
     <div className="md:hidden">
       <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} now={<NowCard slots={imamate} times={times} last={lastFard} />} />
     </div>
@@ -143,6 +191,7 @@ export default async function HomePage() {
       {/* القسم اللي لسه مفيهوش تسجيلات (زي التلاوات النادرة في الأول) مبيظهرش كتاب */}
       <HomeBrowser sections={sections.filter((s) => s.total > 0)} />
       <InstallCard />
+    </div>
     </div>
     </>
   );

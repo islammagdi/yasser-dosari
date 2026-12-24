@@ -1,4 +1,4 @@
-import { IMAMATE_WEEKS, RAMADAN_NIGHTS } from "@/data/imamate";
+import { IMAMATE_WEEKS, RAMADAN_NIGHTS, withSeed } from "@/data/imamate";
 import { loadImamateDoc } from "@/lib/admin/imamateStore";
 import type { ImamateWeek, RamadanNight } from "@/types";
 import { expandFridays, expandRamadan, expandWeeks } from "@/lib/imamate";
@@ -107,4 +107,10 @@ export async function imamateFallback(): Promise<{ weeks: ImamateWeek[]; nights:
     }
   }
   return { weeks, nights };
+}
+
+/** كل ليالي الشيخ في رمضان (كل السنين)، لصفحات الليالي: من لوحة التحكم، ومعاها ١٤٤٧ لو مش متسجلة */
+export async function ramadanNights(): Promise<RamadanNight[]> {
+  const doc = await loadImamateDoc();
+  return withSeed(doc ? doc.ramadan : (await imamateFallback()).nights);
 }

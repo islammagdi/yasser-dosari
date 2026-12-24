@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "app-v2": false
+      "app-v2": false,
+      "ui-redesign": false
     }
   }
 }

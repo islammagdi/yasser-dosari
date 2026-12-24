@@ -9,7 +9,10 @@ import { SyncProvider } from "@/components/SyncProvider";
 import { RegisterSW } from "@/components/RegisterSW";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteHeaderClassic } from "@/components/SiteHeaderClassic";
+import { MobileTabBarRamadan } from "@/components/MobileTabBarRamadan";
 import { themeInitScript } from "@/components/ThemeToggle";
+import { seasonInitScript, type SeasonMode } from "@/lib/season";
 import { AdminShortcut } from "@/components/AdminShortcut";
 import { DomainMove } from "@/components/DomainMove";
 import { MediaGuard } from "@/components/MediaGuard";
@@ -25,7 +28,7 @@ import { OfflineBar } from "@/components/OfflineBar";
  * هيكل الصفحة كله (html و body والهيدر والمشغّل والفوتر).
  * بيستخدمه app/[lang]/layout.tsx (الموقع بالعربي والإنجليزي). اللوحة ليها هيكلها في app/admin/layout.tsx.
  */
-export function SiteShell({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang; seasonMode?: SeasonMode; children: React.ReactNode }) {
   const { t } = makeL(lang);
   return (
     <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning className={fontVars}>
@@ -33,6 +36,8 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
       <head>
         {/* لازم يشتغل قبل أول رسم، عشان اللي اختار الغامق ميشوفش وميض فاتح */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* وضع رمضان: بعد سكريبت الوضع، عشان لون شريط المتصفح بتاع رمضان يكسب */}
+        <script dangerouslySetInnerHTML={{ __html: seasonInitScript(seasonMode) }} />
       </head>
       <body>
         <LangProvider lang={lang}>
@@ -47,9 +52,12 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             >
               {t("تخطَّ إلى المحتوى")}
             </a>
-            {/* الموبايل (أقل من md) زي التطبيق: كل صفحة ليها رأسها، والتنقل من التابات تحت.
-                md:contents عشان الهيدر يفضل sticky على الكمبيوتر */}
-            <div className="max-md:hidden md:contents">
+            {/* الوضع العادي: الهيدر من md وفوق بس (الموبايل زي التطبيق: كل صفحة ليها رأسها والتنقل من التابات تحت).
+                رمضان: هيدر رمضان على كل المقاسات. واحد بس بيظهر حسب data-season (globals.css) */}
+            <div className="season-regular max-md:hidden md:contents">
+              <SiteHeaderClassic />
+            </div>
+            <div className="season-ramadan contents">
               <SiteHeader />
             </div>
             <main id="main" className="mx-auto w-full max-w-page px-4 pb-[calc(8rem+var(--tabbar))] pt-6 sm:px-6 sm:pt-10">
@@ -68,7 +76,12 @@ export function SiteShell({ lang, children }: { lang: Lang; children: React.Reac
             </div>
             <AdminShortcut />
             <PlayerBar />
-            <MobileTabBar />
+            <div className="season-regular contents">
+              <MobileTabBar />
+            </div>
+            <div className="season-ramadan contents">
+              <MobileTabBarRamadan />
+            </div>
             <RadioPresence />
             <InstallPrompt />
             <ListenEndPrompt />

@@ -7,7 +7,7 @@ import type { L } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 import type { ImamateSlot } from "@/types";
 import { ImamateAlerts } from "@/components/ImamateAlerts";
-import { CalendarButtons } from "@/components/CalendarButtons";
+import { CalendarButtons, CopyFeed } from "@/components/CalendarButtons";
 import { RecordingList } from "@/components/RecordingList";
 import { newestPrayed } from "@/lib/sort";
 
@@ -153,13 +153,10 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
             </p>
           </div>
           <CalendarButtons google={google} webcal={webcal} feed={feed} />
-          <p className="text-sm leading-6 text-muted">
-            
-            {t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}{" "}
-            <span dir="ltr" className="select-all break-all font-mono text-[13px] text-text">
-              {feed}
-            </span>
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-sm leading-6 text-muted">{t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}</p>
+            <CopyFeed feed={feed} />
+          </div>
         </section>
 
         {latest.length > 0 && (

@@ -10,7 +10,7 @@ import { PauseIcon, PlayIcon } from "./icons";
 
 // نفس أسماء الأجزاء في الموقع كله (lib/imamate)
 const PART_SHORT = NIGHT_PART_LABELS;
-const PART_ORDER: Record<NightPart, number> = { first: 0, second: 1, last: 2 };
+const PART_ORDER: Record<NightPart, number> = { first: 0, second: 1, last: 2, witr: 3 };
 
 /** الكارت بيظهر في رمضان، أو قبله بشهر لو الجدول اتعلن */
 const SHOW_BEFORE_DAYS = 30;

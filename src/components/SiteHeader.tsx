@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { usePathname } from "@/lib/i18n/nav";
 import { CATEGORIES } from "@/lib/categories";
+import { useSeason } from "@/lib/useSeason";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TranslateIcon } from "./LangSwitch";
@@ -11,70 +13,95 @@ import { PlaylistIcon, SearchIcon } from "./icons";
 import { SyncButton } from "./SyncButton";
 
 /**
- * ديسكتوب (من ١٢٨٠px، تصميم Figma «Ind Header»): اللوجو والأقسام على اليمين، والأدوات على الشمال
- * موبايل وتابلت: اللوجو، والبحث، والثيم بس. التنقل كله في شريط التابات اللي تحت (MobileTabBar)
+ * الهيدر الجديد (الريديزاين):
+ * - ديسكتوب (من ١٢٨٠px): شريط عايم في النص، شفاف فوق blur، على قد محتواه.
+ *   «التلاوات» بتفتح قايمة صغيرة بالأقسام الخمسة (نفس لوحة التابات في الموبايل).
+ * - موبايل وتابلت: اللوجو والبحث واللغة والوضع. التنقل كله في MobileTabBar.
+ * - في رمضان: الروابط بتبقى: الليالي، مقاطع رمضان، ختمتي، جدول التراويح، الإذاعة، وباقي الأقسام.
+ *   («رمضان ١٤٤٨» نفسها بقت جوه قوس الهيرو.)
+ *   وزرار الفاتح/الغامق بيختفي (الموقع ليلي طول الشهر).
  */
 export function SiteHeader() {
   const { t } = useL();
-  
   const pathname = usePathname();
+  const season = useSeason();
+  const ramadan = season === "ramadan";
+
+  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  const onCategory = CATEGORIES.some((c) => under(`/${c.slug}`));
   const onPlaylists = pathname === "/favorites" || pathname === "/playlists" || pathname.startsWith("/playlists/");
-  const onQuran = pathname === "/quran" || pathname.startsWith("/quran/");
-  const onClips = pathname === "/clips";
-  const onSurah = pathname === "/surah" || pathname.startsWith("/surah/");
   const onSearch = pathname === "/search";
-  const isActive = (slug: string) => pathname === `/${slug}` || pathname.startsWith(`/${slug}/`);
+  // الموبايل في نسخة التطبيق: كل صفحة ليها رأسها. هيدر رمضان بيظهر على الموبايل بس في الرئيسية وصفحات رمضان اللي ملهاش رأس خاص
+  const mobileHeader = pathname === "/" || under("/nights") || under("/imamate/ramadan") || under("/clips/ramadan");
 
-  const iconBtn = "glass-card relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors md:h-12 md:w-12";
-
-  // ديسكتوب (Figma: Ind Header): عناصر بارتفاع الهيدر كله (٧٢)، والنشط بخلفية accent وخط تحته
-  const navItems = [
-    { href: "/", label: "الرئيسية", active: pathname === "/" },
-    ...CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.label, active: isActive(c.slug) })),
-    { href: "/quran", label: "قراءة", active: onQuran },
+  // النسخة العادية: الرئيسية، والتلاوات (قايمة بالأقسام)، وباقي الصفحات
+  const links = [
     { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
-    { href: "/clips", label: "مقتطفات", active: onClips },
-    { href: "/surah", label: "السور", active: onSurah },
+    { href: "/clips", label: "مقتطفات", active: pathname === "/clips" },
+    { href: "/quran", label: "المصحف", active: under("/quran") },
+    { href: "/surah", label: "السور", active: under("/surah") },
+    { href: "/imamate", label: "جدول الإمامة", active: under("/imamate") },
   ];
-  const deskAction = "relative flex h-[72px] shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-text transition-colors hover:bg-fg/5";
+  // رمضان: الانتباه كله للتراويح والمقاطع، وباقي الموقع في قايمة «باقي الأقسام»
+  const ramadanLinks = [
+    { href: "/nights", label: "الليالي", active: under("/nights") },
+    { href: "/clips/ramadan", label: "مقاطع رمضان", active: pathname === "/clips/ramadan" },
+    { href: "/#khatma", label: "ختمتي", active: false },
+    { href: "/imamate/ramadan", label: "جدول التراويح", active: under("/imamate") },
+    { href: "/radio", label: "الإذاعة", active: pathname === "/radio" },
+  ];
+  const categoryItems = CATEGORIES.map((c) => ({ href: `/${c.slug}`, label: c.title, icon: null }));
+  const restItems = [
+    ...categoryItems,
+    { href: "/quran", label: "المصحف", icon: null },
+    { href: "/surah", label: "السور", icon: null },
+    // «مقاطع رمضان» في الشريط، وكل المقتطفات هنا
+    { href: "/clips", label: "المقتطفات", icon: null },
+  ];
+
+  const pill = (active: boolean) =>
+    `flex h-10 items-center whitespace-nowrap rounded-full px-4 button-sm transition-colors duration-300 ease-out focus-visible:outline-offset-0 ${
+      active ? "bg-accent text-accent-ink" : "font-medium text-text hover:bg-fg/5"
+    }`;
+  const tool =
+    "relative flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-line bg-raised px-2.5 text-text transition-colors duration-300 ease-out hover:border-line-strong active:scale-[0.98]";
+
 
 
   return (
-    <header className="glass sticky top-0 z-30 border-b border-gold/25">
-      {/* ---------- ديسكتوب ---------- */}
-      <div className="mx-auto hidden h-[72px] max-w-page items-center justify-between gap-4 px-8 xl:flex">
-        <div className="flex min-w-0 items-center gap-4">
-          <Link href="/" className="flex h-[72px] shrink-0 items-center">
-            <Logo label={t("الشيخ ياسر الدوسري")} className="h-11 w-[176px]" />
-          </Link>
-          <nav aria-label={t("الأقسام")} className="flex items-center gap-1">
-            {navItems.map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={n.active ? "page" : undefined}
-                className={`relative flex h-[72px] items-center justify-center whitespace-nowrap rounded-sm px-3 text-base leading-6 transition-colors 2xl:px-4 ${
-                  // النشط: في الفاتح الأخضر الأساسي والكلمة بيضا، وفي الغامق دهبي زي التصميم
-                  n.active
-                    ? "bg-accent font-semibold text-[#fff] dark:text-accent-ink"
-                    : "font-medium text-text hover:bg-fg/5"
-                }`}
-              >
-                {t(n.label)}
-                {n.active && (
-                  <span aria-hidden className="absolute inset-x-2 bottom-0 h-1.5 rounded-full bg-[#fff]/45 dark:bg-accent-hover" />
-                )}
+    <header className={`pointer-events-none sticky top-0 z-30 px-3 pt-3 xl:px-6 xl:pt-4 ${mobileHeader ? "" : "max-md:hidden"}`}>
+      {/* ---------- ديسكتوب: شريط عايم ---------- */}
+      <div className="pointer-events-auto mx-auto hidden w-fit max-w-full items-center gap-4 rounded-full border border-line bg-raised/80 py-2 pe-2 ps-5 shadow-float backdrop-blur-xl xl:flex">
+        <Link href="/" className="flex shrink-0 items-center">
+          <Logo label={t("الشيخ ياسر الدوسري")} className="h-9 w-[144px]" />
+        </Link>
+        <nav aria-label={t("الأقسام")} className="flex items-center gap-1">
+          {ramadan ? (
+            <>
+              {ramadanLinks.map((n) => (
+                <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined} className={pill(n.active)}>
+                  {t(n.label)}
+                </Link>
+              ))}
+              <NavMenu label="باقي الأقسام" items={restItems} active={onCategory || under("/quran") || under("/surah")} pill={pill} />
+            </>
+          ) : (
+            <>
+              <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={pill(pathname === "/")}>
+                {t("الرئيسية")}
               </Link>
-            ))}
-          </nav>
-        </div>
-
-        <div className="flex shrink-0 items-center">
-          <LangSwitch className={`${deskAction} min-w-[72px] px-4 font-medium`}>
-            <TranslateIcon />
-          </LangSwitch>
-          <Link href="/search" aria-label={t("البحث")} aria-current={onSearch ? "page" : undefined} className={`${deskAction} ${onSearch ? "text-gold" : ""}`}>
-            <SearchIcon className="h-6 w-6" />
+              <NavMenu label="التلاوات" items={categoryItems} active={onCategory} pill={pill} />
+              {links.map((n) => (
+                <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined} className={pill(n.active)}>
+                  {t(n.label)}
+                </Link>
+              ))}
+            </>
+          )}
+        </nav>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Link href="/search" aria-label={t("البحث")} aria-current={onSearch ? "page" : undefined} className={`${tool} ${onSearch ? "text-gold" : ""}`}>
+            <SearchIcon className="h-5 w-5" />
           </Link>
           {/* قوائم التشغيل (والمفضلة جواها): على الموبايل موجودة في «المزيد»، وعلى الديسكتوب هنا */}
           <Link
@@ -82,34 +109,89 @@ export function SiteHeader() {
             aria-label={t("قوائم التشغيل")}
             title={t("قوائم التشغيل")}
             aria-current={onPlaylists ? "page" : undefined}
-            className={`${deskAction} ${onPlaylists ? "text-gold" : ""}`}
+            className={`${tool} ${onPlaylists ? "text-gold" : ""}`}
           >
-            <PlaylistIcon className="h-6 w-6" />
+            <PlaylistIcon className="h-5 w-5" />
           </Link>
-          <SyncButton className={deskAction} />
-          <ThemeToggle className={deskAction} />
+          <SyncButton className={tool} />
+          <LangSwitch className={`${tool} gap-1 px-3 caption-3`}>
+            <TranslateIcon className="h-5 w-5" />
+          </LangSwitch>
+          {!ramadan && <ThemeToggle className={tool} />}
         </div>
       </div>
 
       {/* ---------- موبايل وتابلت ---------- */}
-      <div className="mx-auto grid max-w-page grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-2.5 sm:px-6 md:py-3 xl:hidden">
-        <Link href="/" className="flex min-h-11 items-center justify-self-start">
-          <Logo label={t("الشيخ ياسر الدوسري")} className="w-[144px] sm:w-[176px]" />
+      <div className="pointer-events-auto mx-auto flex max-w-page items-center justify-between gap-3 rounded-full border border-line bg-raised/80 py-1.5 pe-1.5 ps-4 shadow-soft backdrop-blur-xl xl:hidden">
+        <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2">
+          <Logo label={t("الشيخ ياسر الدوسري")} className="w-[128px] sm:w-[160px]" />
         </Link>
-        <div className="flex items-center gap-2 justify-self-end">
+        <div className="flex items-center gap-1.5">
           <Link
             href="/search"
             aria-label={t("البحث")}
             aria-current={onSearch ? "page" : undefined}
-            className={`${iconBtn} ${onSearch ? "text-gold" : "text-muted hover:text-text"}`}
+            className={`${tool} h-11 min-w-11 ${onSearch ? "text-gold" : ""}`}
           >
             <SearchIcon className="h-5 w-5" />
           </Link>
-          <LangSwitch className={`${iconBtn} w-auto px-3 text-sm font-semibold text-muted hover:text-text md:w-auto`} />
-          <ThemeToggle className={`${iconBtn} text-muted hover:text-text`} />
+          <LangSwitch className={`${tool} h-11 min-w-11 px-3 caption-3`} />
+          {!ramadan && <ThemeToggle className={`${tool} h-11 min-w-11`} />}
         </div>
       </div>
-
     </header>
+  );
+}
+
+type MenuItem = { href: string; label: string; icon: React.ReactNode };
+
+/** قايمة صغيرة في الديسكتوب («التلاوات»، أو «باقي الأقسام» في رمضان): بتتقفل بـ Escape أو بالضغط برّاها أو لما الصفحة تتغير */
+function NavMenu({ label, items, active, pill }: { label: string; items: MenuItem[]; active: boolean; pill: (active: boolean) => string }) {
+  const { t } = useL();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} className={`${pill(active)} gap-1.5`}>
+        {t(label)}
+        <svg aria-hidden viewBox="0 0 24 24" className={`h-4 w-4 transition-transform duration-300 ease-out ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <ul className="absolute start-0 top-[calc(100%+12px)] w-64 rounded-3xl border border-line bg-raised p-2 shadow-float">
+          {items.map((it) => {
+            const here = pathname === it.href || pathname.startsWith(`${it.href}/`);
+            return (
+              <li key={it.href}>
+                <Link
+                  href={it.href}
+                  aria-current={here ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 body-5 transition-colors duration-300 ease-out ${here ? "bg-accent/10 text-text" : "text-text hover:bg-fg/5"}`}
+                >
+                  {it.icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">{it.icon}</span>}
+                  {t(it.label)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

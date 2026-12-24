@@ -5,6 +5,8 @@ import { countReports } from "@/lib/admin/reports";
 import { countToDownload } from "@/lib/admin/toDownload";
 import { listBackups } from "@/lib/admin/backup";
 import { countSubscriptions } from "@/lib/push/server";
+import { loadSeasonMode } from "@/lib/admin/seasonStore";
+import { seasonAt } from "@/lib/season";
 import { recordings } from "@/lib/api";
 import { hijriDayLabel, IMAMATE_PRAYER_LABELS, makkahToday } from "@/lib/imamate";
 import { toArabicDigits } from "@/lib/format";
@@ -71,7 +73,7 @@ export default async function AdminHome(props: { searchParams: Promise<{ r?: str
   const searchParams = await props.searchParams;
   const range = RANGES.find((r) => String(r.days) === searchParams.r)?.days ?? 7;
   const today = makkahToday(new Date());
-  const [stats, lib, reports, toDownload, backups, subs, slots] = await Promise.all([
+  const [stats, lib, reports, toDownload, backups, subs, slots, season] = await Promise.all([
     safe(loadStats(range)),
     safe(loadLibrary()),
     countReports().catch(() => 0),
@@ -79,7 +81,10 @@ export default async function AdminHome(props: { searchParams: Promise<{ r?: str
     safe(listBackups("catalog")),
     safe(countSubscriptions()),
     safe(recordings.imamate()),
+    safe(loadSeasonMode()),
   ]);
+  const seasonNow = season === "auto" || !season ? seasonAt(new Date()) : season;
+  const seasonLabel = `${season === "auto" || !season ? "تلقائي" : "يدوي"} · ${seasonNow === "ramadan" ? "رمضان" : seasonNow === "eid" ? "العيد" : "عادي"}`;
   const next = slots?.filter((s) => s.date >= today).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")))[0];
 
   return (
@@ -167,7 +172,8 @@ export default async function AdminHome(props: { searchParams: Promise<{ r?: str
         </>
       )}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatusItem label="وضع رمضان" value={seasonLabel} href="/admin/season" />
         <StatusItem
           label="الإمامة الجاية"
           value={next ? `${next.prayer === "jumuah" ? "الجمعة" : IMAMATE_PRAYER_LABELS[next.prayer]} ${next.date === today ? "النهارده" : dayMonth(next.date)}${next.backup ? " · احتياطي" : ""}` : "مفيش مواعيد جاية"}

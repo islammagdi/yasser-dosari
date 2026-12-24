@@ -11,7 +11,7 @@ const CATS = CATEGORIES.map((c) => c.slug);
 const ROOTS = new Set(["/", "/radio", "/clips", "/library", ...CATS.map((c) => `/${c}`)]);
 
 /** صفحات فيها رجوع خاص بيها في تصميمها (صفحة التلاوة، البحث، الإعدادات، القارئ، القوايم) */
-const OWN: RegExp[] = [new RegExp(`^/(${CATS.join("|")})/[^/]+$`), /^\/search/, /^\/settings/, /^\/quran\/\d+/, /^\/playlists\/.+/, /^\/favorites/];
+const OWN: RegExp[] = [new RegExp(`^/(${CATS.join("|")})/[^/]+$`), /^\/search/, /^\/settings/, /^\/quran\/\d+/, /^\/playlists\/.+/, /^\/favorites/, /^\/nights\/\d+\/\d+/];
 
 /**
  * عدد الصفحات اللي ورانا جوه الموقع في التاب ده (تنقّل جديد +١، رجوع −١).

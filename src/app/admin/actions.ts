@@ -177,7 +177,6 @@ export interface EntryPatch {
   nightPart?: RecordingNightPart | null;
 }
 
-/** تعديل تسجيل موجود في الكتالوج */
 /** بيطبّق تعديل على سطر في الكتالوج (من غير حفظ) */
 function patchEntry(videoId: string, e: CatalogEntry, patch: EntryPatch): CatalogEntry {
   // تغيير القسم: نعيد قراءة العنوان الأصلي بقواعد القسم الجديد (التاريخ والصلاة ورقم الليلة)
@@ -1024,5 +1023,23 @@ export async function deleteReportAction(key: string): Promise<ActionResult> {
     return { ok: true, message: "اتمسح البلاغ." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "حصلت مشكلة." };
+  }
+}
+
+// ---------- وضع رمضان ----------
+
+/** تلقائي بالتقويم، أو رمضان/عادي لكل الناس. بيحدّث كل صفحات الموقع */
+export async function saveSeason(mode: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const { SEASON_MODES } = await import("@/lib/season");
+    const { saveSeasonMode, SEASON_TAG } = await import("@/lib/admin/seasonStore");
+    if (!SEASON_MODES.includes(mode as never)) return { ok: false, message: "اختيار غير معروف" };
+    await saveSeasonMode(mode as (typeof SEASON_MODES)[number]);
+    revalidateTag(SEASON_TAG);
+    revalidatePath("/", "layout");
+    return { ok: true, message: "تم الحفظ، والموقع هيتحدّث خلال دقيقة." };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "تعذّر الحفظ" };
   }
 }

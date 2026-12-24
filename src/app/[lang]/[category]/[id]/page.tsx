@@ -242,6 +242,18 @@ export default async function RecordingPage(props: Props) {
             timings={timings}
           />
         )}
+        {recording.category === "taraweeh" && recording.night && recording.hijriYear && (
+          <Link
+            href={`/nights/${recording.hijriYear}/${recording.night}`}
+            className="flex items-center justify-between gap-3 rounded-3xl border border-gold/30 bg-gold/5 px-5 py-4 transition-colors hover:border-gold/60"
+          >
+            <span className="flex flex-col">
+              <span className="text-xs font-semibold text-gold">{l.t("صفحة الليلة")}</span>
+              <b className="font-semibold">{l.t("كل تسجيلات ليلة {n} رمضان {y} هـ", { n: l.toArabicDigits(recording.night), y: l.toArabicDigits(recording.hijriYear) })}</b>
+            </span>
+            <span aria-hidden className="text-gold-soft">{l.en ? "→" : "←"}</span>
+          </Link>
+        )}
         {(prev || next) && (
           <nav aria-label={l.t("التنقل بين التلاوات")} className="grid grid-cols-2 gap-2 md:hidden">
             <NeighborPill r={prev} dir="prev" l={l} />

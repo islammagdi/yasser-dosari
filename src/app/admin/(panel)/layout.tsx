@@ -46,6 +46,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       items: [
         { href: "/admin/status", label: "حالة الموقع" },
         { href: "/admin/backups", label: "النسخ الاحتياطية" },
+        { href: "/admin/season", label: "وضع رمضان" },
       ],
     },
   ];

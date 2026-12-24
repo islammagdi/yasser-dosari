@@ -8,7 +8,7 @@ import { surahsMentioned } from "./surahIndex";
 /** "١٤ رمضان ١٤٤٦ هـ" / "14 Ramadan 1446 AH" — اليوم والشهر اختياريين */
 export function hijriDateLabel(day?: number, month?: number, year?: number, lang: Lang = "ar"): string {
   if (!year) return "";
-  return [day ? toArabicDigits(day, lang) : "", month ? hijriMonthName(month, lang) : "", lang === "en" ? `${year} AH` : `${toArabicDigits(year)} هـ`]
+  return [day ? toArabicDigits(day, lang) : "", month ? hijriMonthName(month, lang) : "", lang === "en" ? `${year}\u00A0AH` : `${toArabicDigits(year)}\u00A0هـ`]
     .filter(Boolean)
     .join(" ");
 }
@@ -48,7 +48,7 @@ export function normalizeRecording(r: Recording): Recording {
     return { ...out, title: `${label}${date ? `، ${date}` : ""}`, titleEn: `${prayerLabelEn(r)}${dateEn ? `, ${dateEn}` : ""}` };
   }
   if (r.category === "taraweeh" && r.night) {
-    const year = r.hijriYear ? ` ${toArabicDigits(r.hijriYear)} هـ` : "";
+    const year = r.hijriYear ? ` ${toArabicDigits(r.hijriYear)}\u00A0هـ` : "";
     return { ...out, title: `ليلة ${toArabicDigits(r.night)} رمضان${year}`, titleEn: `Night ${r.night} of Ramadan${r.hijriYear ? ` ${r.hijriYear} AH` : ""}` };
   }
   if (r.category === "lectures" && r.lectureType === "khutbah" && !r.title) {

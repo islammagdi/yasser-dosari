@@ -19,3 +19,20 @@ export const IMAMATE_WEEKS: ImamateWeek[] = [
  * مثال: { year: 1448, night: 1, prayer: "taraweeh", part: "last" } = التسليمات الأخيرة والوتر ليلة ١ رمضان
  */
 export const RAMADAN_NIGHTS: RamadanNight[] = [];
+
+/**
+ * ليالي الشيخ في رمضان ١٤٤٧ من جدول رئاسة الشؤون الدينية، عشان تسجيلاتها يبقى ليها صفحات ليالي.
+ * بتتضاف لوحدها لو لوحة التحكم مفيهاش ولا ليلة من ١٤٤٧، وأول ما تحفظ ١٤٤٧ من اللوحة، اللي في اللوحة هو اللي بيمشي.
+ */
+const n = (night: number, prayer: RamadanNight["prayer"], part: RamadanNight["part"]): RamadanNight => ({ year: 1447, night, prayer, part });
+export const RAMADAN_1447: RamadanNight[] = [
+  ...[3, 9, 15].map((x) => n(x, "taraweeh", "first")),
+  ...[6, 12, 18, 22, 24, 25, 30].map((x) => n(x, "taraweeh", "last")),
+  n(23, "tahajjud", "first"),
+  n(27, "tahajjud", "first"),
+  n(29, "tahajjud", "last"),
+];
+
+export function withSeed(nights: RamadanNight[]): RamadanNight[] {
+  return nights.some((x) => x.year === 1447) ? nights : [...nights, ...RAMADAN_1447];
+}

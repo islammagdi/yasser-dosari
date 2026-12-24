@@ -12,7 +12,7 @@ const DEFAULT_DESC = "مقاطع قصيرة من تلاوات الشيخ ياس�
  * بدل صورة الموقع العادية.
  */
 export async function generateMetadata(
-  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string }> }
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
 ): Promise<Metadata> {
   const searchParams = await props.searchParams;
   const params = await props.params;
@@ -45,7 +45,7 @@ export async function generateMetadata(
 export const dynamic = "force-dynamic";
 
 export default async function ClipsPage(
-  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string }> }
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
@@ -55,8 +55,22 @@ export default async function ClipsPage(
   // لو التصنيف مش موجود (اتمسح أو الرابط غلط) بنعرض كل المقاطع عادي
   const wanted = searchParams.tag?.trim();
   const tagged = wanted ? visible.filter((c) => c.tag === wanted) : [];
-  const tag = tagged.length ? wanted : undefined;
-  const clips = tag ? tagged : visible;
+  let tag = tagged.length ? wanted : undefined;
+  let clips = tag ? tagged : visible;
+
+  // ?ramadan=1448: جاي من مقاطع رمضان، فالريل بيكمّل في مقاطع ليالي رمضان السنة دي بس
+  // (المقطع المربوط بتسجيل تراويح سنته الهجرية دي وفيه رقم الليلة)
+  const season = Number(searchParams.ramadan);
+  if (!tag && Number.isInteger(season) && season > 1400) {
+    const nights = new Set(
+      (await recordings.list({ category: "taraweeh" })).filter((r) => r.hijriYear === season && r.night).map((r) => r.id),
+    );
+    const inSeason = visible.filter((c) => c.recordingId && nights.has(c.recordingId));
+    if (inSeason.length) {
+      clips = inSeason;
+      tag = l.t("رمضان {y}", { y: l.toArabicDigits(season) });
+    }
+  }
 
   // التسجيل الكامل لكل مقطع (أي قسم)، عشان زرار «اسمعه كامل»
   const linked = new Set(clips.flatMap((c) => (c.recordingId ? [c.recordingId] : [])));
