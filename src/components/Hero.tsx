@@ -142,7 +142,7 @@ export function Hero({ recent, imamate, dailyPool, dailyPinned, dailyPeriods, to
                   <span className="text-[13px] font-semibold text-[#E7CD94]">{playingNow ? t("يعمل الآن") : label}</span>
                   <Link
                     href={`/${featured.category}/${featured.id}`}
-                    className="truncate font-display text-2xl font-bold leading-snug hover:text-[#E7CD94] sm:text-[28px]"
+                    className="line-clamp-2 font-display sm:line-clamp-1 text-2xl font-bold leading-snug hover:text-[#E7CD94] sm:text-[28px]"
                   >
                     {title}
                   </Link>

@@ -69,7 +69,8 @@ export function RamadanCountdown({ now }: { now: Date }) {
           const isRamadan = i === months.length - 1;
           const state = isRamadan ? "ramadan" : i < currentIndex ? "past" : i === currentIndex ? "now" : "future";
           return (
-            <li key={m} className="flex min-w-[44px] flex-col items-center gap-2">
+            // على الموبايل الصف مبيكفيش: بنخبّي الشهور اللي فاتت ونسيب الشهر اللي قبله بس، فالشهر الحالي يبان على طول
+            <li key={m} className={`flex min-w-[44px] flex-col items-center gap-2 ${i < currentIndex - 1 ? "max-sm:hidden" : ""}`}>
               <Moon state={state} />
               <span className={`whitespace-nowrap text-xs ${state === "now" || isRamadan ? "font-semibold text-[#E7CD94]" : "text-[#A9B7AF]"}`}>
                 {m}
