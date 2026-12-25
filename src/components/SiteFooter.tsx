@@ -37,6 +37,9 @@ export function SiteFooter({ lang }: { lang: Lang }) {
           <Link href="/contact" className={link}>
             {t("تواصل معنا")}
           </Link>
+          <Link href="/faq" className={link}>
+            {t("الأسئلة الشائعة")}
+          </Link>
           <Link href="/about#sources" className={link}>
             {t("المصادر")}
           </Link>

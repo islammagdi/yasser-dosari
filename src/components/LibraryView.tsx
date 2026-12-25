@@ -87,6 +87,7 @@ export function LibraryView() {
     { href: "/radio", title: "الإذاعة", live: radioOnAir },
     { href: "/imamate", title: "جدول الإمامة" },
     { href: "/surah", title: "التلاوات بالسور" },
+    { href: "/faq", title: "الأسئلة الشائعة" },
     { href: "/about", title: "عن الموقع" },
     { href: "/contact", title: "تواصل معنا" },
   ];

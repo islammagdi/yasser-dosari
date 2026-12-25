@@ -1,4 +1,5 @@
 import { OLD_HOST } from "@/lib/site";
+import { unstable_cache } from "next/cache";
 import { K, VID_SINCE, lastDays, pipeline, statsEnabled } from "./redis";
 
 export interface Ranked {
@@ -120,8 +121,16 @@ function refLabel(key: string): string {
   return REF[key] ?? key;
 }
 
+/**
+ * التقرير بيتحفظ دقيقتين: فتح اللوحة أو تغيير المدة أو الـ refresh مش بيقرا كل الأيام من Redis كل مرة
+ * (مدة ٩٠ يوم كانت بتكلّف أكتر من ألف أمر في الفتحة الواحدة).
+ */
 export async function loadStats(range: number): Promise<StatsReport | null> {
   if (!statsEnabled()) return null;
+  return unstable_cache(() => readStats(range), ["stats-report", String(range)], { revalidate: 120 })();
+}
+
+async function readStats(range: number): Promise<StatsReport | null> {
   const days = lastDays(range);
   const prev = lastDays(range * 2).slice(0, range);
   const now = Date.now();

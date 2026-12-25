@@ -12,7 +12,7 @@ import { usePlayer } from "./PlayerProvider";
  * اللي كان في «المزيد» (الإذاعة، الجدول، القوايم، المحفوظ، الربط، عن الموقع) بقى في «مكتبتي».
  * ارتفاعه في --tabbar (globals.css)، وشريط المشغّل والمقتطفات بيترفعوا فوقه بنفس المتغيّر.
  */
-const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings", "/contact", "/quran", "/imamate"];
+const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings", "/contact", "/faq", "/quran", "/imamate"];
 
 export function MobileTabBar() {
   const { t } = useL();

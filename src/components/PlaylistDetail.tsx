@@ -205,7 +205,7 @@ export function PlaylistDetail({
       <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
         {/* ---------- الجنب: الكوفر والاسم والأزرار ---------- */}
         <aside className="flex flex-col gap-5 sm:flex-row sm:items-end lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:self-start">
-          <PlaylistCover id={list.id} name={list.name} favorites={isFav} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-5xl lg:text-[3.4rem]" />
+          <PlaylistCover id={list.id} name={list.name} favorites={isFav} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
 
           <div className="flex min-w-0 flex-col gap-4">
             {editing ? (
@@ -269,7 +269,7 @@ export function PlaylistDetail({
             )}
             <p className="text-sm text-muted">{listTotalLabel(items, l)}</p>
 
-            <div className="flex items-center gap-3">
+            <div className={`flex items-center gap-3 ${items.length ? "" : "hidden"}`}>
               <button
                 type="button"
                 onClick={playAll}
