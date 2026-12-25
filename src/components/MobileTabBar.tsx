@@ -19,7 +19,7 @@ import { usePlayer } from "./PlayerProvider";
  */
 type Sheet = "recitations" | "more" | null;
 
-const MORE_PATHS = ["/surah", "/favorites", "/playlists", "/saved", "/imamate", "/about", "/transfer", "/search"];
+const MORE_PATHS = ["/surah", "/favorites", "/playlists", "/saved", "/imamate", "/about", "/faq", "/transfer", "/search"];
 
 export function MobileTabBar() {
   const { t, href } = useL();
@@ -219,6 +219,11 @@ function TabSheet({ kind, ramadan, onClose }: { kind: "recitations" | "more"; ra
               </Link>
             </li>
             <li aria-hidden className="my-1 h-px bg-fg/10" />
+            <li>
+              <Link href="/faq" onClick={onClose} className="flex min-h-12 items-center rounded-2xl px-4 body-6 text-muted hover:bg-fg/5 hover:text-text">
+                {t("الأسئلة الشائعة")}
+              </Link>
+            </li>
             <li>
               <Link href="/about" onClick={onClose} className="flex min-h-12 items-center rounded-2xl px-4 body-6 text-muted hover:bg-fg/5 hover:text-text">
                 

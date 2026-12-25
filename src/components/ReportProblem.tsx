@@ -1,6 +1,7 @@
 "use client";
 
 import { useL } from "@/lib/i18n/client";
+import Link from "@/lib/i18n/nav";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { NOTE_MAX, REPORT_REASONS, type ReportReason } from "@/lib/reportReasons";
 import { lockScroll } from "@/lib/scrollLock";
@@ -221,6 +222,13 @@ export function ReportProblem({ id, category, position }: { id: string; category
                   {state.kind === "sending" ? t("بيتبعت…") : t("ابعت البلاغ")}
                 </button>
                 <p className="text-xs leading-6 text-muted">{t("مش بنطلب اسمك ولا أي بيانات عنك. بيتبعت مع البلاغ نوع جهازك بس، علشان نعرف لو المشكلة في متصفح معيّن.")}</p>
+                {/* ناس بتكتب أسئلة (زي إزاي أنزّل التطبيق) في البلاغ، وإحنا منقدرش نرد عليهم */}
+                <p className="text-sm leading-7 text-muted">
+                  {t("عندك سؤال عن استخدام الموقع؟")}{" "}
+                  <Link href="/faq" className="font-semibold text-gold-soft underline underline-offset-4">
+                    {t("شوف الأسئلة الشائعة")}
+                  </Link>
+                </p>
               </form>
             )}
           </div>
