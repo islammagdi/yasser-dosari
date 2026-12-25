@@ -43,6 +43,14 @@ function refHost(ref: string, host: string): string | null {
   }
 }
 
+/**
+ * الخطة المجانية في Upstash ليها حد شهري لعدد الأوامر، فبنكتب الحاجات اللي مش بتتغير كل مرة (أسماء الصفحات والتلاوات،
+ * ومدة بقاء المفاتيح) مرة كل كام طلب بس. الأرقام نفسها بتتعدّ كلها زي ما هي.
+ */
+const TITLE_EVERY = 10;
+const EXPIRE_EVERY = 30;
+const sometimes = (n: number) => Math.random() * n < 1;
+
 export async function POST(req: NextRequest) {
   const done = new NextResponse(null, { status: 204 });
   if (!statsEnabled()) return done;
@@ -87,17 +95,17 @@ export async function POST(req: NextRequest) {
       add(K.pv(day), "INCR");
       add(K.pages(day), "ZINCRBY", 1, path);
       const pageTitle = clean(b.pageTitle, 160);
-      if (pageTitle) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
-      const w = Number(b.w) || 0;
-      add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
-      add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
-      if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
+      if (pageTitle && sometimes(TITLE_EVERY)) cmds.push(["HSET", K.titles, `p:${path}`, pageTitle]);
       const ref = refHost(clean(b.ref, 300), host);
-      if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
-      // أول صفحة في الزيارة
+      // الجهاز واللغة والبلد والمصدر بيتعدّوا مرة واحدة في الزيارة (أول صفحة)، مش مع كل صفحة:
+      // النسب نفسها، وأوامر أقل بكتير على Redis
       if (b.land === 1) {
+        const w = Number(b.w) || 0;
+        add(K.dev(day), "HINCRBY", w && w < 768 ? "mobile" : w && w < 1280 ? "tablet" : "desktop", 1);
+        add(K.lang(day), "HINCRBY", clean(b.lang, 5) === "en" ? "en" : "ar", 1);
+        if (country) add(K.ctry(day), "ZINCRBY", 1, country.slice(0, 2).toUpperCase());
+        if (ref) add(K.ref(day), "ZINCRBY", 1, ref);
         add(K.land(day), "ZINCRBY", 1, path);
-        // الزيارة بتتعدّ مرة واحدة لمصدرها، مش مع كل صفحة
         if (ref) add(K.refVisits(day), "ZINCRBY", 1, ref);
       }
     } else {
@@ -107,12 +115,12 @@ export async function POST(req: NextRequest) {
         // مصدر الزيارة اللي التشغيل حصل فيها
         const src = refHost(clean(b.src, 300), host);
         if (src) add(K.refPlays(day), "ZINCRBY", 1, src);
-        if (title) cmds.push(["HSET", K.titles, `r:${id}`, title]);
+        if (title && sometimes(TITLE_EVERY)) cmds.push(["HSET", K.titles, `r:${id}`, title]);
       }
       if (type === "push_subscribe") add(K.subPages(day), "ZINCRBY", 1, path);
       if (type === "clip_view" && id) {
         add(K.clips(day), "ZINCRBY", 1, id);
-        if (title) cmds.push(["HSET", K.titles, `c:${id}`, title]);
+        if (title && sometimes(TITLE_EVERY)) cmds.push(["HSET", K.titles, `c:${id}`, title]);
       }
     }
   }
@@ -122,7 +130,12 @@ export async function POST(req: NextRequest) {
   add(K.uv(day), "PFADD", vid);
   add(K.pp(day), "PFADD", person);
   cmds.push(["ZADD", K.live, Date.now(), vid]);
-  for (const key of touched) cmds.push(["EXPIRE", key, DAY_TTL]);
+  // مدة بقاء مفاتيح اليوم: مش لازم مع كل طلب. طلب من كل ~٣٠ بيجددها، فاليوم اللي فيه زيارات بياخدها في دقايق
+  if (sometimes(EXPIRE_EVERY)) {
+    for (const key of touched) cmds.push(["EXPIRE", key, DAY_TTL]);
+    // واللي مشيوا من «متواجدين دلوقتي» بيتشالوا حتى لو محدش فتح اللوحة
+    cmds.push(["ZREMRANGEBYSCORE", K.live, 0, Date.now() - 10 * 60_000]);
+  }
 
   try {
     await pipeline(cmds);
