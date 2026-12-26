@@ -281,12 +281,19 @@ function CollectionCard({ c }: { c: Omit<HomeCollection, "items"> & { items: Rec
   const { t, toArabicDigits, recitationsLabel } = useL();
   const p = usePlayer();
   const title = t(c.title, { y: c.year ? toArabicDigits(c.year) : "" });
+  // التشكيلة دي هي اللي شغالة؟ (الحالية من ضمنها والقايمة نفس الطول)
+  const playingFrom = !!p.current && p.queue.length === c.items.length && c.items.some((r) => r.id === p.current!.id);
+  const playingThis = playingFrom && p.isPlaying;
   const inner = (
     <>
       <span className={`relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br p-2.5 shadow-float ${TONES[c.tone]}`}>
         <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.16]" />
         <span className="relative text-[10px] font-semibold leading-[14px] text-[#E7CD94]">{t("تشكيلة")}</span>
         <span className="relative line-clamp-2 text-xl leading-[1.15] text-[#F4EEE1] rtl:font-ruqaa ltr:font-bold">{t(c.word)}</span>
+        {/* الضغط بيشغّل التشكيلة كلها على طول */}
+        <span aria-hidden className="absolute end-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-[#E7CD94] text-[#2A1E08] shadow-float">
+          {playingThis ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
+        </span>
       </span>
       <span className="flex flex-col gap-px text-start">
         <span className="line-clamp-2 text-[13px] font-semibold leading-[18px]">{title}</span>
@@ -296,15 +303,14 @@ function CollectionCard({ c }: { c: Omit<HomeCollection, "items"> & { items: Rec
   );
   return (
     <li className="w-[120px] flex-none snap-start">
-      {c.href ? (
-        <Link href={c.href} className="flex flex-col gap-2">
-          {inner}
-        </Link>
-      ) : (
-        <button type="button" onClick={() => c.items.length && p.playQueue(c.items, 0)} className="flex w-full flex-col gap-2">
-          {inner}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => (playingFrom ? p.toggle() : c.items.length && p.playQueue(c.items, 0))}
+        aria-label={`${playingThis ? t("إيقاف مؤقت") : t("شغّل")} ${t(c.word)}`}
+        className="flex w-full flex-col gap-2"
+      >
+        {inner}
+      </button>
     </li>
   );
 }

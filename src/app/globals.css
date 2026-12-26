@@ -516,3 +516,8 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .reveal { transform: none; transition: opacity 300ms linear; }
 }
+
+/* الورقة بتطلع من تحت لما تتفتح (قايمة الاستماع) */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (max-width: 639px) { .sheet-up { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); } }
+@media (prefers-reduced-motion: reduce) { .sheet-up { animation: none; } }

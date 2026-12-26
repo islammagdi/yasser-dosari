@@ -35,10 +35,12 @@ const GripIcon = () => (
  * الزائر بيقدر يغيّر الترتيب بالسحب من المقبض (أو بالأسهم من الكيبورد)، يشغّل أي واحدة، أو يشيلها.
  */
 /** children: شكل مختلف للزرار (زي «التالي» تحت المشغّل الكبير) بدل الأيقونة والكلمة */
-export function PlayerQueue({ className = "", label = true, children }: { className?: string; label?: boolean; children?: React.ReactNode }) {
+/** swipeUp: السحب لفوق على الزرار بيفتح القايمة (زي ورقة بتطلع من تحت) */
+export function PlayerQueue({ className = "", label = true, swipeUp = false, children }: { className?: string; label?: boolean; swipeUp?: boolean; children?: React.ReactNode }) {
   const { t, toArabicDigits } = useL();
   const p = usePlayer();
   const [open, setOpen] = useState(false);
+  const swipeY = useRef<number | null>(null);
   if (!p.current) return null;
   const upcoming = Math.max(0, p.queue.length - p.queueIndex - 1);
 
@@ -47,9 +49,21 @@ export function PlayerQueue({ className = "", label = true, children }: { classN
       <button
         type="button"
         onClick={() => setOpen(true)}
+        onPointerDown={swipeUp ? (e) => (swipeY.current = e.clientY) : undefined}
+        onPointerMove={
+          swipeUp
+            ? (e) => {
+                if (swipeY.current !== null && swipeY.current - e.clientY > 24) {
+                  swipeY.current = null;
+                  setOpen(true);
+                }
+              }
+            : undefined
+        }
+        onPointerUp={swipeUp ? () => (swipeY.current = null) : undefined}
         aria-haspopup="dialog"
         aria-label={label ? undefined : t("قايمة الاستماع")}
-        className={className}
+        className={`${className} ${swipeUp ? "touch-none" : ""}`}
       >
         {children ?? <QueueIcon />}
         {!children && label && (
@@ -87,6 +101,30 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
   const target = drag ? Math.max(0, Math.min(upcoming.length - 1, drag.from + Math.round(drag.dy / ROW))) : -1;
 
   const close = useCallback(() => onClose(), [onClose]);
+
+  // سحب الورقة لتحت من فوق (المقبض والعنوان) بيقفلها، ولو اتسابت قبل المسافة بترجع مكانها
+  const [pull, setPull] = useState(0);
+  const pullFrom = useRef<number | null>(null);
+  const grab = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      pullFrom.current = e.clientY;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (pullFrom.current !== null) setPull(Math.max(0, e.clientY - pullFrom.current));
+    },
+    onPointerUp: () => {
+      if (pullFrom.current === null) return;
+      pullFrom.current = null;
+      if (pull > 110) close();
+      else setPull(0);
+    },
+    onPointerCancel: () => {
+      pullFrom.current = null;
+      setPull(0);
+    },
+  };
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     panel.current?.focus();
@@ -180,16 +218,19 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
   return (
     // React بيعدّي الأحداث من البورتال للأب (شريط المشغّل)، فبنوقفها هنا
     <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-[75] flex items-end justify-center sm:items-center sm:p-4">
-      <div aria-hidden className="absolute inset-0 bg-black/50" onClick={close} />
+      <div aria-hidden className="absolute inset-0 bg-black/50" style={{ opacity: Math.max(0.2, 1 - pull / 400) }} onClick={close} />
       <div
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-fg/10 bg-raised text-text shadow-float outline-none sm:max-w-md sm:rounded-3xl"
+        style={pull ? { transform: `translateY(${pull}px)`, transition: "none" } : undefined}
+        className="sheet-up relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-fg/10 bg-raised text-text shadow-float outline-none transition-transform duration-200 sm:max-w-md sm:rounded-3xl"
       >
-        <div className="flex items-center justify-between px-5 pb-2 pt-4">
+        <div {...grab} className="flex touch-none flex-col">
+        <span aria-hidden className="mt-2.5 h-1 w-10 self-center rounded-full bg-fg/25 sm:hidden" />
+        <div className="flex items-center justify-between px-5 pb-2 pt-2 sm:pt-4">
           <h2 id={titleId} className="font-display text-2xl font-bold">
             
             {t("قايمة الاستماع")}
@@ -199,6 +240,7 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
+        </div>
         </div>
 
         <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">

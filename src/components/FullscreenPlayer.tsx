@@ -200,10 +200,7 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
               <path d="m6 9 6 6 6-6" />
             </svg>
           </button>
-          <div className="min-w-0 text-center">
-            <span className="block text-[11px] leading-[15px] text-[#F4EEE1]/65">{t("بتسمع من")}</span>
-            <b className="block truncate text-[13px] font-semibold leading-[18px]">{source}</b>
-          </div>
+          <b className="min-w-0 truncate text-center text-[13px] font-semibold leading-[18px] text-[#F4EEE1]/80">{source}</b>
           <PlayerMenu variant="sheet" onNavigate={requestClose} className="shrink-0 [&>button]:text-[#F4EEE1]" />
         </header>
 
@@ -229,9 +226,8 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
             <Link href={`/${r.category}/${r.id}`} onClick={requestClose} className="line-clamp-2 text-[22px] font-bold leading-[30px]">
               {recTitle(r)}
             </Link>
-            {(p.error || act.note || recSubtitle(r)) && (
-              <p className={`truncate text-[13px] leading-[18px] ${p.error || act.note ? "text-[#E7CD94]" : "text-[#F4EEE1]/70"}`}>{p.error ?? (act.note || recSubtitle(r))}</p>
-            )}
+            {/* تحت الاسم: رسالة بس لو فيه حاجة مهمة (خطأ أو حفظ)، مش وصف */}
+            {(p.error || act.note) && <p className="truncate text-[13px] leading-[18px] text-[#E7CD94]">{p.error ?? act.note}</p>}
           </div>
           <button
             type="button"
@@ -379,16 +375,13 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {/* «التالي»: كارت صغير تحت زي ورقة طالعة، والضغط بيفتح قايمة الاستماع كلها */}
+      {/* «التالي»: كارت صغير تحت زي ورقة طالعة، الضغط أو السحب لفوق بيفتح قايمة الاستماع كلها */}
       {upNext ? (
-        <PlayerQueue className="relative mt-2.5 flex w-full shrink-0 flex-col gap-2 rounded-t-3xl bg-[#F4EEE1]/[0.08] px-5 pb-[26px] pt-2.5 text-start text-[#F4EEE1]">
+        <PlayerQueue swipeUp className="relative mt-2.5 flex w-full shrink-0 flex-col gap-2 rounded-t-3xl bg-[#F4EEE1]/[0.08] px-5 pb-[26px] pt-2.5 text-start text-[#F4EEE1]">
           <span aria-hidden className="h-1 w-9 self-center rounded-full bg-[#F4EEE1]/30" />
           <span className="flex w-full items-center gap-2.5">
             <span className="flex-none text-[11px] font-bold leading-[15px] text-[#E7CD94]">{t("التالي")}</span>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-[18px]">
-              {[recTitle(upNext), recSubtitle(upNext)].filter(Boolean).join(" · ")}
-            </span>
-            {upcoming > 1 && <span className="flex-none text-[11px] text-[#F4EEE1]/60">+{toArabicDigits(upcoming - 1)}</span>}
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-[18px]">{recTitle(upNext)}</span>
           </span>
         </PlayerQueue>
       ) : (

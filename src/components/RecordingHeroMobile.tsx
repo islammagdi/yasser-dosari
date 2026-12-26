@@ -83,10 +83,15 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
       {/* خلفية من روح الغلاف: بتبهت تمامًا قبل العنوان عشان الكلام يفضل واضح */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
-        style={{ background: `radial-gradient(120% 80% at 50% 25%, ${hsl(34, 1)} 0%, ${hsl(26, 0.9)} 40%, transparent 85%), linear-gradient(180deg, ${hsl(20, 1)} 0%, ${hsl(20, 0.8)} 45%, rgb(var(--c-ink)) 100%)` }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-[400px]"
+        style={{
+          background: `radial-gradient(120% 80% at 50% 25%, ${hsl(34, 1)} 0%, ${hsl(26, 0.9)} 40%, transparent 85%), linear-gradient(180deg, ${hsl(20, 1)} 0%, ${hsl(20, 0.85)} 55%, ${hsl(20, 0.6)} 100%)`,
+          // بتبهت لحد ما تختفي في لون الصفحة، فمفيش خط فاصل في الوضع الفاتح ولا الغامق
+          WebkitMaskImage: "linear-gradient(180deg, #000 55%, transparent 100%)",
+          maskImage: "linear-gradient(180deg, #000 55%, transparent 100%)",
+        }}
       />
-      <span aria-hidden className="pattern-stars pointer-events-none absolute inset-x-0 top-0 h-80 opacity-[0.06]" />
+      <span aria-hidden className="pattern-stars pointer-events-none absolute inset-x-0 top-0 h-80 opacity-[0.06] [mask-image:linear-gradient(180deg,#000_50%,transparent)]" />
 
       <div className="relative px-2 pt-3">
         <button type="button" onClick={() => goBack(`/${r.category}`)} aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center rounded-full text-[#F4EEE1]">
@@ -153,8 +158,23 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
         {act.note && <p className="text-sm text-gold-soft">{act.note}</p>}
       </div>
 
-      {/* المفضلة ولقايمة وحفظ، و«استمع» على الطرف */}
+      {/* «استمع» الأول (أهم زرار، في أول السطر)، وبعده المفضلة ولقايمة وحفظ */}
       <div className="relative flex items-center gap-1.5 pe-3 ps-5">
+        <button
+          type="button"
+          onClick={() => (isCurrent ? p.toggle() : p.playQueue(queue, 0, startAt || undefined))}
+          disabled={!isPlayable(r)}
+          className="flex h-[60px] flex-none items-center gap-2.5 rounded-full bg-accent pe-6 ps-5 text-base font-bold text-accent-ink shadow-float disabled:opacity-40"
+        >
+          {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+          {playingNow
+            ? t("إيقاف مؤقت")
+            : startAt && !isCurrent
+              ? t("استمع من {x}", { x: formatDuration(startAt) })
+              : resumeSec && !isCurrent
+                ? t("أكمل من {x}", { x: formatDuration(resumeSec) })
+                : t("استمع")}
+        </button>
         <div className="flex flex-1">
           <button
             type="button"
@@ -181,21 +201,6 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
             </button>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => (isCurrent ? p.toggle() : p.playQueue(queue, 0, startAt || undefined))}
-          disabled={!isPlayable(r)}
-          className="flex h-[60px] flex-none items-center gap-2.5 rounded-full bg-accent pe-6 ps-5 text-base font-bold text-accent-ink shadow-float disabled:opacity-40"
-        >
-          {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
-          {playingNow
-            ? t("إيقاف مؤقت")
-            : startAt && !isCurrent
-              ? t("استمع من {x}", { x: formatDuration(startAt) })
-              : resumeSec && !isCurrent
-                ? t("أكمل من {x}", { x: formatDuration(resumeSec) })
-                : t("استمع")}
-        </button>
       </div>
 
       {menu && (
