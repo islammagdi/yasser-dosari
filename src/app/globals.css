@@ -517,12 +517,51 @@ html {
   .reveal { transform: none; transition: opacity 300ms linear; }
 }
 
-/* الورقة بتطلع من تحت لما تتفتح (قايمة الاستماع) */
-@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-@media (max-width: 639px) { .sheet-up { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); } }
-@media (prefers-reduced-motion: reduce) { .sheet-up { animation: none; } }
-
 /* تحية الرئيسية: كل كلمة بتطلع ورا التانية */
 @keyframes word-in { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
 .word-in { animation: word-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .word-in { animation: none; } }
+
+/* ===== حركة ناعمة في التطبيق كله ===== */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in: cubic-bezier(0.55, 0, 0.75, 0.2); }
+
+/* الصفحة بتدخل بهدوء بدل ما تظهر مرة واحدة */
+/* opacity بس: transform هنا كان هيبوّظ مكان أي حاجة fixed جوه الصفحة وهي بتدخل */
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+.page-in { animation: page-in 0.32s ease-out; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+.fade-in { animation: fade-in 0.25s ease-out both; }
+.fade-out { animation: fade-out 0.24s ease-in both; }
+
+/* الأوراق: بتطلع من تحت وبتنزل لتحت وهي بتتقفل */
+@keyframes sheet-up-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-down { from { transform: none; } to { transform: translateY(105%); } }
+.sheet-up-in { animation: sheet-up-in 0.34s var(--ease-out) both; }
+.sheet-down { animation: sheet-down 0.24s var(--ease-in) both; }
+@media (min-width: 640px) {
+  @keyframes pop-in { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
+  .sheet-up-in { animation-name: pop-in; }
+  .sheet-down { animation-name: pop-out; }
+}
+
+/* الرسالة العايمة تحت */
+@keyframes snack-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes snack-out { to { opacity: 0; transform: translateY(12px); } }
+.snack-in { animation: snack-in 0.32s var(--ease-out) both; }
+.snack-out { animation: snack-out 0.22s var(--ease-in) both; }
+
+/* الضغط على أي زرار أو لينك على الموبايل: بيصغر سنة وبيرجع، بدل ما يبان ميت */
+@media (hover: none) {
+  /* scale لوحدها (مش transform) عشان متلغيش أي translate أو rotate على الزرار */
+  a, button, [role="button"] { -webkit-tap-highlight-color: transparent; transition: scale 0.18s var(--ease-out), opacity 0.18s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+  a:active, button:active:not(:disabled), [role="button"]:active { scale: 0.97; }
+  [data-no-press]:active { scale: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .fade-in, .fade-out, .sheet-up-in, .sheet-down, .snack-in, .snack-out { animation-duration: 0.01ms !important; }
+  a:active, button:active { scale: none !important; }
+}

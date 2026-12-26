@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link, { usePathname } from "@/lib/i18n/nav";
 import { switchHref } from "@/lib/i18n/config";
@@ -24,6 +24,7 @@ import { useSync } from "./SyncProvider";
 import { usePlayer } from "./PlayerProvider";
 import { useGoBack } from "./MobileBack";
 import { useUserName } from "@/lib/userName";
+import { Snackbar } from "./Snackbar";
 
 /** حجم خط المصحف: صغير / عادي / كبير (من مقاسات القارئ) */
 const SIZE_STEPS = [1, 2, 4];
@@ -51,6 +52,7 @@ export function SettingsView() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [userName, setUserName] = useUserName();
+  const clearNote = useCallback(() => setNote(null), []);
 
   useEffect(() => {
     setMode(themeMode());
@@ -60,13 +62,6 @@ export function SettingsView() {
     if (w) setWirdTime(w);
     pushState().then(setPush).catch(() => setPush("unsupported"));
   }, []);
-
-  // الرسالة بتختفي لوحدها بعد شوية
-  useEffect(() => {
-    if (!note) return;
-    const id = setTimeout(() => setNote(null), 6000);
-    return () => clearTimeout(id);
-  }, [note]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -159,24 +154,8 @@ export function SettingsView() {
         <h1 className="text-[22px] font-bold leading-[30px]">{t("الإعدادات")}</h1>
       </header>
 
+      <Snackbar message={note} onClose={clearNote} />
       <div className="flex flex-col gap-5 px-4 pb-10 pt-2">
-        {note && (
-          <p
-            role="alert"
-            className="rise sticky top-3 z-20 flex items-center gap-3 rounded-2xl border border-[#E5636B]/40 bg-[#3A1418] px-4 py-3 text-sm font-semibold leading-6 text-[#FFD9DC] shadow-float"
-          >
-            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 flex-none text-[#E5636B]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7.5v5.5M12 16.5v.01" />
-            </svg>
-            <span className="flex-1">{note}</span>
-            <button type="button" onClick={() => setNote(null)} aria-label={t("إغلاق")} className="-me-2 grid h-9 w-9 flex-none place-items-center rounded-full text-[#FFD9DC]/80">
-              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </p>
-        )}
 
         <Group title={t("العرض")}>
           <Row icon={<SunIcon />} label={t("المظهر")}>

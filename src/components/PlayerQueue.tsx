@@ -100,7 +100,12 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
   const startY = useRef(0);
   const target = drag ? Math.max(0, Math.min(upcoming.length - 1, drag.from + Math.round(drag.dy / ROW))) : -1;
 
-  const close = useCallback(() => onClose(), [onClose]);
+  // القفل بحركة: الورقة بتنزل والخلفية بتبهت، وبعدين تتشال
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => {
+    setClosing(true);
+    setTimeout(onClose, 230);
+  }, [onClose]);
 
   // سحب الورقة لتحت من فوق (المقبض والعنوان) بيقفلها، ولو اتسابت قبل المسافة بترجع مكانها
   const [pull, setPull] = useState(0);
@@ -218,15 +223,15 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
   return (
     // React بيعدّي الأحداث من البورتال للأب (شريط المشغّل)، فبنوقفها هنا
     <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-[75] flex items-end justify-center sm:items-center sm:p-4">
-      <div aria-hidden className="absolute inset-0 bg-black/50" style={{ opacity: Math.max(0.2, 1 - pull / 400) }} onClick={close} />
+      <div aria-hidden className={`absolute inset-0 bg-black/50 ${closing ? "fade-out" : "fade-in"}`} style={{ opacity: Math.max(0.2, 1 - pull / 400) }} onClick={close} />
       <div
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={pull ? { transform: `translateY(${pull}px)`, transition: "none" } : undefined}
-        className="sheet-up relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-fg/10 bg-raised text-text shadow-float outline-none transition-transform duration-200 sm:max-w-md sm:rounded-3xl"
+        style={pull && !closing ? { transform: `translateY(${pull}px)`, transition: "none" } : undefined}
+        className={`${closing ? "sheet-down" : "sheet-up-in"} relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-fg/10 bg-raised text-text shadow-float outline-none transition-transform duration-200 sm:max-w-md sm:rounded-3xl`}
       >
         <div {...grab} className="flex touch-none flex-col">
         <span aria-hidden className="mt-2.5 h-1 w-10 self-center rounded-full bg-fg/25 sm:hidden" />

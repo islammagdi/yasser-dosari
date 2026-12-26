@@ -1,5 +1,6 @@
 "use client";
 
+import { welcomeSeen } from "@/lib/userName";
 import { useL } from "@/lib/i18n/client";
 import { usePathname } from "@/lib/i18n/nav";
 import { useEffect, useState } from "react";
@@ -53,7 +54,8 @@ export function InstallPrompt() {
   const [event, setEvent] = useState<InstallEvent | null>(null);
 
   useEffect(() => {
-    if (isStandalone()) return;
+    // أول زيارة بعد التحديث فيها ورقة الترحيب: منزحمش الشاشة بورقتين
+    if (isStandalone() || !welcomeSeen()) return;
 
     // عدّ الزيارات: مرة واحدة لكل جلسة (تاب)
     let visits = Number(read(VISITS_KEY) ?? 0);

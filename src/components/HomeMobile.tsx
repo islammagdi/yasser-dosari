@@ -175,7 +175,8 @@ function SectionHead({ title, link }: { title: string; link?: { href: string; la
 }
 
 function Rail({ children }: { children: React.ReactNode }) {
-  return <ul className="flex snap-x gap-3 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{children}</ul>;
+  // overflow-y-hidden: الشريط بيتحرك يمين وشمال بس، من غير سكرول صغير لفوق وتحت جواه
+  return <ul className="-my-1 flex snap-x gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{children}</ul>;
 }
 
 /** كارت تلاوة في شريط: غلاف ١٤٠ (أو ١٢٠)، وعنوان سطرين، وسطر صغير */

@@ -383,15 +383,22 @@ function OnAir({ ch, openSheet, live }: { ch: Ch; openSheet: (s: "channels" | "s
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const { t } = useL();
+  // القفل بحركة: الورقة بتنزل والخلفية بتبهت
+  const [closing, setClosing] = useState(false);
+  const close = useRef(() => {});
+  close.current = () => {
+    setClosing(true);
+    setTimeout(onClose, 230);
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label={t("إغلاق")} onClick={onClose} className="absolute inset-0 bg-black/55" />
-      <div className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col gap-3 overflow-y-auto rounded-t-[26px] border-t border-line bg-surface px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2.5 text-text">
+      <button type="button" aria-label={t("إغلاق")} onClick={() => close.current()} className={`absolute inset-0 bg-black/55 ${closing ? "fade-out" : "fade-in"}`} />
+      <div className={`${closing ? "sheet-down" : "sheet-up-in"} absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col gap-3 overflow-y-auto rounded-t-[26px] border-t border-line bg-surface px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2.5 text-text`}>
         <span aria-hidden className="mx-auto h-1 w-10 flex-none rounded-full bg-line-strong" />
         {children}
       </div>

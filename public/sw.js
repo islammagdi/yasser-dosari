@@ -167,8 +167,9 @@ self.addEventListener("push", (event) => {
     /* إشعار من غير بيانات */
   }
   event.waitUntil(
-    self.registration.showNotification(msg.title, {
-      body: msg.body,
+    personalize(msg).then((m) =>
+    self.registration.showNotification(m.title, {
+      body: m.body,
       icon: "/icons/icon-192.png",
       // أندرويد بيعرض الأيقونة دي بلون واحد في شريط الحالة: لازم شكل أبيض على خلفية شفافة
       badge: "/icons/badge-96.png",
@@ -181,9 +182,30 @@ self.addEventListener("push", (event) => {
       dir: msg.lang === "en" ? "ltr" : "rtl",
       lang: msg.lang === "en" ? "en" : "ar",
       data: { url: msg.url || "/" },
-    }),
+    })),
   );
 });
+
+/**
+ * الإشعار بيكلّم صاحبه باسمه: الاسم متخزن على جهازه بس (الصفحة بتحطه في الكاش ده)،
+ * والسيرفر مبيعرفوش. لو الإشعار جاي بصيغة خاصة بالاسم (titleNamed / bodyNamed فيها {name}) بنستخدمها،
+ * وإلا بنبدأ الكلام باسمه: «يا إسلام، …».
+ */
+async function personalize(msg) {
+  let name = "";
+  try {
+    const res = await (await caches.open("yd-meta")).match("/__yd/name");
+    name = res ? (await res.text()).trim() : "";
+  } catch {
+    /* مفيش كاش: الإشعار زي ما هو */
+  }
+  if (!name || msg.personal === false) return msg;
+  const fill = (t) => t.replace(/\{name\}/g, name);
+  if (msg.titleNamed || msg.bodyNamed)
+    return { ...msg, title: msg.titleNamed ? fill(msg.titleNamed) : msg.title, body: msg.bodyNamed ? fill(msg.bodyNamed) : msg.body };
+  if (!msg.body) return { ...msg, title: msg.lang === "en" ? `${name}, ${msg.title}` : `يا ${name}، ${msg.title}` };
+  return { ...msg, body: msg.lang === "en" ? `${name}, ${msg.body.charAt(0).toLowerCase()}${msg.body.slice(1)}` : `يا ${name}، ${msg.body}` };
+}
 
 // الضغط على الإشعار: لو الموقع مفتوح بنروح للصفحة فيه، وإلا بنفتحه
 self.addEventListener("notificationclick", (event) => {

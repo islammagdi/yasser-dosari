@@ -1,4 +1,5 @@
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { WelcomeSheet } from "@/components/WelcomeSheet";
 import { ListenEndPrompt } from "@/components/ListenEndPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -84,6 +85,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
             </div>
             <RadioPresence />
             <InstallPrompt />
+            <WelcomeSheet />
             <ListenEndPrompt />
             </SyncProvider>
           </PlayerProvider>

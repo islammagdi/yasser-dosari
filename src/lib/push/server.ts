@@ -40,6 +40,13 @@ export interface PushMessage {
    * url: لو مش مكتوب، بيبقى نفس الرابط تحت /en
    */
   en?: { title: string; body: string; url?: string };
+  /**
+   * صيغة بتكلّم المشترك باسمه، فيها {name}. الاسم مبيوصلش السيرفر: الـ service worker بيحطه من على الجهاز.
+   * من غيرها: الكلام بيبدأ بـ «يا <الاسم>، …». personal: false يبعت الإشعار زي ما هو من غير اسم.
+   */
+  titleNamed?: string;
+  bodyNamed?: string;
+  personal?: boolean;
 }
 
 /** «/fard/x» ← «/en/fard/x»، والروابط الخارجية زي ما هي */
@@ -325,8 +332,8 @@ export async function sendDueWirdReminders(now = new Date()): Promise<{ checked:
   let sent = 0;
   let removed = 0;
   const payloads: Record<PushLang, string> = {
-    ar: JSON.stringify({ title: "وردك اليوم 📖", body: "حان وقت وردك. استمع لورد اليوم بصوت الشيخ ياسر الدوسري.", url: "/", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
-    en: JSON.stringify({ title: "Your daily wird 📖", body: "It’s time for your wird. Listen to today’s portion recited by Sheikh Yasser Al-Dosari.", url: "/en", lang: "en" } satisfies PushMessage & { lang: PushLang }),
+    ar: JSON.stringify({ title: "وردك اليوم 📖", body: "حان وقت وردك. استمع لورد اليوم بصوت الشيخ ياسر الدوسري.", titleNamed: "{name}، وردك مستنيك 📖", bodyNamed: "يلا يا {name}، ورد النهارده جاهز بصوت الشيخ ياسر الدوسري.", url: "/", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
+    en: JSON.stringify({ title: "Your daily wird 📖", body: "It’s time for your wird. Listen to today’s portion recited by Sheikh Yasser Al-Dosari.", titleNamed: "{name}, your wird is waiting 📖", url: "/en", lang: "en" } satisfies PushMessage & { lang: PushLang }),
   };
   for (let i = 0; i < keys.length; i += 50) {
     await Promise.all(
@@ -389,8 +396,8 @@ export async function sendDueRadioMornings(now = new Date()): Promise<{ checked:
   let sent = 0;
   let removed = 0;
   const payloads: Record<PushLang, string> = {
-    ar: JSON.stringify({ title: "صباحك بالإذاعة 📻", body: "إذاعة الشيخ ياسر الدوسري شغّالة. دوس وابدأ يومك بالقرآن.", url: "/radio?play=1", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
-    en: JSON.stringify({ title: "Good morning, radio is on 📻", body: "Sheikh Yasser Al-Dosari's radio is live. Tap to start your day with the Quran.", url: "/en/radio?play=1", lang: "en" } satisfies PushMessage & { lang: PushLang }),
+    ar: JSON.stringify({ title: "صباحك بالإذاعة 📻", body: "إذاعة الشيخ ياسر الدوسري شغّالة. دوس وابدأ يومك بالقرآن.", titleNamed: "صباحك قرآن يا {name} 📻", url: "/radio?play=1", lang: "ar" } satisfies PushMessage & { lang: PushLang }),
+    en: JSON.stringify({ title: "Good morning, radio is on 📻", body: "Sheikh Yasser Al-Dosari's radio is live. Tap to start your day with the Quran.", titleNamed: "Good morning {name}, radio is on 📻", url: "/en/radio?play=1", lang: "en" } satisfies PushMessage & { lang: PushLang }),
   };
   for (let i = 0; i < keys.length; i += 50) {
     await Promise.all(
