@@ -19,6 +19,7 @@ import {
   PrevIcon,
   TimerIcon,
   VolumeIcon,
+  RetryIcon,
 } from "./icons";
 
 const iconBtn =
@@ -27,6 +28,8 @@ const iconBtn =
 export function PlayerBar() {
   const { t, formatDuration, toArabicDigits, recTitle, recSubtitle, dir } = useL();
   const p = usePlayer();
+  // التسجيل مفتحش (نت أو سيرفر): الزرار الكبير بيعيد المحاولة. «لسه مش متاح» مفيش فايدة من إعادته
+  const canRetry = !!p.error && p.error !== t("التسجيل ده لسه مش متاح.");
   const pathname = usePathname();
   const fav = useFavorites();
   const act = usePlayerActions(p.current);
@@ -176,12 +179,21 @@ export function PlayerBar() {
             </button>
             <button
               type="button"
-              onClick={p.toggle}
+              onClick={canRetry ? p.retry : p.toggle}
               disabled={!isPlayable(p.current)}
-              aria-label={p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
+              aria-label={canRetry ? t("جرّب تاني") : p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
               className="flex h-10 w-10 items-center justify-center rounded-full text-[#F1EEE6] transition-colors disabled:opacity-40 md:mx-1 md:h-12 md:w-12 md:bg-accent md:text-accent-ink md:hover:bg-accent-hover"
             >
-              {p.isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+              {/* خطأ تحميل: الزرار نفسه بيبقى «جرّب تاني»، وأثناء التحميل دايرة بتلف بدل ما يبان واقف */}
+              {canRetry ? (
+                <RetryIcon className="h-5 w-5" />
+              ) : p.isLoading && !p.isPlaying ? (
+                <span aria-hidden className="h-5 w-5 animate-spin rounded-full border-[2.5px] border-current border-t-transparent" />
+              ) : p.isPlaying ? (
+                <PauseIcon className="h-5 w-5" />
+              ) : (
+                <PlayIcon className="h-5 w-5" />
+              )}
             </button>
             <button type="button" onClick={p.next} disabled={atEnd} aria-label={t("التالي")} className={`${iconBtn} max-md:hidden`}>
               <NextIcon className="h-5 w-5" />

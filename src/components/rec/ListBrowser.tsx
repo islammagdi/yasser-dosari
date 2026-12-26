@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import { useSessionState } from "@/lib/useSessionState";
 import { useSearchParams } from "next/navigation";
 import { useL } from "@/lib/i18n/client";
 import { newestAdded } from "@/lib/sort";
@@ -55,7 +56,7 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
     }
     return [...m.entries()].sort((a, b) => b[0] - a[0]);
   }, [list, type]);
-  const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const [pickedYear, setPickedYear] = useSessionState<number | null>(`yd-${kind}-${type ?? ""}-year`, null);
   const activeYear = khutbahYears.some(([y]) => y === pickedYear) ? pickedYear : (khutbahYears[0]?.[0] ?? null);
   const shownList = useMemo(() => (activeYear ? list.filter((r) => hijriYear(r.date) === activeYear) : list), [list, activeYear]);
 

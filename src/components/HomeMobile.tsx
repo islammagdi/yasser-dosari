@@ -339,7 +339,7 @@ function Greeting() {
             <button
               type="button"
               onClick={() => edit("")}
-              className="word-in flex-none rounded-full border border-line-strong px-2.5 py-1 text-xs font-semibold text-gold-soft"
+              className="word-in relative flex-none rounded-full border border-line-strong px-3 py-1.5 text-xs font-semibold text-gold-soft after:absolute after:-inset-1.5"
               style={{ animationDelay: "420ms" }}
             >
               {t("اسمك إيه؟")}

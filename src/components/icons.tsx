@@ -152,3 +152,8 @@ export const DevicesIcon = ({ className }: P) => (
     <path d="M18.5 17h1" />
   </svg>
 );
+
+/** إعادة المحاولة بعد خطأ تحميل */
+export const RetryIcon = ({ className }: P) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v4.5h-4.5" /></svg>
+);

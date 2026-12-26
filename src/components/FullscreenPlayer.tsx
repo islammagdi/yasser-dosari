@@ -10,7 +10,7 @@ import { PlayerQueue, QueueIcon } from "./PlayerQueue";
 import { PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
 import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
-import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
+import { HeartIcon, NextIcon, PauseIcon, PlayIcon, RetryIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
 import { useCoverTint } from "@/lib/coverTint";
@@ -28,6 +28,8 @@ const RATES = [1, 1.25, 1.5, 2, 0.75];
 export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const { t, formatDuration, toArabicDigits, recTitle, recSubtitle } = useL();
   const p = usePlayer();
+  // التسجيل مفتحش (نت أو سيرفر): الزرار الكبير بيعيد المحاولة. «لسه مش متاح» مفيش فايدة من إعادته
+  const canRetry = !!p.error && p.error !== t("التسجيل ده لسه مش متاح.");
   const fav = useFavorites();
   const r = p.current;
   const [text, setText] = useState<{ surah: number; ayahs: Ayah[]; timings: AyahTiming[] } | null>(null);
@@ -306,11 +308,20 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           </button>
           <button
             type="button"
-            onClick={p.toggle}
-            aria-label={p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
+            onClick={canRetry ? p.retry : p.toggle}
+            aria-label={canRetry ? t("جرّب تاني") : p.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")}
             className="grid h-[76px] w-[76px] place-items-center rounded-full bg-[#E7CD94] text-[#1A1408] shadow-[0_14px_30px_-10px_rgba(231,205,148,.6)]"
           >
-            {p.isPlaying ? <PauseIcon className="h-7 w-7" /> : <PlayIcon className="h-7 w-7" />}
+            {/* خطأ تحميل: الزرار نفسه بيبقى «جرّب تاني»، وأثناء التحميل دايرة بتلف بدل ما يبان واقف */}
+            {canRetry ? (
+              <RetryIcon className="h-7 w-7" />
+            ) : p.isLoading && !p.isPlaying ? (
+              <span aria-hidden className="h-7 w-7 animate-spin rounded-full border-[2.5px] border-current border-t-transparent" />
+            ) : p.isPlaying ? (
+              <PauseIcon className="h-7 w-7" />
+            ) : (
+              <PlayIcon className="h-7 w-7" />
+            )}
           </button>
           <button type="button" onClick={() => p.skip(15)} disabled={!max} aria-label={t("قدّم ١٥ ثانية")} className={`${cb} relative h-[52px] w-[52px]`}>
             <SkipIcon dir={1} />

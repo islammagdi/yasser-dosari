@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
+import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
 import { PRAYER_LABELS, PRAYER_LABELS_EN } from "@/lib/categories";
 import { lockScroll } from "@/lib/scrollLock";
@@ -28,9 +29,10 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
   const player = usePlayer();
   const menu = useRecordingMenu();
   const longPress = useLongPress();
-  const [year, setYear] = useState<number | null>(years[0] ?? null);
+  // السنة والشهر بيتفتكروا: تفتح تلاوة وترجع تلاقي نفس الشهر
+  const [year, setYear] = useSessionState<number | null>("yd-fard-year", years[0] ?? null, (v) => v != null && years.includes(v));
   const [byYear, setByYear] = useState<Record<number, Recording[]>>(() => (years[0] != null ? { [years[0]]: items } : {}));
-  const [month, setMonth] = useState<number | null>(null);
+  const [month, setMonth] = useSessionState<number | null>("yd-fard-month", null, (v) => v == null || (v >= 1 && v <= 12));
   /** لما ترجع لسنة قبلها بالسهم: افتح على آخر شهر فيها بدل أول شهر */
   const [wantEdge, setWantEdge] = useState<"last" | "first">("last");
   const [sheet, setSheet] = useState(false);

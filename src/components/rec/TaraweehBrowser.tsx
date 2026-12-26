@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
 import { NIGHT_PART_LABELS } from "@/lib/imamate";
 import { useYearItems } from "@/lib/useYearItems";
@@ -23,7 +24,7 @@ export function TaraweehBrowser({ items, years }: { items: Recording[]; years: n
   const menu = useRecordingMenu();
   const longPress = useLongPress();
   const { year, setYear, items: yearItems } = useYearItems("taraweeh", years, items);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useSessionState<number | null>("yd-taraweeh-night", null, (v) => v == null || (v >= 1 && v <= 30));
 
   const nights = useMemo(() => {
     const m = new Map<number, Recording[]>();

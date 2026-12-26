@@ -75,7 +75,7 @@ export function RadioView({ pool }: { pool: Recording[] }) {
             {onAir && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/80 motion-reduce:animate-none" />}
             <span className={`relative inline-flex h-2 w-2 rounded-full ${onAir ? "bg-white" : "bg-muted"}`} />
           </span>
-          {onAir ? t("على الهواء") : t("الإذاعة")}
+          {onAir ? t("شغّالة دلوقتي") : t("الإذاعة")}
         </span>
 
         <div className="flex flex-col gap-2">

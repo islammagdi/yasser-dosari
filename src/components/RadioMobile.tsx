@@ -52,7 +52,7 @@ const PATTERN = (
 type Ch = Channel & { items: Recording[] };
 
 /**
- * الإذاعة على الموبايل (تاب لوحدها): القنوات، ولما تشتغل شاشة «على الهواء».
+ * الإذاعة على الموبايل (تاب لوحدها): القنوات، ولما تشتغل شاشة الإذاعة الشغّالة.
  * التشغيل نفسه في PlayerProvider (startRadio)، فبتكمّل وانت بتتنقّل في الموقع.
  */
 export function RadioMobile({ pool }: { pool: Recording[] }) {
@@ -86,10 +86,14 @@ export function RadioMobile({ pool }: { pool: Recording[] }) {
   );
 }
 
-function LivePill({ label }: { label: string }) {
+/**
+ * الإذاعة تلاوات مسجّلة ورا بعض، مش بث مباشر: فالعلامة دهبي هادي («متواصلة») مش أحمر «على الهواء».
+ * النقطة بتنبض بس وهي شغّالة فعلًا.
+ */
+function LivePill({ label, pulse }: { label: string; pulse?: boolean }) {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[#E5484D] px-2.5 text-[11px] font-bold text-white">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_0_3px_rgba(255,255,255,.3)]" />
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#E7CD94]/35 bg-[#E7CD94]/[0.12] px-3 text-[11px] font-bold text-[#E7CD94]">
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full bg-[#E7CD94] ${pulse ? "animate-pulse motion-reduce:animate-none" : ""}`} />
       {label}
     </span>
   );
@@ -139,7 +143,7 @@ function ChannelsView({ channels, start, openSleep, live }: { channels: Ch[]; st
           <section className="relative flex flex-col items-center gap-4 overflow-hidden rounded-[30px] bg-[radial-gradient(120%_70%_at_50%_0%,#2C6A55_0%,#1A4337_45%,#0F2A21_100%)] px-[18px] pb-5 pt-[22px] text-center text-[#F4EEE1] shadow-[0_26px_50px_-30px_rgba(15,42,33,.9)]">
             <span className="opacity-[0.07]">{PATTERN}</span>
             <span className="relative flex items-center justify-between self-stretch">
-              <LivePill label={t("على الهواء ٢٤ ساعة")} />
+              <LivePill label={t("تلاوات متواصلة ٢٤ ساعة")} />
               <span className="text-[11px] text-[#F4EEE1]/70">{t("كل التلاوات")}</span>
             </span>
             <Rings size={190}>
@@ -271,7 +275,7 @@ function OnAir({ ch, openSheet, live }: { ch: Ch; openSheet: (s: "channels" | "s
         className="fixed inset-0 -z-10"
         style={{ background: `linear-gradient(180deg, hsl(${tint.h} ${sat}% 24%) 0%, hsl(${tint.h} ${sat}% 13%) 45%, #0B1310 100%)` }}
       />
-      {/* فوق: القناة (بتفتح باقي القنوات)، وعلامة «على الهواء» */}
+      {/* فوق: القناة (بتفتح باقي القنوات)، وعلامة «شغّالة دلوقتي» */}
       <header className="flex items-center justify-between px-4 pt-4">
         <button
           type="button"
@@ -286,7 +290,7 @@ function OnAir({ ch, openSheet, live }: { ch: Ch; openSheet: (s: "channels" | "s
         </button>
         <span className="flex items-center gap-2">
           {live && live.total >= SHOW_TOTAL_FROM && <Listeners n={l.toArabicDigits(live.total)} dots={false} />}
-          <LivePill label={t("على الهواء")} />
+          <LivePill label={p.isPlaying ? t("شغّالة دلوقتي") : t("متوقفة")} pulse={p.isPlaying} />
         </span>
       </header>
 

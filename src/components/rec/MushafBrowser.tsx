@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
 import { useInProgress } from "@/lib/useProgress";
 import type { Recording } from "@/types";
@@ -25,7 +26,7 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
   const longPress = useLongPress();
   const versionOf = (r: Recording) => r.versionLabel ?? "المصحف المرتل";
   const versions = useMemo(() => Array.from(new Set(items.map(versionOf))), [items]);
-  const [version, setVersion] = useState<string | null>(null);
+  const [version, setVersion] = useSessionState<string | null>("yd-mushaf-version", null);
   const active = versions.length > 1 ? version ?? versions[0] : null;
   const list = useMemo(
     () => items.filter((r) => !active || versionOf(r) === active).sort((a, b) => (a.surah ?? 999) - (b.surah ?? 999)),

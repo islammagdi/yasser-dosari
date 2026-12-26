@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessionState } from "./useSessionState";
 import { useEffect, useState } from "react";
 import type { Category, Recording } from "@/types";
 
@@ -8,7 +9,8 @@ import type { Category, Recording } from "@/types";
  * والسنين القديمة بتتجاب من /api/years لما الزائر يفتحها، ومرة واحدة بس.
  */
 export function useYearItems(category: Category, years: number[], first: Recording[]) {
-  const [year, setYear] = useState<number | null>(years[0] ?? null);
+  // السنة بتتفتكر طول الزيارة: تفتح تلاوة وترجع تلاقي نفس السنة
+  const [year, setYear] = useSessionState<number | null>(`yd-${category}-year`, years[0] ?? null, (v) => v != null && years.includes(v));
   const [byYear, setByYear] = useState<Record<number, Recording[]>>(() => (years[0] != null ? { [years[0]]: first } : {}));
 
   useEffect(() => {

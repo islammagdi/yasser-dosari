@@ -51,7 +51,7 @@ export function Snackbar({ message, tone = "error", onClose }: { message: string
         {error ? <path d="M12 7.5v5.5M12 16.5v.01" /> : <path d="m8 12.5 3 3 5-6" />}
       </svg>
       <span className="flex-1">{shown}</span>
-      <button type="button" onClick={() => setLeaving(true)} aria-label={t("إغلاق")} className="-me-2 grid h-9 w-9 flex-none place-items-center rounded-full opacity-80">
+      <button type="button" onClick={() => setLeaving(true)} aria-label={t("إغلاق")} className="-me-2.5 grid h-11 w-11 flex-none place-items-center rounded-full opacity-80">
         <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>

@@ -246,12 +246,28 @@ export function SettingsView() {
               extra={
                 <label className="flex items-center gap-2 text-xs text-muted">
                   {t("الساعة")}
-                  <input
-                    type="time"
-                    value={wirdTime}
-                    onChange={(e) => changeWirdTime(e.target.value)}
-                    className="h-9 rounded-xl border border-line bg-ink px-2 text-sm text-text"
-                  />
+                  {/* الساعة بتتكتب بأرقام عربي وص/م زي باقي الموقع، والاختيار نفسه من ساعة الموبايل (input شفاف فوقها) */}
+                  <span className="relative inline-flex h-11 min-w-[7.5rem] items-center justify-center gap-2 rounded-xl border border-line bg-ink px-3 text-sm font-semibold tabular-nums text-text">
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 text-gold" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                      <circle cx="12" cy="12" r="8.5" />
+                      <path d="M12 7.5V12l3 2" />
+                    </svg>
+                    {time12(wirdTime)}
+                    <input
+                      type="time"
+                      value={wirdTime}
+                      onChange={(e) => changeWirdTime(e.target.value)}
+                      aria-label={t("ساعة تذكير الورد")}
+                      onClick={(e) => {
+                        try {
+                          e.currentTarget.showPicker?.();
+                        } catch {
+                          /* المتصفح بيفتح الساعة لوحده */
+                        }
+                      }}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
                 </label>
               }
             >

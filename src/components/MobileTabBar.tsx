@@ -52,7 +52,7 @@ export function MobileTabBar() {
               <Link
                 href={tab.href}
                 aria-current={tab.active ? "page" : undefined}
-                aria-label={radioOnAir ? `${t("الإذاعة")} · ${t("مباشر")}` : t("الإذاعة")}
+                aria-label={radioOnAir ? `${t("الإذاعة")} · ${t("شغّالة دلوقتي")}` : t("الإذاعة")}
                 className={`flex w-full flex-col items-center gap-[3px] pb-1 text-[11px] leading-[14px] ${
                   tab.active ? (dark ? "font-bold text-[#E7CD94]" : "font-bold text-gold-soft") : dark ? "text-white/60" : "text-muted"
                 }`}
@@ -69,13 +69,9 @@ export function MobileTabBar() {
                     </>
                   )}
                   <RadioIcon big />
+                  {/* الإذاعة شغّالة: نقطة خضرا صغيرة (مش «مباشر»: هي تلاوات مسجّلة ورا بعض) */}
                   {radioOnAir && (
-                    <span
-                      aria-hidden
-                      className={`absolute -start-0.5 -top-0.5 h-4 rounded-full bg-[#E5484D] px-[5px] text-[8px] font-bold leading-4 text-white ring-2 ${dark ? "ring-[#0B1310]" : "ring-ink"}`}
-                    >
-                      {t("مباشر")}
-                    </span>
+                    <span aria-hidden className={`absolute -start-0 top-0 h-3 w-3 rounded-full bg-[#7FD6A4] ring-2 ${dark ? "ring-[#0B1310]" : "ring-ink"}`} />
                   )}
                 </span>
                 <span className="whitespace-nowrap">{t(tab.label)}</span>
