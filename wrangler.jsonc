@@ -37,5 +37,22 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
 
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // نسخ التجربة (برانشات غير main، بأمر wrangler preview): نفس متغيرات البرودكشن العامة.
+  // الأسرار (Redis، مفاتيح R2، باسوورد اللوحة) مش هنا، ومش لازم: التجربة لعرض الشكل.
+  "previews": {
+    "vars": {
+      "AUDIO_BASE_URL": "https://media.dosari-quran.com",
+      "MP3QURAN_RECITER_ID": "92",
+      "NEXT_PUBLIC_DEMO_AUDIO_URL": "/audio/test.mp3",
+      "NEXT_PUBLIC_MUSHAF_AUDIO_BASE": "https://github.com/islammagdi/yasser-dosari/tree/main/public/audio",
+      "NEXT_PUBLIC_SITE_URL": "https://www.dosari-quran.com",
+      "NEXT_PUBLIC_VAPID_PUBLIC_KEY": "BDqgFn0qYeY6VuLzrHqKa9Xm9dUu4BGEChbJrMlLkIHlwdIz_NnOn1TfJ0JPRVdiXu9b2wLYtWsmWcDB_3isDUw",
+      "R2_BUCKET": "audio",
+      "R2_ENDPOINT": "https://db19f80a076e70ae7f028f4722558a55.r2.cloudflarestorage.com",
+      "VAPID_SUBJECT": "mailto:imagdi.swe@gmail.com",
+      "YOUTUBE_CHANNEL_ID": "UClncV9OLPto_MinRzGfjr2g"
+    }
+  }
 }
