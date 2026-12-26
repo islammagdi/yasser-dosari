@@ -1,5 +1,6 @@
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { WelcomeSheet } from "@/components/WelcomeSheet";
+import { SplashMarkup, SplashScreen, splashInitScript } from "@/components/SplashScreen";
 import { ListenEndPrompt } from "@/components/ListenEndPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -39,8 +40,12 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {/* وضع رمضان: بعد سكريبت الوضع، عشان لون شريط المتصفح بتاع رمضان يكسب */}
         <script dangerouslySetInnerHTML={{ __html: seasonInitScript(seasonMode) }} />
+        {/* شاشة البداية في التطبيق المثبّت: لازم تتقرر قبل أول رسم */}
+        <script dangerouslySetInnerHTML={{ __html: splashInitScript }} />
       </head>
       <body>
+        <SplashMarkup phrase={t("إنما الإنسان أثر")} />
+        <SplashScreen />
         <LangProvider lang={lang}>
           <div aria-hidden className="ambient" />
           <RegisterSW />

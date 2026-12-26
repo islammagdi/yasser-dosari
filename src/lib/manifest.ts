@@ -16,7 +16,8 @@ export function manifestFor(lang: Lang) {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F4EEE1",
+    // نفس لون شاشة البداية الغامقة، عشان مفيش وميض فاتح بين شاشة أندرويد وشاشة الموقع
+    background_color: "#0F1F19",
     theme_color: "#F4EEE1",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

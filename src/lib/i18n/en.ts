@@ -369,6 +369,7 @@ export const EN: Record<string, string> = {
   "صباح الخير": "Good morning",
   "مساء الخير": "Good evening",
   "السلام عليكم": "Assalamu alaikum",
+  "إنما الإنسان أثر": "A person is the trace they leave",
   "جرّب تاني": "Try again",
   "تلاوات متواصلة ٢٤ ساعة": "Non-stop recitations, 24/7",
   "شغّالة دلوقتي": "Playing now",
