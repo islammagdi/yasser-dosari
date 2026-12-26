@@ -570,22 +570,26 @@ html {
 .yd-splash { display: none; }
 :root[data-splash] { overflow: hidden; }
 :root[data-splash] .yd-splash {
-  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-  background: radial-gradient(90% 60% at 50% 38%, #1E4536 0%, #0F1F19 60%, #08110D 100%);
-  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: radial-gradient(90% 55% at 50% 32%, #1E4536 0%, #0F1F19 58%, #08110D 100%);
+  padding: env(safe-area-inset-top) 28px env(safe-area-inset-bottom);
 }
 :root[data-splash="leaving"] .yd-splash { animation: splash-out 0.45s ease-in forwards; }
 .yd-splash-photo {
-  width: min(58vw, 260px); aspect-ratio: 3 / 4; overflow: hidden; border-radius: 999px 999px 32px 32px;
+  width: min(48vw, 34dvh, 220px); aspect-ratio: 3 / 4; overflow: hidden; border-radius: 999px 999px 28px 28px; margin-bottom: 18px;
   /* الأطراف بتدوب في الخلفية، فالصورة كأنها طالعة من النور */
   -webkit-mask-image: radial-gradient(75% 70% at 50% 40%, #000 55%, transparent 100%);
   mask-image: radial-gradient(75% 70% at 50% 40%, #000 55%, transparent 100%);
   animation: splash-photo 1.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .yd-splash-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
-.yd-splash-logo { width: min(52vw, 230px); height: auto; animation: splash-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.65s both; }
-.yd-splash-phrase { margin: 0; font-family: var(--font-amiri), serif; font-size: 22px; color: #E7CD94; letter-spacing: 0.01em; animation: splash-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.05s both; }
+.yd-splash-logo { width: min(62vw, 260px); height: auto; animation: splash-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+.yd-splash-role { margin: 10px 0 0; font-family: var(--font-amiri), serif; font-size: 18px; color: #E7CD94; animation: splash-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both; }
+.yd-splash-line { display: block; width: 64px; height: 1px; margin: 22px 0 14px; background: linear-gradient(90deg, transparent, rgba(231, 205, 148, 0.6), transparent); animation: splash-line 0.7s ease-out 1.2s both; }
+.yd-splash-phrase { margin: 0; font-family: var(--font-amiri), serif; font-size: clamp(21px, 6.4vw, 27px); line-height: 2; color: rgba(244, 238, 225, 0.92); animation: splash-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both; }
+.yd-splash-caption { margin: 4px 0 0; font-size: 13px; color: rgba(244, 238, 225, 0.55); animation: splash-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.85s both; }
 @keyframes splash-photo { from { opacity: 0; transform: scale(1.08); filter: blur(14px) brightness(1.4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes splash-line { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: none; } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .yd-splash-photo, .yd-splash-logo, .yd-splash-phrase { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .yd-splash-photo, .yd-splash-logo, .yd-splash-role, .yd-splash-line, .yd-splash-phrase, .yd-splash-caption { animation: none; } }

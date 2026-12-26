@@ -26,7 +26,7 @@ export function WelcomeSheet() {
     const id = setTimeout(() => {
       markWelcomeSeen();
       setOpen(true);
-    }, document.documentElement.dataset.splash ? 4200 : 1400); // بعد شاشة البداية في التطبيق، مش تحتها
+    }, document.documentElement.dataset.splash ? 5200 : 1400); // بعد شاشة البداية في التطبيق، مش تحتها
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

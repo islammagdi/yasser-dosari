@@ -44,7 +44,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
         <script dangerouslySetInnerHTML={{ __html: splashInitScript }} />
       </head>
       <body>
-        <SplashMarkup phrase={t("إنما الإنسان أثر")} />
+        <SplashMarkup role={t("إمام وخطيب المسجد الحرام")} caption={t("وكل استماع هنا أثرٌ طيب نرجو أن يبقى.")} />
         <SplashScreen />
         <LangProvider lang={lang}>
           <div aria-hidden className="ambient" />
