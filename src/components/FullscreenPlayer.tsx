@@ -205,9 +205,18 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
         </header>
 
         {/* الغلاف (أو الآية الحالية في سور المصحف) */}
-        <div className="mt-[22px] flex min-h-0 flex-1 items-center justify-center">
+        {/* الآية الطويلة بتتمرّر جوه مكانها بس، ومتطلعش فوق العنوان والتحكم */}
+        <div
+          data-no-drag={current ? "" : undefined}
+          className={`mt-[22px] flex min-h-0 flex-1 ${current ? "flex-col overflow-y-auto overscroll-contain [mask-image:linear-gradient(180deg,transparent,#000_6%,#000_94%,transparent)]" : "items-center justify-center"}`}
+        >
           {current ? (
-            <p dir="rtl" lang="ar" key={current.n} className="rise text-center font-quran text-3xl leading-[2.1] sm:text-4xl">
+            <p
+              dir="rtl"
+              lang="ar"
+              key={current.n}
+              className={`rise my-auto py-3 text-center font-quran ${current.text.length > 260 ? "text-xl leading-[2] sm:text-2xl" : current.text.length > 140 ? "text-2xl leading-[2.05] sm:text-3xl" : "text-3xl leading-[2.1] sm:text-4xl"}`}
+            >
               {current.text} <span className="text-[#E7CD94]/80">﴿{toArabicDigits(current.n)}﴾</span>
             </p>
           ) : (

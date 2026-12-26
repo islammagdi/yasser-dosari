@@ -282,6 +282,33 @@ export function PlaylistDetail({
               <button type="button" onClick={playShuffled} disabled={playable.length < 2} aria-label={t("تشغيل عشوائي")} title={t("تشغيل عشوائي")} className={iconBtn}>
                 <ShuffleIcon />
               </button>
+              {/* أوفلاين: أيقونة بس في نفس الصف، بتبقى ✓ لما القايمة كلها تتحفظ، ونسبة وهي بتتحفظ */}
+              {savable.length > 0 && !shared &&
+                (missing.length === 0 ? (
+                  <Link href="/saved" aria-label={t("القائمة كلها محفوظة بدون إنترنت")} title={t("القائمة كلها محفوظة بدون إنترنت")} className={`${iconBtn} border-gold/50 text-gold-soft`}>
+                    <CheckIcon />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={saveAll}
+                    disabled={dl !== null}
+                    aria-label={dl ? t("جارٍ الحفظ… {a} من {b}", { a: toArabicDigits(dl.done), b: toArabicDigits(dl.total) }) : t("حفظ القائمة للاستماع بدون إنترنت")}
+                    title={t("حفظ القائمة للاستماع بدون إنترنت")}
+                    className={`${iconBtn} relative disabled:opacity-100`}
+                  >
+                    {dl ? (
+                      <>
+                        <svg aria-hidden viewBox="0 0 48 48" className="absolute inset-0 h-full w-full -rotate-90">
+                          <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-gold" strokeDasharray={138.2} strokeDashoffset={138.2 * (1 - dl.done / Math.max(1, dl.total))} strokeLinecap="round" />
+                        </svg>
+                        <span className="text-[11px] font-bold tabular-nums text-gold-soft">{toArabicDigits(Math.round((dl.done / Math.max(1, dl.total)) * 100))}{t("٪")}</span>
+                      </>
+                    ) : (
+                      <DownloadIcon />
+                    )}
+                  </button>
+                ))}
               {!readOnly && (
                 <button type="button" onClick={share} disabled={!items.length} aria-label={t("مشاركة القائمة")} title={t("مشاركة القائمة")} className={iconBtn}>
                   <ShareIcon />
@@ -315,28 +342,7 @@ export function PlaylistDetail({
               </div>
             )}
 
-            {savable.length > 0 && !shared && (
-              <div className="flex flex-col gap-1 text-sm">
-                {missing.length === 0 ? (
-                  <Link href="/saved" className="flex min-h-10 items-center gap-2 font-semibold text-gold-soft hover:underline">
-                    <CheckIcon /> {t("القائمة كلها محفوظة بدون إنترنت")}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={saveAll}
-                    disabled={dl !== null}
-                    className="flex min-h-11 w-fit items-center gap-2 rounded-full border border-line-strong px-4 font-semibold text-gold-soft hover:border-gold/50 disabled:opacity-70"
-                  >
-                    <DownloadIcon />
-                    {dl
-                      ? t("جارٍ الحفظ… {a} من {b}", { a: toArabicDigits(dl.done), b: toArabicDigits(dl.total) })
-                      : t("حفظ القائمة للاستماع بدون إنترنت")}
-                  </button>
-                )}
-                {dlError && <span className="text-[#E5636B]">{t("شوية تلاوات متحفظتش. اتأكد من النت وجرّب تاني.")}</span>}
-              </div>
-            )}
+            {dlError && <p className="text-sm text-[#E5636B]">{t("شوية تلاوات متحفظتش. اتأكد من النت وجرّب تاني.")}</p>}
           </div>
         </aside>
 

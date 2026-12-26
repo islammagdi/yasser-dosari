@@ -17,6 +17,7 @@ import { CATEGORY_TONES } from "./libraryTones";
 import { useLongPress, useRecordingMenu } from "./RecordingMenu";
 import { WirdCard, buildQueue, editionOf, EDITION_KEY, MURATTAL } from "./WirdCard";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
+import { useUserName } from "@/lib/userName";
 import { FollowFooter } from "./FollowFooter";
 
 export const STAR = "M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z";
@@ -61,7 +62,7 @@ export function HomeMobile({
   const pl = usePlaylists();
   const w = useWird();
   const [mounted, setMounted] = useState(false);
-  const [header, setHeader] = useState({ date: "", greet: "" });
+  const [date, setDate] = useState("");
   useEffect(() => {
     setMounted(true);
     const d = new Date();
@@ -72,11 +73,11 @@ export function HomeMobile({
         month: "long",
         year: "numeric",
       }).format(d);
-      setHeader({ date, greet: d.getHours() < 12 ? t("صباح الخير") : t("مساء الخير") });
+      setDate(date);
     } catch {
-      setHeader({ date: "", greet: d.getHours() < 12 ? t("صباح الخير") : t("مساء الخير") });
+      setDate("");
     }
-  }, [en, t]);
+  }, [en]);
 
   // زائر راجع: عنده أي أثر على الجهاز
   const returning = mounted && (recent.length > 0 || fav.ids.length > 0 || pl.lists.length > 0 || !!w.plan);
@@ -85,8 +86,8 @@ export function HomeMobile({
     <div className="-mx-4 -mt-6 flex flex-col gap-[30px]">
       <header className="flex items-center justify-between px-4 pb-0 pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="min-h-4 truncate text-xs font-semibold leading-4 text-gold">{header.date}</span>
-          <h1 className="min-h-8 text-2xl font-bold leading-8">{header.greet || " "}</h1>
+          <span className="min-h-4 truncate text-xs font-semibold leading-4 text-gold">{date}</span>
+          <Greeting />
         </div>
         <div className="flex gap-2">
           <Link href="/search" aria-label={t("بحث")} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface">
@@ -274,6 +275,78 @@ function MyLists() {
         ))}
       </Rail>
     </section>
+  );
+}
+
+/**
+ * «السلام عليكم، إسلام»: الكلام بيظهر كلمة كلمة كأن الموقع بيكلّمه.
+ * لو لسه مقالش اسمه: زرار صغير «اسمك إيه؟» بيتحول لخانة، والاسم بيتحفظ على جهازه بس.
+ */
+function Greeting() {
+  const { t, en } = useL();
+  const [name, setName] = useUserName();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const words = [t("السلام عليكم"), ...(name ? [name] : [])];
+  const edit = (v: string) => {
+    setDraft(v);
+    setEditing(true);
+  };
+  const done = () => {
+    setName(draft);
+    setEditing(false);
+  };
+
+  if (editing)
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          done();
+        }}
+        className="flex h-8 items-center"
+      >
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={done}
+          maxLength={24}
+          enterKeyHint="done"
+          placeholder={t("اكتب اسمك")}
+          aria-label={t("اسمك")}
+          className="h-9 w-44 rounded-full border border-gold/50 bg-surface px-3.5 text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted"
+        />
+      </form>
+    );
+
+  return (
+    <div className="flex min-h-8 min-w-0 items-center gap-2">
+      {name !== null && (
+        <>
+          <h1 className="min-w-0 truncate text-2xl font-bold leading-8">
+            <button type="button" onClick={() => edit(name)} aria-label={name ? `${words.join("، ")}. ${t("غيّر اسمك")}` : undefined} className="text-start">
+              {words.map((w, i) => (
+                <span key={`${i}-${w}`} className={`word-in inline-block ${i ? "text-gold-soft" : ""}`} style={{ animationDelay: `${i * 280}ms` }}>
+                  {w}
+                  {i < words.length - 1 ? (en ? ",\u00a0" : "،\u00a0") : ""}
+                </span>
+              ))}
+            </button>
+          </h1>
+          {!name && (
+            <button
+              type="button"
+              onClick={() => edit("")}
+              className="word-in flex-none rounded-full border border-line-strong px-2.5 py-1 text-xs font-semibold text-gold-soft"
+              style={{ animationDelay: "420ms" }}
+            >
+              {t("اسمك إيه؟")}
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
