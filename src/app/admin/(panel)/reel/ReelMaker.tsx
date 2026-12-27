@@ -26,6 +26,8 @@ interface Cue {
   /** «جملة جملة» بقايمة شاشات: الشاشة دي بتخلص عند الكلمة دي، ورقمها في القايمة */
   to?: number;
   s?: number;
+  /** «ظبط الكلمات»: وقت بداية نطق كل كلمة في الشاشة دي (بالترتيب، من أول كلمة)، للتلوين بس */
+  wt?: (number | null)[];
 }
 /** كلمة من الآيات المختارة. last = آخر كلمة في آيتها (رقم الآية بيلزق فيها) */
 interface Word {
@@ -49,8 +51,10 @@ interface Look {
   /** الصوت بيعلى في الأول ويوطى في الآخر (ثواني) */
   audioIn: number;
   audioOut: number;
+  /** الفيديو أو الصورة الخلفية: زووم بطيء ونور وحبيبات وإطار غامق (روح للريل) */
+  vfx?: boolean;
 }
-const LOOK: Look = { text: 1, title: 1, sub: 1, showSub: true, fill: true, fadeIn: 0.6, fadeOut: 0.8, audioIn: 0.3, audioOut: 0.6 };
+const LOOK: Look = { text: 1, title: 1, sub: 1, showSub: true, fill: true, fadeIn: 0.6, fadeOut: 0.8, audioIn: 0.3, audioOut: 0.6, vfx: true };
 /** مؤثرات الصوت: كل واحد يتفعّل لوحده وبقوة من 0 لـ 1 */
 interface Fx {
   reverb: boolean;
@@ -60,8 +64,11 @@ interface Fx {
   clear: boolean;
   clearAmt: number;
   level: boolean;
+  /** شيل الصدى: بيوطّي ذيل الصدى والزنّة بين الكلمات، فيفضل صوت الشيخ ناشف */
+  dry?: boolean;
+  dryAmt?: number;
 }
-const FX: Fx = { reverb: false, reverbAmt: 0.35, warm: false, warmAmt: 0.5, clear: false, clearAmt: 0.5, level: false };
+const FX: Fx = { reverb: false, reverbAmt: 0.35, warm: false, warmAmt: 0.5, clear: false, clearAmt: 0.5, level: false, dry: false, dryAmt: 0.45 };
 
 /** سلسلة المؤثرات: داخل ← تنضيف الواطي ← دفا ← وضوح ← توازن ← (جاف + صدى) ← خارج */
 interface FxChain {
@@ -69,6 +76,12 @@ interface FxChain {
   hp: BiquadFilterNode;
   low: BiquadFilterNode;
   mid: BiquadFilterNode;
+  /** شيل الصدى: تقليل «الطنين» الواطي اللي الصدى بيراكمه */
+  mud: BiquadFilterNode;
+  /** مكان «شيل الصدى» (worklet بيتحط بين الاتنين دول لما يتحمّل) */
+  gateIn: GainNode;
+  gateOut: GainNode;
+  dryer?: AudioWorkletNode;
   comp: DynamicsCompressorNode;
   makeup: GainNode;
   dry: GainNode;
@@ -87,6 +100,12 @@ function makeFx(ctx: BaseAudioContext): FxChain {
   mid.type = "peaking";
   mid.frequency.value = 3200;
   mid.Q.value = 0.9;
+  const mud = ctx.createBiquadFilter();
+  mud.type = "peaking";
+  mud.frequency.value = 320;
+  mud.Q.value = 1.1;
+  const gateIn = ctx.createGain();
+  const gateOut = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
   const makeup = ctx.createGain();
   const dry = ctx.createGain();
@@ -106,17 +125,58 @@ function makeFx(ctx: BaseAudioContext): FxChain {
   input.connect(hp);
   hp.connect(low);
   low.connect(mid);
-  mid.connect(comp);
+  mid.connect(mud);
+  mud.connect(gateIn);
+  gateIn.connect(gateOut);
+  gateOut.connect(comp);
   comp.connect(makeup);
   makeup.connect(dry);
   makeup.connect(conv);
   conv.connect(wet);
   dry.connect(output);
   wet.connect(output);
-  return { input, hp, low, mid, comp, makeup, dry, wet, output };
+  return { input, hp, low, mid, mud, gateIn, gateOut, comp, makeup, dry, wet, output };
+}
+
+/**
+ * «شيل الصدى»: بيتابع علو الصوت، ولما الشيخ يسكت أو الكلمة تخلص (اللي بيفضل هو ذيل الصدى) بيوطّيه بسرعة.
+ * الحد بيمشي مع علو الصوت نفسه (أوطى من أعلى صوت قريب بكام dB)، فمش محتاج ظبط لكل تلاوة.
+ * ميقدرش يشيل الصدى اللي متسجّل جوه الكلمة نفسها، لكن بيشيل الذيل اللي بين الكلمات والجمل، وده أكتر حاجة بتتسمع.
+ */
+const DRYER_JS = `class D extends AudioWorkletProcessor{static get parameterDescriptors(){return[{name:"amount",defaultValue:0,minValue:0,maxValue:1,automationRate:"k-rate"}]}
+constructor(){super();const r=sampleRate;this.e=0;this.p=1e-4;this.g=1;this.aA=Math.exp(-1/(.003*r));this.aR=Math.exp(-1/(.07*r));this.pD=Math.exp(-1/(2.5*r));this.gO=Math.exp(-1/(.002*r));this.gC=Math.exp(-1/(.045*r))}
+process(I,O,P){const i=I[0],o=O[0];if(!i||!i.length)return true;const a=P.amount[0],n=i[0].length;
+if(a<=0){for(let c=0;c<o.length;c++)o[c].set(i[Math.min(c,i.length-1)]);this.g=1;return true}
+const th=Math.pow(10,(-6-10*a)/20),fl=Math.pow(10,-(10+24*a)/20),ra=1+5*a;
+for(let k=0;k<n;k++){let x=0;for(let c=0;c<i.length;c++){const v=Math.abs(i[c][k]);if(v>x)x=v}
+this.e=x>this.e?this.aA*this.e+(1-this.aA)*x:this.aR*this.e+(1-this.aR)*x;
+this.p=Math.max(this.e,this.p*this.pD,1e-4);const t=this.p*th;let g=1;
+if(this.e<t)g=Math.max(fl,Math.pow(this.e/t,ra-1));
+this.g=g>this.g?this.gO*this.g+(1-this.gO)*g:this.gC*this.g+(1-this.gC)*g;
+for(let c=0;c<o.length;c++)o[c][k]=i[Math.min(c,i.length-1)][k]*this.g}return true}}
+registerProcessor("yd-dryer",D);`;
+/** بيحط «شيل الصدى» في السلسلة (مرة واحدة). لو المتصفح مش بيدعم AudioWorklet، الصوت بيعدّي زي ما هو */
+async function installDryer(ctx: AudioContext, c: FxChain) {
+  if (c.dryer || !ctx.audioWorklet) return;
+  const url = URL.createObjectURL(new Blob([DRYER_JS], { type: "application/javascript" }));
+  try {
+    await ctx.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(ctx, "yd-dryer", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+    c.gateIn.disconnect(c.gateOut);
+    c.gateIn.connect(node);
+    node.connect(c.gateOut);
+    c.dryer = node;
+  } catch {
+    /* من غير «شيل الصدى» */
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 function applyFx(c: FxChain, fx: Fx) {
-  c.hp.frequency.value = fx.clear ? 70 : 20;
+  const dryAmt = fx.dry ? fx.dryAmt ?? 0.45 : 0;
+  c.hp.frequency.value = fx.dry ? 90 : fx.clear ? 70 : 20;
+  c.mud.gain.value = fx.dry ? -(2 + 3.5 * dryAmt) : 0;
+  c.dryer?.parameters.get("amount")?.setValueAtTime(dryAmt, c.dryer.context.currentTime);
   c.low.gain.value = fx.warm ? 2 + 6 * fx.warmAmt : 0;
   c.mid.gain.value = fx.clear ? 1.5 + 4.5 * fx.clearAmt : 0;
   c.comp.threshold.value = fx.level ? -26 : 0;
@@ -340,6 +400,8 @@ interface Screen {
   to: number;
   /** لكل كلمة في الشاشة: بتترسم من إمتى لحد إمتى */
   windows: Map<number, [number, number]>;
+  /** «ظبط الكلمات»: الكلمة بدأت تتنطق إمتى (اللي مش موجودة هنا بتتقسم على قد حروفها بين اللي قبلها واللي بعدها) */
+  marks?: Map<number, number>;
 }
 function buildScreens(cues: Cue[], words: Word[], dur: number, phrase = false): Screen[] {
   const list = cues.filter((c) => c.w >= 0 && c.w < words.length).sort((a, b) => a.t - b.t);
@@ -367,7 +429,9 @@ function buildScreens(cues: Cue[], words: Word[], dur: number, phrase = false): 
       const until = nx ? nx.t : dur;
       const windows = new Map<number, [number, number]>();
       for (let w = c.w; w <= to; w++) windows.set(w, [c.t, until]);
-      return { t: c.t, from: c.w, to, windows };
+      const marks = new Map<number, number>();
+      c.wt?.forEach((x, j) => x != null && c.w + j <= to && marks.set(c.w + j, x));
+      return { t: c.t, from: c.w, to, windows, marks };
     });
   }
   list.forEach((c, k) => {
@@ -620,6 +684,71 @@ class Painter {
   }
 
   /** ذرات نور طالعة لفوق */
+  /** حركة وتأثيرات على خلفيتك (Look.vfx) */
+  private vfx = true;
+  private vignetteC: HTMLCanvasElement | null = null;
+  private grainP: CanvasPattern | null = null;
+  /**
+   * روح للخلفية: نور دافي بيتحرك ببطء ويزيد مع الصوت، ذرّات نور، إطار غامق حوالين الشاشة، وحبيبات خفيفة زي الفيلم.
+   * كله بيتحسب من الوقت t بس، فالمعاينة والتصدير نفس الشكل بالظبط.
+   */
+  private liveFx(t: number, level: number, dust: boolean) {
+    const { ctx } = this;
+    ctx.save();
+    // نور دافي (light leak) من فوق، بيلف ببطء
+    ctx.globalCompositeOperation = "screen";
+    const lx = W * (0.72 + 0.18 * Math.sin(t * 0.11));
+    const ly = 260 + 140 * Math.sin(t * 0.083);
+    const leak = ctx.createRadialGradient(lx, ly, 0, lx, ly, 760);
+    const a = 0.1 + 0.05 * Math.sin(t * 0.37) + 0.1 * level;
+    leak.addColorStop(0, `rgba(240,190,120,${a.toFixed(3)})`);
+    leak.addColorStop(1, "rgba(240,190,120,0)");
+    ctx.fillStyle = leak;
+    ctx.fillRect(0, 0, W, 1200);
+    ctx.restore();
+    if (dust) this.particles(t);
+    // إطار غامق
+    if (!this.vignetteC) {
+      const c = document.createElement("canvas");
+      c.width = W / 4;
+      c.height = H / 4;
+      const x = c.getContext("2d")!;
+      const g = x.createRadialGradient(c.width / 2, c.height * 0.45, c.width * 0.35, c.width / 2, c.height * 0.45, c.height * 0.62);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,.55)");
+      x.fillStyle = g;
+      x.fillRect(0, 0, c.width, c.height);
+      this.vignetteC = c;
+    }
+    ctx.drawImage(this.vignetteC, 0, 0, W, H);
+    // حبيبات: نفس النقش بيتزحزح كل فريم (٢٤ مرة في الثانية) فبيبان حي
+    if (!this.grainP) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 160;
+      const x = c.getContext("2d")!;
+      const d = x.createImageData(160, 160);
+      let seed = 7;
+      for (let i = 0; i < d.data.length; i += 4) {
+        seed = (seed * 16807) % 2147483647;
+        const v = (seed / 2147483647) * 255;
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+        d.data[i + 3] = 255;
+      }
+      x.putImageData(d, 0, 0);
+      this.grainP = ctx.createPattern(c, "repeat");
+    }
+    if (this.grainP) {
+      const f = Math.floor(t * 24);
+      ctx.save();
+      ctx.globalAlpha = 0.07;
+      ctx.globalCompositeOperation = "overlay";
+      ctx.translate(-((f * 53) % 160), -((f * 97) % 160));
+      ctx.fillStyle = this.grainP;
+      ctx.fillRect(0, 0, W + 160, H + 160);
+      ctx.restore();
+    }
+  }
+
   private particles(t: number) {
     const { ctx } = this;
     ctx.fillStyle = "#E7CD94";
@@ -702,10 +831,30 @@ class Painter {
       let acc = 0;
       for (const i of idx) {
         starts.set(i, from + (span * acc) / total - 0.15);
-        const a0 = from + ((until - from) * acc) / total;
         acc += weight(words[i].text);
-        fill.set(i, [a0, from + ((until - from) * acc) / total]);
       }
+      // بداية تلوين كل كلمة: اللي ظبطتها من «ظبط الكلمات» في وقتها بالظبط، والباقي بيتقسم على قد حروفه
+      // بين أقرب كلمة متظبطة قبله وأقرب واحدة بعده (ومن غير ظبط خالص = على قد الحروف من أول الشاشة لآخرها زي الأول)
+      const T: (number | undefined)[] = idx.map((i) => sc.marks?.get(i));
+      if (T[0] == null) T[0] = from;
+      for (let j = 0; j < idx.length; ) {
+        let k = j + 1;
+        while (k < idx.length && T[k] == null) k++;
+        const tA = T[j]!;
+        const tB = k < idx.length ? Math.max(tA, T[k]!) : Math.max(tA + 0.2, until);
+        const sum = idx.slice(j, k).reduce((n, i) => n + weight(words[i].text), 0) || 1;
+        let a = 0;
+        for (let m = j; m < k; m++) {
+          T[m] = tA + ((tB - tA) * a) / sum;
+          a += weight(words[idx[m]].text);
+        }
+        j = k;
+      }
+      idx.forEach((i, m) => {
+        fill.set(i, [T[m]!, m + 1 < idx.length ? T[m + 1]! : Math.max(T[m]! + 0.2, until)]);
+        // شاشة متظبطة كلماتها: الصفحة (لو الجملة على صفحتين) بتقلب على وقت نطق أول كلمة فيها
+        if (sc.marks?.size) starts.set(i, T[m]! - 0.15);
+      });
     }
     if (this.phrase) {
       for (let pg = 0; pg * L.perPage < L.lines.length; pg++) {
@@ -851,8 +1000,9 @@ class Painter {
       const shade = ctx.createLinearGradient(0, 0, 0, H);
       shade.addColorStop(0, "rgba(13,21,18,.35)");
       shade.addColorStop(0.5, "rgba(13,21,18,.35)");
-      shade.addColorStop(0.68, "rgba(13,21,18,.8)");
-      shade.addColorStop(1, "rgba(13,21,18,.95)");
+      // تحت أفتح من الأول: مكان الكلام عليه خلفية سودا خاصة بيه (في draw)
+      shade.addColorStop(0.68, "rgba(13,21,18,.55)");
+      shade.addColorStop(1, "rgba(13,21,18,.6)");
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, W, H);
       const glow = ctx.createRadialGradient(540, 600, 0, 540, 600, 620);
@@ -860,7 +1010,8 @@ class Painter {
       glow.addColorStop(1, "rgba(205,170,98,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, 1300);
-      this.particles(t);
+      if (this.vfx) this.liveFx(t, level, true);
+      else this.particles(t);
       return;
     }
     const full = { x: 0, y: 0, w: el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth, h: el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight };
@@ -868,21 +1019,24 @@ class Painter {
     ctx.fillStyle = "#0D1512";
     ctx.fillRect(0, 0, W, H);
     if (cr.w && cr.h) {
-      const zoom = el instanceof HTMLVideoElement ? 1 : 1.03 + 0.07 * clamp01(t / Math.max(1, dur));
+      const prog = clamp01(t / Math.max(1, dur));
+      const video = el instanceof HTMLVideoElement;
+      // زووم بطيء لجوه وحركة خفيفة (والفيديو من غيرهم لو قفلت «حركة وتأثيرات»)
+      const zoom = video && !this.vfx ? 1 : 1.03 + 0.07 * prog;
       const sc = Math.max(W / cr.w, H / cr.h) * zoom;
-      ctx.drawImage(el, cr.x, cr.y, cr.w, cr.h, (W - cr.w * sc) / 2, (H - cr.h * sc) / 2, cr.w * sc, cr.h * sc);
+      const dx = this.vfx ? 10 * Math.sin(t * 0.17) : 0;
+      const dy = this.vfx ? 8 * Math.cos(t * 0.13) : 0;
+      if (this.vfx) ctx.filter = "saturate(1.08) contrast(1.05)";
+      ctx.drawImage(el, cr.x, cr.y, cr.w, cr.h, (W - cr.w * sc) / 2 + dx, (H - cr.h * sc) / 2 + dy, cr.w * sc, cr.h * sc);
+      ctx.filter = "none";
     }
     const topG = ctx.createLinearGradient(0, 0, 0, 420);
     topG.addColorStop(0, "rgba(0,0,0,.55)");
     topG.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = topG;
     ctx.fillRect(0, 0, W, 420);
-    const bot = ctx.createLinearGradient(0, 980, 0, H);
-    bot.addColorStop(0, "rgba(13,21,18,0)");
-    bot.addColorStop(0.45, "rgba(13,21,18,.78)");
-    bot.addColorStop(1, "rgba(13,21,18,.92)");
-    ctx.fillStyle = bot;
-    ctx.fillRect(0, 980, W, H - 980);
+    // تحت: الخلفية السودا بتاعة مكان الكلام بتترسم في draw
+    if (this.vfx) this.liveFx(t, level, true);
   }
 
   /** الآيات: الشاشة الجديدة بتمسح اللي قبلها بهدوء، واللي قبلها بتكمّل آخر كلمة فيها وهي بتختفي (من غير ما تظهر مرة واحدة) */
@@ -1008,6 +1162,7 @@ class Painter {
     this.phrase = s.phrase;
     this.textScale = s.look.text;
     this.fillOn = s.look.fill;
+    this.vfx = s.look.vfx !== false;
     const bd = this.backdrop;
     const photo = !!this.bdBlur;
     this.ayTop = photo ? 1300 : bd ? 1290 : AYAH_TOP;
@@ -1077,6 +1232,17 @@ class Painter {
       : withAyat
         ? { logo: 280, card: 370, wide: [820, 461], sq: 440, title: 915, titleSize: 92, sub: 990, subSize: 34, bars: 1420, url: 1540 }
         : { logo: 300, card: 430, wide: [860, 484], sq: 470, title: 1040, titleSize: 120, sub: 1150, subSize: 44, bars: 1320, url: 1540 };
+
+    // مكان الكلام على خلفيتك: سواد خفيف من تحت (٨٠٪) لحد فوق العنوان (١٠٪)، فالكلام يتقري على أي صورة أو فيديو
+    if (bd) {
+      const top = P.title - 140;
+      const g = ctx.createLinearGradient(0, top, 0, H);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.12, "rgba(0,0,0,.1)");
+      g.addColorStop(1, "rgba(0,0,0,.8)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, top, W, H - top);
+    }
 
     // الشعار
     const l = ease(seg(t, 0, 0.8));
@@ -1467,7 +1633,8 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   /** التوقيت: سرعة التشغيل وانت بتدوس، وتعويض التأخير بين ما تسمع الكلمة وصباعك يدوس */
   const [rate, setRate] = useState(1);
   /** طريقة الكتابة، والخلفية لو رفعت صورة أو فيديو */
-  const [phrase, setPhrase] = useState(false);
+  // «جملة جملة» بس: «كلمة كلمة» اتشالت (الريلز القديمة اللي اتعملت بيها بتفتح «جملة جملة»، ووقّتها تاني لو احتاجت)
+  const phrase: boolean = true;
   const [script, setScript] = useState<Script | null>(null);
   /** وانت بتكتب شاشة: أول كلمة اخترتها (لحد ما تختار آخر كلمة) */
   const [pickStart, setPickStart] = useState<number | null>(null);
@@ -2004,7 +2171,6 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
         setTo(saved.to);
         setSpeech(saved.speech);
         setCues(saved.cues);
-        setPhrase(!!saved.phrase);
         setScript(saved.script ?? null);
         setLook({ ...LOOK, ...saved.look });
         setFx({ ...FX, ...saved.fx });
@@ -2048,6 +2214,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
       analyser.connect(ctx.destination);
       graph.current = { ctx, gain, analyser, fx: chain };
       applyFx(chain, fxRef.current);
+      void installDryer(ctx, chain).then(() => applyFx(chain, fxRef.current));
     }
     ctxSource(a);
 
@@ -2287,6 +2454,110 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
   const nudge = (i: number, d: number) =>
     setCues((l) => l.map((c, j) => (j === i ? { ...c, t: Math.max(0, +(c.t + d).toFixed(2)) } : c)).sort((a, b) => a.t - b.t));
   const dropCue = (i: number) => setCues((l) => l.filter((_, j) => j !== i));
+
+  /* ===== ظبط الكلمات: بعد توقيت الشاشات، كل كلمة جوه شاشتها في وقت نطقها (للتلوين الدهبي بس، مش بيغيّر الشاشات) ===== */
+  const timedScreens = useMemo(() => buildScreens(cues, words, len, true), [cues, words, len]);
+  /** رقم الدوسة (في cues) بتاعة كل شاشة، بنفس ترتيب buildScreens */
+  const screenCue = useMemo(
+    () =>
+      cues
+        .map((c, i) => [c, i] as const)
+        .filter(([c]) => c.w >= 0 && c.w < words.length)
+        .sort((a, b) => a[0].t - b[0].t)
+        .map(([, i]) => i),
+    [cues, words.length],
+  );
+  /** k = الشاشة، j = الكلمة اللي عليها الدور فيها، begin/end = الشاشات اللي بتتظبط دلوقتي */
+  type WordSync = { k: number; j: number; begin: number; end: number };
+  const [ws, setWs] = useState<WordSync | null>(null);
+  const wsRef = useRef<WordSync | null>(null);
+  const setWsNow = (v: WordSync | null) => ((wsRef.current = v), setWs(v));
+  const screenSize = (k: number) => (timedScreens[k] ? timedScreens[k].to - timedScreens[k].from + 1 : 0);
+  const setWordTime = (ci: number, m: number, n: number, v: number | null) =>
+    setCues((l) =>
+      l.map((c, i) => {
+        if (i !== ci) return c;
+        const wt = Array.from({ length: n }, (_, x) => c.wt?.[x] ?? null);
+        wt[m] = v == null ? null : Math.max(0, +v.toFixed(3));
+        return { ...c, wt: wt.some((x) => x != null) ? wt : undefined };
+      }),
+    );
+
+  async function startWords(k: number, only: boolean) {
+    if (syncing) stopSync();
+    if (!timedScreens[k]) return;
+    const end = only ? k : timedScreens.length - 1;
+    // الشاشات اللي هتتظبط من جديد: ظبطها القديم بيتمسح
+    const redo = new Set(screenCue.slice(k, end + 1));
+    setCues((l) => l.map((c, i) => (redo.has(i) && c.wt ? { ...c, wt: undefined } : c)));
+    setWsNow({ k, j: 0, begin: k, end });
+    await playFrom(start + Math.max(0, timedScreens[k].t - 1.2));
+    if (audioRef.current) audioRef.current.playbackRate = rate;
+  }
+  function stopWords() {
+    setWsNow(null);
+    const a = audioRef.current;
+    if (a) {
+      a.pause();
+      a.playbackRate = 1;
+    }
+  }
+  /** المسافة: الكلمة اللي عليها الدور بدأت تتنطق دلوقتي، والدور بيروح للي بعدها (ولو الشاشة خلصت، لأول كلمة في اللي بعدها) */
+  function wordTap() {
+    const cur = wsRef.current;
+    if (!cur) return;
+    const ci = screenCue[cur.k];
+    const n = screenSize(cur.k);
+    if (ci == null || !n) return stopWords();
+    setWordTime(ci, cur.j, n, stamp());
+    let { k, j } = cur;
+    if (++j >= n) (k++, (j = 0));
+    if (k > cur.end || k >= timedScreens.length) {
+      setWsNow(null);
+      // سيب آخر كلمة تكمّل ثانية وبعدين وقّف
+      window.setTimeout(() => !wsRef.current && audioRef.current?.pause(), 1200);
+      if (audioRef.current) audioRef.current.playbackRate = 1;
+      return;
+    }
+    setWsNow({ ...cur, k, j });
+  }
+  /** Backspace: ارجع كلمة (وامسح وقتها) */
+  function wordUndo() {
+    const cur = wsRef.current;
+    if (!cur) return;
+    let { k, j } = cur;
+    if (j > 0) j--;
+    else if (k > cur.begin) (k--, (j = screenSize(k) - 1));
+    else return;
+    const ci = screenCue[k];
+    if (ci != null) setWordTime(ci, j, screenSize(k), null);
+    setWsNow({ ...cur, k, j });
+  }
+  // الكيبورد وانت بتظبط الكلمات: المسافة = الكلمة اللي عليها الدور، Backspace = ارجع، Esc = وقّف
+  useEffect(() => {
+    if (!ws) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) wordTap();
+      } else if (e.code === "Backspace") {
+        e.preventDefault();
+        wordUndo();
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        stopWords();
+      }
+    };
+    const onUp = (e: KeyboardEvent) => e.code === "Space" && (e.target as HTMLElement | null)?.tagName === "BUTTON" && e.preventDefault();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onUp);
+    };
+  });
 
   /** نستنى الجزء يتحمّل من النت قبل ما نبدأ (لحد 40 ثانية)، عشان التسجيل ميقفش في النص */
   async function waitLoaded(a: HTMLAudioElement, s0 = start, e0 = end) {
@@ -3064,23 +3335,6 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
               {!!surah && words.length > 0 && (
                 <>
                   <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
-                    <b>طريقة الكتابة (اختارها قبل التوقيت)</b>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className={chip(!phrase)} disabled={syncing} onClick={() => setPhrase(false)}>
-                        كلمة كلمة
-                      </button>
-                      <button type="button" className={chip(phrase)} disabled={syncing} onClick={() => setPhrase(true)}>
-                        جملة جملة
-                      </button>
-                    </div>
-                    <span className="text-muted">
-                      {phrase
-                        ? "الجملة كلها بتظهر مرة واحدة لما الشيخ يبدأها. قبل ما تبدأ التوقيت، اكتب الشاشات بالترتيب اللي الشيخ قرأ بيه في «الشاشات بالترتيب» تحت."
-                        : "الكلام بيتكتب كلمة كلمة مع صوت الشيخ."}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-7">
                     <b>{plain ? "توقيت الكلام" : "توقيت الآيات"}</b>
                     <span className="text-muted">
                       دوس «ابدأ التوقيت»، واسمع، و<b>دوس على الكلمة لما الشيخ يقولها</b>، أو اضغط <b>المسافة</b> في الكيبورد للكلمة اللي بعدها
@@ -3091,11 +3345,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                           : " في «جملة جملة» المسافة بتروح لأول الجملة اللي بعدها (بعد ❘)، فاضغطها لما الشيخ يبدأ كل جملة. ولو الشيخ رجع يعيد نفس الجملة، اضغط Enter. ولو بدأ من نص جملة، دوس بالماوس على الكلمة اللي بدأ منها."
                         : " مش لازم كل كلمة:"}
                     </span>
-                    <ul className="list-disc ps-5 text-muted">
-                      <li>أول كلمة بيبدأ بيها</li>
-                      <li>الكلمة اللي <b>بعد</b> أي مد</li>
-                      <li>آخر كلمة قبل ما يرجع يعيد، ولما يرجع: <b>دوس بالماوس</b> على الكلمة اللي رجع لها</li>
-                    </ul>
+                    <span className="text-muted">
+                      الخطوات: <b>١.</b> قسّم الآيات لشاشات في «الشاشات بالترتيب» (دوسة على أول كلمة وآخر كلمة). <b>٢.</b> وقّت الشاشات بالمسافة.{" "}
+                      <b>٣.</b> «ظبط الكلمات» تحت: وقّت كل كلمة جوه الشاشة بالمسافة، فالدهبي يمشي مع النطق بالظبط.
+                    </span>
                     <div className="flex flex-wrap items-center gap-3 text-muted">
                       <label className="flex items-center gap-2">
                         سرعة التشغيل وانت بتوقّت
@@ -3277,6 +3530,112 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                       })}
                     </div>
                   )}
+
+                  {timedScreens.length > 0 && !syncing && (
+                    <div className={`flex flex-col gap-3 rounded-2xl border p-4 text-sm leading-7 ${ws ? "border-gold/60" : "border-line"}`}>
+                      <b>ظبط الكلمات (بعد ما تخلص توقيت الشاشات)</b>
+                      <span className="text-muted">
+                        دوس «ابدأ ظبط الكلمات»، والشاشات بتشتغل واحدة ورا التانية. كل ما الشيخ <b>يبدأ ينطق كلمة</b> اضغط <b>المسافة</b> (أو زرار «الكلمة دي»)،
+                        والكلمة اللي عليها الدور متعلّمة قدامك. <b>Backspace</b> يرجّع كلمة، و<b>Esc</b> يوقّف. الكلمة اللي فيها مد بتاخد وقتها كله لحد الكلمة اللي بعدها.
+                        الشاشة اللي متظبطتش بتتلوّن على قد حروفها زي الأول. سرعة التشغيل اللي فوق شغالة هنا كمان.
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {!ws ? (
+                          <button type="button" className={btnPri} onClick={() => startWords(0, false)}>
+                            {cues.some((c) => c.wt) ? "ظبط الكلمات من الأول" : "ابدأ ظبط الكلمات"}
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" className={btnPri} onClick={wordTap}>
+                              الكلمة دي (المسافة)
+                            </button>
+                            <button type="button" className={btnSec} onClick={wordUndo}>
+                              ارجع كلمة
+                            </button>
+                            <button type="button" className={btnSec} onClick={stopWords}>
+                              وقّف
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      {ws && timedScreens[ws.k] && (
+                        <div className={`rounded-2xl bg-ink p-4 text-center ${plain ? "text-2xl font-semibold leading-[2.2]" : "font-quran text-3xl leading-[2.4]"}`}>
+                          <span className="mb-1 block font-sans text-xs text-muted">
+                            شاشة {ar(ws.k + 1)} من {ar(timedScreens.length)}
+                          </span>
+                          {Array.from({ length: screenSize(ws.k) }, (_, m) => {
+                            const w = timedScreens[ws.k].from + m;
+                            const done = m < ws.j;
+                            const now = m === ws.j;
+                            return (
+                              <span key={m} className={`mx-1 inline-block rounded-lg px-1 ${now ? "bg-gold/25 text-gold ring-2 ring-gold/60" : done ? "text-gold-soft" : "text-text/60"}`}>
+                                {words[w]?.text}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <ol className="flex flex-col gap-1.5">
+                        {timedScreens.map((sc, k) => {
+                          const ci = screenCue[k];
+                          const c = cues[ci];
+                          const n = screenSize(k);
+                          const timed = !!c?.wt?.some((x) => x != null);
+                          return (
+                            <li key={k} className={`flex flex-col gap-1.5 rounded-xl px-3 py-2 ${ws?.k === k ? "bg-gold/10" : "bg-fg/[.03]"}`}>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button type="button" dir="ltr" className="w-14 tabular-nums text-gold-soft" title="اسمعها" onClick={() => playFrom(start + Math.max(0, sc.t - 0.5))}>
+                                  {fmt(sc.t)}
+                                </button>
+                                <span className={`text-xs ${timed ? "text-gold" : "text-muted"}`}>{timed ? "✓ متظبطة" : "على قد الحروف"}</span>
+                                <span className="ms-auto flex gap-1">
+                                  <button type="button" className={chip()} disabled={!!ws} onClick={() => startWords(k, true)}>
+                                    ظبط الشاشة دي
+                                  </button>
+                                  {timed && (
+                                    <button type="button" className={chip()} disabled={!!ws} onClick={() => setCues((l) => l.map((x, i) => (i === ci ? { ...x, wt: undefined } : x)))}>
+                                      رجّعها على قد الحروف
+                                    </button>
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {Array.from({ length: n }, (_, m) => {
+                                  const tm = c?.wt?.[m];
+                                  return (
+                                    <span key={m} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${tm != null ? "border-gold/40" : "border-line"}`}>
+                                      <button
+                                        type="button"
+                                        className={plain ? "font-semibold" : "font-quran text-lg"}
+                                        title={tm != null ? "اسمعها" : undefined}
+                                        disabled={tm == null}
+                                        onClick={() => tm != null && playFrom(start + Math.max(0, tm - 0.4))}
+                                      >
+                                        {words[sc.from + m]?.text}
+                                      </button>
+                                      {tm != null && (
+                                        <>
+                                          <span dir="ltr" className="text-[11px] tabular-nums text-muted">
+                                            {fmt(tm)}
+                                          </span>
+                                          <button type="button" className="px-0.5 text-xs text-gold-soft" title="أبدر ٠٫١ ثانية" disabled={!!ws} onClick={() => setWordTime(ci, m, n, tm - 0.1)}>
+                                            −
+                                          </button>
+                                          <button type="button" className="px-0.5 text-xs text-gold-soft" title="أأخر ٠٫١ ثانية" disabled={!!ws} onClick={() => setWordTime(ci, m, n, tm + 0.1)}>
+                                            +
+                                          </button>
+                                        </>
+                                      )}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  )}
                 </>
               )}
               <div className="flex justify-between gap-2 pt-1">
@@ -3303,11 +3662,14 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
               </label>
               </div>
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-semibold">طريقة الكتابة: {phrase ? "جملة جملة" : "كلمة كلمة"}</span>
-                <span className="text-xs leading-6 text-muted">بتتغيّر من خطوة ٣ (قبل التوقيت)، عشان التوقيت بيتعمل على حسبها.</span>
+                <span className="text-sm font-semibold">الكتابة</span>
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={look.fill} onChange={(e) => setLook((l) => ({ ...l, fill: e.target.checked }))} />
                   لوّن الكلمة اللي بتتقري دهبي (من اليمين للشمال، على قد مدتها)
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={look.vfx !== false} onChange={(e) => setLook((l) => ({ ...l, vfx: e.target.checked }))} />
+                  حركة وتأثيرات على خلفيتك (زووم بطيء، نور دافي بيتحرك مع الصوت، ذرّات نور، حبيبات خفيفة، وإطار غامق)
                 </label>
               </div>
               <div className="flex flex-col gap-3">
@@ -3434,6 +3796,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                 <span className="text-sm font-semibold">مؤثرات الصوت</span>
                 {(
                   [
+                    ["dry", "dryAmt", "شيل الصدى (صوت الشيخ بس)", "بيوطّي ذيل الصدى والزنّة اللي بين الكلمات، فيفضل صوت الشيخ ناشف وواضح"],
                     ["reverb", "reverbAmt", "صدى المسجد", "صدى ناعم كأن الصوت في مكان واسع"],
                     ["warm", "warmAmt", "دفا وعمق", "بيزوّد الواطي شوية فالصوت يبقى أدفى"],
                     ["clear", "clearAmt", "وضوح الصوت", "بيشيل الزنّة الواطية ويوضّح الحروف"],
@@ -3452,7 +3815,7 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                         min={0}
                         max={1}
                         step={0.05}
-                        value={fx[amt]}
+                        value={fx[amt] ?? 0.45}
                         onChange={(e) => setFx((f) => ({ ...f, [amt]: Number(e.target.value) }))}
                         className="ms-6 accent-[#CDAA62]"
                         aria-label={`قوة ${label}`}
@@ -3460,7 +3823,10 @@ export function ReelMaker({ sources }: { sources: ReelSource[] }) {
                     )}
                   </div>
                 ))}
-                <span className="text-xs text-muted">بتسمع المؤثرات في المعاينة على طول، وبتتسجّل في الفيديو زي ما سامعها.</span>
+                <span className="text-xs text-muted">
+                  بتسمع المؤثرات في المعاينة على طول، وبتتسجّل في الفيديو زي ما سامعها. «شيل الصدى» بيشيل الصدى اللي بين الكلمات والجمل،
+                  لكن الصدى اللي متسجّل جوه الكلمة نفسها مبيتشالش كله. ومتشغّلوش مع «صدى المسجد» في نفس الوقت.
+                </span>
               </div>
               <div className="flex justify-between gap-2 pt-1">
                 <button type="button" className={btnSec} onClick={() => setStep(4)}>
