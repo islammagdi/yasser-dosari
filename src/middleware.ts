@@ -13,7 +13,27 @@ export async function middleware(req: NextRequest) {
   return admin(req);
 }
 
+/**
+ * اللوحة بتفتح من الدومين الأساسي بس (dosari-quran.com و www)، أو من الجهاز نفسه وانت بتجرّب.
+ * أي رابط تاني للـ Worker (workers.dev أو روابط التجربة) بيرجّع «الصفحة مش موجودة» حتى صفحة الدخول،
+ * عشان حماية Cloudflare Access اللي على الدومين متتلفّش من رابط تاني.
+ */
+function adminHostAllowed(req: NextRequest): boolean {
+  const host = (req.headers.get("host") ?? "").toLowerCase().split(":")[0];
+  if (host === "localhost" || host === "127.0.0.1") return true;
+  let site = "";
+  try {
+    site = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").hostname.toLowerCase();
+  } catch {
+    /* من غير دومين متظبط: الجهاز بس */
+  }
+  // الدومين مكتوب هنا كمان، عشان لو متغيّر البيلد مش موجود اللوحة متقفلش في وشّك
+  const bases = new Set(["dosari-quran.com", site.replace(/^www\./, "")].filter(Boolean));
+  return [...bases].some((d) => host === d || host === `www.${d}`);
+}
+
 async function admin(req: NextRequest) {
+  if (!adminHostAllowed(req)) return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
   if (req.nextUrl.pathname.startsWith("/admin/login")) return NextResponse.next();
   const session = await readToken(req.cookies.get(ADMIN_COOKIE)?.value);
   if (!session) {
