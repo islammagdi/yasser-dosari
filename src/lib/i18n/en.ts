@@ -3,6 +3,16 @@
  * لو ضفت نص جديد في الموقع: ضيفه هنا بنفس الشكل، وإلا هيظهر بالعربي في النسخة الإنجليزي.
  */
 export const EN: Record<string, string> = {
+  "هيوصلك تنبيه أول ما الشيخ يرجع للإمامة": "You'll be notified as soon as the Sheikh leads prayers again",
+  "نبّهني أول ما الشيخ يرجع للإمامة": "Notify me when the Sheikh leads prayers again",
+  "إشعار على جوالك أول ما الشيخ يؤم في الحرم من جديد، فيه رابط البث المباشر. ومعاه كل تلاوة جديدة تنزل على الموقع.": "A notification on your phone as soon as the Sheikh leads prayer in the Haram again, with the live stream link, plus every new recitation added to the site.",
+  "الصلاة القادمة · اليوم": "Next prayer · Today",
+  "الصلاة القادمة": "Next prayer",
+  "بتوقيت مكة": "Makkah time",
+  "فاتتك آخر صلاة؟ اسمعها": "Missed the last prayer? Listen to it",
+  "الشيخ ليس في جدول الإمامة حاليًا": "The Sheikh isn't on the imamate schedule right now",
+  "لا توجد مواعيد إمامة معلنة للشيخ في المسجد الحرام هذه الفترة، وسنضيفها هنا فور إعلانها. وحتى ذلك الحين، استمع إلى آخر صلاة أمّها.": "No imamate times have been announced for the Sheikh at Masjid al-Haram for now. We'll add them here as soon as they're announced. Until then, listen to the last prayer he led.",
+  "آخر صلاة أمّها الشيخ": "The last prayer he led",
   "إذاعة الشيخ ياسر الدوسري | تلاوات متواصلة بدون إعلانات": "Sheikh Yasser Al-Dosari Radio | Nonstop Recitations, No Ads",
   "مقاطع قصيرة للشيخ ياسر الدوسري | مقتطفات من صلوات الحرم": "Sheikh Yasser Al-Dosari Short Clips | Highlights from Haram Prayers",
   "تجربة إشعار": "Test notification",
