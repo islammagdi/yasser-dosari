@@ -41,32 +41,46 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
   useEffect(() => {
     let timer = 0;
     let done = 0; // آخر آية اتعلّمت، عشان المحاولات المتكررة متعيدش العلامة
+    let userMoved = false; // الزائر بدأ يسكرول بنفسه: منشدّوش تاني
     const tries: number[] = [];
-    const apply = () => {
+    const apply = (smooth = false) => {
       const n = Number(window.location.hash.match(/^#ayah-(\d+)$/)?.[1]);
       const el = n ? document.getElementById(`ayah-${n}`) : null;
-      if (!n || !el) return;
-      // السكرول بيتكرر في كل محاولة (لو الـ Next رجّع الصفحة لفوق بعدنا)، والعلامة بتتحط مرة واحدة
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
-      if (done === n) return;
-      done = n;
-      setHighlight(n);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setHighlight(null), 8000);
+      if (!n || !el) return false;
+      if (!userMoved) el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+      if (done !== n) {
+        done = n;
+        setHighlight(n);
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setHighlight(null), 8000);
+      }
+      return true;
     };
-    // لما بنيجي من البحث بـ Link، الـ Next بيحدّث الرابط ويرجّع الصفحة لفوق بعد ما الصفحة تتعرض،
-    // فلو علّمنا مرة واحدة على طول بيلاقي الرابط لسه من غير #ayah، أو السكرول بتاعنا بيتلغي.
-    // فبنحاول كذا مرة في أول ثانية
-    for (const ms of [0, 120, 350, 800]) tries.push(window.setTimeout(apply, ms));
+    // على الموبايل الصفحة بتاخد وقت أطول: الـ Next بيرجّعها لفوق بعد ما تتعرض، وخط المصحف بيتحمّل
+    // بعدها فالآيات بتتحرك من مكانها. فبنحاول لحد ٤ ثواني، وبعد ما الخطوط تخلص تحميل بنظبط تاني،
+    // ولو الزائر لمس الشاشة وسكرول بنفسه بنبطّل
+    for (const ms of [0, 120, 350, 800, 1400, 2200, 3200, 4200]) tries.push(window.setTimeout(() => apply(), ms));
+    document.fonts?.ready.then(() => window.setTimeout(() => apply(), 60));
+    const stop = () => {
+      userMoved = true;
+    };
+    window.addEventListener("touchmove", stop, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
     const onHash = () => {
       done = 0;
-      apply();
+      userMoved = false;
+      apply(true);
     };
     window.addEventListener("hashchange", onHash);
     window.addEventListener("popstate", onHash);
+    // من نفس الصفحة (بحث جوه نفس السورة): الـ Next بيغيّر الـ # من غير hashchange، فالبحث بيبعت الحدث ده
+    window.addEventListener("yd-goto-ayah", onHash);
     return () => {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("popstate", onHash);
+      window.removeEventListener("yd-goto-ayah", onHash);
+      window.removeEventListener("touchmove", stop);
+      window.removeEventListener("wheel", stop);
       tries.forEach((t) => window.clearTimeout(t));
       window.clearTimeout(timer);
     };
