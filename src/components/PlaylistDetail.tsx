@@ -236,11 +236,14 @@ export function PlaylistDetail({
                   pl.rename(list.id, name);
                   setEditing(false);
                 }}
-                className="flex min-w-0 gap-2"
+                className="flex w-full min-w-0 flex-col gap-2"
               >
-                <input value={name} onChange={(e) => setName(e.target.value)} autoFocus size={1} aria-label={t("اسم القائمة")} className="min-h-11 w-0 min-w-0 flex-1 rounded-xl border border-line-strong bg-ink px-3 text-text" />
-                <button type="submit" className="min-h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{t("حفظ")}</button>
-                <button type="button" onClick={() => setEditing(false)} className="min-h-11 shrink-0 rounded-xl px-3 text-sm text-muted hover:text-text">{t("إلغاء")}</button>
+                {/* الاسم في سطر لوحده بعرض الصفحة، والزرارين تحته: مفيش حاجة تخرج برّه الشاشة */}
+                <input value={name} onChange={(e) => setName(e.target.value)} autoFocus size={1} aria-label={t("اسم القائمة")} className="min-h-12 w-full min-w-0 rounded-xl border border-line-strong bg-ink px-3 text-text" />
+                <div className="flex gap-2">
+                  <button type="submit" className="min-h-11 flex-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{t("حفظ")}</button>
+                  <button type="button" onClick={() => setEditing(false)} className="min-h-11 flex-1 rounded-xl border border-line px-3 text-sm text-muted hover:text-text">{t("إلغاء")}</button>
+                </div>
               </form>
             ) : (
               <div className="flex items-start gap-2">

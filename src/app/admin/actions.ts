@@ -207,7 +207,7 @@ function patchEntry(videoId: string, e: CatalogEntry, patch: EntryPatch): Catalo
   };
   if (e.surahs && !e.surahs.length) delete e.surahs;
   if (patch.prayers?.length && e.category === "fard") {
-    const order: Prayer[] = ["fajr", "maghrib", "isha", "istisqa", "kusuf", "khusuf"];
+    const order: Prayer[] = ["fajr", "maghrib", "isha", "jumuah", "eid", "istisqa", "kusuf", "khusuf"];
     const list = order.filter((p) => patch.prayers!.includes(p));
     e = { ...e, prayer: list[0], prayerLabel: prayerLabel(list) };
   }

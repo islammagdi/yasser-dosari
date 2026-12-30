@@ -49,6 +49,8 @@ export const PRAYER_LABELS: Record<Prayer, string> = {
   fajr: "الفجر",
   maghrib: "المغرب",
   isha: "العشاء",
+  jumuah: "الجمعة",
+  eid: "العيد",
   istisqa: "الاستسقاء",
   kusuf: "الكسوف",
   khusuf: "الخسوف",
@@ -93,7 +95,7 @@ export function hijriMonthName(month: number, lang: Lang = "ar"): string {
   return (lang === "en" ? HIJRI_MONTHS_EN : HIJRI_MONTHS)[month - 1] ?? "";
 }
 
-export const PRAYER_LABELS_EN: Record<Prayer, string> = { fajr: "Fajr", maghrib: "Maghrib", isha: "Isha", istisqa: "Istisqa (Rain)", kusuf: "Solar Eclipse", khusuf: "Lunar Eclipse" };
+export const PRAYER_LABELS_EN: Record<Prayer, string> = { fajr: "Fajr", maghrib: "Maghrib", isha: "Isha", jumuah: "Jumuah (Friday)", eid: "Eid", istisqa: "Istisqa (Rain)", kusuf: "Solar Eclipse", khusuf: "Lunar Eclipse" };
 
 /** غلاف افتراضي لكل قسم (اختياري) — بيظهر لأي تسجيل في القسم ملوش imageUrl خاص بيه */
 export const CATEGORY_COVERS: Partial<Record<Category, string>> = {

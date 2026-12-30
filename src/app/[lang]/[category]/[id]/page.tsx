@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Recording } from "@/types";
 import { AyahFollow } from "@/components/AyahFollow";
+import { TextOrCover } from "@/components/TextOrCover";
 import { RecordingDetail } from "@/components/RecordingDetail";
 import { RecordingHeroMobile } from "@/components/RecordingHeroMobile";
 import { RecordingCover } from "@/components/RecordingCover";
@@ -235,12 +236,14 @@ export default async function RecordingPage(props: Props) {
           <RecordingDetail recording={recording} queue={[recording, ...more]} />
         </div>
         {text && (
-          <AyahFollow
-            recording={recording}
-            ayahs={text.ayahs}
-            basmala={text.basmala}
-            timings={timings}
-          />
+          <TextOrCover>
+            <AyahFollow
+              recording={recording}
+              ayahs={text.ayahs}
+              basmala={text.basmala}
+              timings={timings}
+            />
+          </TextOrCover>
         )}
         {recording.category === "taraweeh" && recording.night && recording.hijriYear && (
           <Link

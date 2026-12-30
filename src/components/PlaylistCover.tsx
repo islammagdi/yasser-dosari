@@ -20,7 +20,7 @@ export function PlaylistCover({
   nameClassName?: string;
   /** كوفر المفضلة الثابت: نبيتي وردي وقلب كبير بدل الزخرفة */
   favorites?: boolean;
-  /** غلاف من عند الزائر: بيغطي الكوفر كله، والاسم فوقه على ضلمة خفيفة */
+  /** غلاف من عند الزائر: بيغطي الكوفر كله، ومن غير اسم فوقه */
   image?: string;
   children?: React.ReactNode;
 }) {
@@ -32,7 +32,7 @@ export function PlaylistCover({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-black/45 via-black/10 to-black/55" />
+          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-black/10 via-transparent to-black/25" />
         </>
       ) : favorites ? (
         <svg aria-hidden viewBox="0 0 24 24" className="absolute -bottom-[12%] -end-[10%] -z-10 h-[78%] w-[78%] text-[#F1EEE6]/[0.13]" fill="currentColor">
@@ -50,7 +50,8 @@ export function PlaylistCover({
           </svg>
         </>
       )}
-      <span className={`line-clamp-3 break-words font-ruqaa font-bold leading-[1.2] ${nameClassName}`}>{name}</span>
+      {/* بغلاف من عند الزائر: الصورة بس، والاسم للقارئ الآلي */}
+      {image ? <span className="sr-only">{name}</span> : <span className={`line-clamp-3 break-words font-ruqaa font-bold leading-[1.2] ${nameClassName}`}>{name}</span>}
       {children}
     </div>
   );

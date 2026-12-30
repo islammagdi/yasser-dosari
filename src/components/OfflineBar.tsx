@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "@/lib/i18n/nav";
+import Link, { usePathname, useRouter } from "@/lib/i18n/nav";
 import { useL } from "@/lib/i18n/client";
 import { Icon } from "./EmptyState";
 
@@ -13,6 +13,17 @@ export function OfflineBar() {
   const { t } = useL();
   const [state, setState] = useState<"on" | "off" | "back">("on");
   const timer = useRef<number | undefined>(undefined);
+  const path = usePathname();
+  const router = useRouter();
+
+  // فتح التطبيق على الرئيسية من غير نت: على المحفوظات علطول (مرة واحدة أول الفتح)
+  useEffect(() => {
+    if (!navigator.onLine && path === "/" && !sessionStorage.getItem("yd-offline-home")) {
+      sessionStorage.setItem("yd-offline-home", "1");
+      router.replace("/saved");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const off = () => {

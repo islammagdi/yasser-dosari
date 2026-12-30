@@ -1,7 +1,7 @@
 export type Category = "fard" | "mushaf" | "taraweeh" | "lectures" | "rare";
 
-/** الفروض، وكمان صلوات مش مفروضة بيأمها الشيخ: الاستسقاء والكسوف والخسوف */
-export type Prayer = "fajr" | "maghrib" | "isha" | "istisqa" | "kusuf" | "khusuf";
+/** الصلوات الجهرية اللي بيأمها الشيخ: الفروض الجهرية والجمعة والعيد، والاستسقاء والكسوف والخسوف */
+export type Prayer = "fajr" | "maghrib" | "isha" | "jumuah" | "eid" | "istisqa" | "kusuf" | "khusuf";
 
 /** جزء صلاة الليل في التسجيل (نفس أجزاء جدول رمضان) */
 export type RecordingNightPart = NightPart;

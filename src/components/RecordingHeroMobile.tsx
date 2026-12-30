@@ -5,7 +5,6 @@ import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import type { Recording } from "@/types";
 import { CATEGORY_COVERS } from "@/lib/categories";
-import { useCoverTint } from "@/lib/coverTint";
 import { surahsMentioned } from "@/lib/surahIndex";
 import { SOURCE_CHANNEL, isFromChannel } from "@/lib/site";
 import { isPlayable } from "@/lib/labels";
@@ -22,7 +21,7 @@ import { useGoBack } from "./MobileBack";
 
 /**
  * رأس صفحة التلاوة على الموبايل (أقل من md)، زي التصميم:
- * خلفية بروح لون الغلاف بتبهت لحد لون الصفحة (٣٤٠px)، ورجوع فوق، وغلاف كبير في النص،
+ * الغلاف مالي أعلى الصفحة وبيبهت في لونها، والرجوع فوقه،
  * والعنوان وجنبه «شارك» و«⋯»، وتحته السور، وبعدها المفضلة ولقايمة وحفظ، و«استمع» على الطرف.
  * من md وفوق: RecordingDetail زي ما هو.
  */
@@ -41,7 +40,6 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
   const fav = useFavorites();
   const pl = usePlaylists();
   const act = usePlayerActions(r);
-  const tint = useCoverTint(r.imageUrl ?? CATEGORY_COVERS[r.category]);
   const [menu, setMenu] = useState<null | "main" | "lists">(null);
   const isCurrent = p.current?.id === r.id;
   const playingNow = isCurrent && p.isPlaying;
@@ -76,40 +74,36 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
 
   const action = "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold leading-[14px]";
   const roundBtn = "grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-surface text-text";
-  const hsl = (l: number, a: number) => `hsl(${tint.h} ${Math.min(tint.s, 55)}% ${l}% / ${a})`;
+  const hasImage = !!(r.imageUrl ?? CATEGORY_COVERS[r.category]);
 
   return (
     <article className="relative -mx-4 -mt-6 flex flex-col gap-[22px] pb-2">
-      {/* خلفية من روح الغلاف: بتبهت تمامًا قبل العنوان عشان الكلام يفضل واضح */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[400px]"
-        style={{
-          background: `radial-gradient(120% 80% at 50% 25%, ${hsl(34, 1)} 0%, ${hsl(26, 0.9)} 40%, transparent 85%), linear-gradient(180deg, ${hsl(20, 1)} 0%, ${hsl(20, 0.85)} 55%, ${hsl(20, 0.6)} 100%)`,
-          // بتبهت لحد ما تختفي في لون الصفحة، فمفيش خط فاصل في الوضع الفاتح ولا الغامق
-          WebkitMaskImage: "linear-gradient(180deg, #000 55%, transparent 100%)",
-          maskImage: "linear-gradient(180deg, #000 55%, transparent 100%)",
-        }}
-      />
-      <span aria-hidden className="pattern-stars pointer-events-none absolute inset-x-0 top-0 h-80 opacity-[0.06] [mask-image:linear-gradient(180deg,#000_50%,transparent)]" />
-
-      <div className="relative px-2 pt-3">
-        <button type="button" onClick={() => goBack(`/${r.category}`)} aria-label={t("رجوع")} className="grid h-11 w-11 place-items-center rounded-full text-[#F4EEE1]">
-          <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
-        </button>
+      {/* الغلاف مالي أعلى الصفحة بعرضها، وبيبهت بالراحة في لون الصفحة (فاتح أو غامق) قبل العنوان */}
+      <div className="relative h-[min(112vw,460px)] w-full">
+        <RecordingCover
+          recording={r}
+          size="lg"
+          label={hasImage ? undefined : number != null ? toArabicDigits(number) : undefined}
+          sizes="100vw"
+          className="absolute inset-0 h-full w-full [mask-image:linear-gradient(180deg,#000_0%,#000_46%,rgba(0,0,0,.5)_70%,transparent_94%)] [-webkit-mask-image:linear-gradient(180deg,#000_0%,#000_46%,rgba(0,0,0,.5)_70%,transparent_94%)]"
+        />
+        {/* ضل خفيف فوق عشان زرار الرجوع وشريط الموبايل يبانوا على أي صورة */}
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
+        <div className="absolute inset-x-0 top-0 px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => goBack(`/${r.category}`)}
+            aria-label={t("رجوع")}
+            className="grid h-11 w-11 place-items-center rounded-full bg-black/30 text-[#F4EEE1] backdrop-blur-md"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <RecordingCover
-        recording={r}
-        size="lg"
-        label={number != null ? toArabicDigits(number) : undefined}
-        sizes="260px"
-        className="relative mx-auto aspect-square w-[260px] rounded-[30px] shadow-[0_30px_60px_-30px_rgba(15,42,33,.9)]"
-      />
-
-      <div className="relative flex flex-col gap-2.5 px-5">
+      <div className="relative -mt-12 flex flex-col gap-2.5 px-5">
         <div className="flex items-start gap-1">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold leading-8">{title}</h1>

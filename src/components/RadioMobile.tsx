@@ -4,14 +4,14 @@ import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useL } from "@/lib/i18n/client";
-import type { Recording } from "@/types";
+import type { Prayer, Recording } from "@/types";
 import { useFavorites } from "@/lib/useFavorites";
 import { usePlayer } from "./PlayerProvider";
 import { CATEGORY_TONES } from "./libraryTones";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon } from "./icons";
 import { RecordingCover } from "./RecordingCover";
 import { useCoverTint } from "@/lib/coverTint";
-import { CATEGORY_COVERS } from "@/lib/categories";
+import { CATEGORY_COVERS, PRAYER_LABELS } from "@/lib/categories";
 import { useRadioLive } from "@/lib/useRadioLive";
 import { disableRadioMorning, enableRadioMorning, radioMorningTime, type PushState } from "@/lib/push/client";
 
@@ -31,10 +31,19 @@ interface Channel {
   match: (r: Recording) => boolean;
 }
 
+/** التسجيل فيه الصلاة دي (لوحدها أو مع غيرها، زي «صلاتا المغرب والعشاء») */
+const isPrayer = (r: Recording, p: Prayer) => r.category === "fard" && (r.prayer === p || !!r.prayerLabel?.includes(PRAYER_LABELS[p]));
+
 const CHANNELS: Channel[] = [
   { key: "all", word: "", label: "كل التلاوات", hint: "خليط من كل القنوات", tone: "", match: () => true },
   { key: "fard", wordEn: "Fard", word: "الفروض", label: "الفروض", hint: "من صلوات المسجد الحرام", tone: CATEGORY_TONES.fard, match: (r) => r.category === "fard" },
-  { key: "fajr", wordEn: "Fajr", word: "الفجر", label: "صلاة الفجر", hint: "أنسب حاجة الصبح", tone: "from-[#3A2A4A] to-[#1D1426]", match: (r) => r.category === "fard" && r.prayer === "fajr" },
+  // الصلوات الجهرية كل واحدة قناة (القناة بتظهر بس لو فيها تسجيلات)
+  { key: "fajr", wordEn: "Fajr", word: "الفجر", label: "صلاة الفجر", hint: "أنسب حاجة الصبح", tone: "from-[#3A2A4A] to-[#1D1426]", match: (r) => isPrayer(r, "fajr") },
+  { key: "maghrib", wordEn: "Maghrib", word: "المغرب", label: "صلاة المغرب", hint: "مع غروب الشمس", tone: "from-[#5C3A22] to-[#2A1A10]", match: (r) => isPrayer(r, "maghrib") },
+  { key: "isha", wordEn: "Isha", word: "العشاء", label: "صلاة العشاء", hint: "هادية لآخر اليوم", tone: "from-[#1E3A4A] to-[#0E1C26]", match: (r) => isPrayer(r, "isha") },
+  { key: "jumuah", wordEn: "Jumuah", word: "الجمعة", label: "صلاة الجمعة", hint: "من صلوات الجمعة", tone: "from-[#1E4A3C] to-[#0F241D]", match: (r) => isPrayer(r, "jumuah") },
+  { key: "eid", wordEn: "Eid", word: "العيد", label: "صلاة العيد", hint: "صلوات العيدين", tone: "from-[#5C4416] to-[#2A1F0A]", match: (r) => isPrayer(r, "eid") },
+  { key: "signs", wordEn: "Eclipse", word: "الكسوف", label: "الكسوف والخسوف والاستسقاء", hint: "صلوات الآيات والاستسقاء", tone: "from-[#2B2F5C] to-[#14162E]", match: (r) => isPrayer(r, "kusuf") || isPrayer(r, "khusuf") || isPrayer(r, "istisqa") },
   { key: "taraweeh", wordEn: "Taraweeh", word: "التراويح", label: "التراويح", hint: "ليالي رمضان كلها", tone: CATEGORY_TONES.taraweeh, match: (r) => r.category === "taraweeh" },
   { key: "last10", wordEn: "Last 10", word: "العشر", label: "العشر الأواخر", hint: "من ليلة ٢١ لـ ٣٠", tone: CATEGORY_TONES.lectures, match: (r) => r.category === "taraweeh" && (r.night ?? 0) >= 21 },
   { key: "rare", wordEn: "Rare", word: "نوادر", label: "النوادر", hint: "تلاوات قديمة ونادرة", tone: CATEGORY_TONES.rare, match: (r) => r.category === "rare" },

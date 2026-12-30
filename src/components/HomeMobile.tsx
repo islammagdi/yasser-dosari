@@ -276,7 +276,7 @@ function MyLists() {
                   <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.16]" />
                 )}
                 <span className="relative text-[10px] font-semibold leading-[14px] text-[#E7CD94]">{c.sub}</span>
-                <span className="relative truncate text-2xl leading-[1.15] text-[#F4EEE1] rtl:font-ruqaa ltr:font-bold">{c.word}</span>
+                {!c.image && <span className="relative truncate text-2xl leading-[1.15] text-[#F4EEE1] rtl:font-ruqaa ltr:font-bold">{c.word}</span>}
               </span>
               <span className="flex flex-col gap-px">
                 <span className="line-clamp-2 text-[13px] font-semibold leading-[18px]">{c.title}</span>

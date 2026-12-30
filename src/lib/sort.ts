@@ -14,7 +14,7 @@ export function newestAdded(list: Recording[]): Recording[] {
 }
 
 /** الأحدث بتاريخ الصلاة الهجري، ولو متساوي بتاريخ الإضافة (آخر صلوات الشيخ) */
-const PRAYER_TIME: Record<string, number> = { fajr: 0, istisqa: 1, kusuf: 2, khusuf: 3, maghrib: 4, isha: 5 };
+const PRAYER_TIME: Record<string, number> = { fajr: 0, eid: 1, istisqa: 2, kusuf: 3, khusuf: 4, jumuah: 5, maghrib: 6, isha: 7 };
 export function newestPrayed(list: Recording[]): Recording[] {
   const time = (r: Recording) => (r.prayer ? (PRAYER_TIME[r.prayer] ?? 0) : 0);
   return [...list].sort((a, b) => hijriKey(b) - hijriKey(a) || time(b) - time(a) || (b.addedAt ?? "").localeCompare(a.addedAt ?? ""));

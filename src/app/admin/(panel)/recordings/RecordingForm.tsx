@@ -28,7 +28,7 @@ const NIGHT_PARTS: Record<RecordingNightPart, [string, string]> = {
   witr: ["الشفع والوتر", "٣ أئمة: ٣ ركعات"],
 };
 const FARD: Prayer[] = ["fajr", "maghrib", "isha"];
-const OTHER_PRAYERS: Prayer[] = ["istisqa", "kusuf", "khusuf"];
+const OTHER_PRAYERS: Prayer[] = ["jumuah", "eid", "istisqa", "kusuf", "khusuf"];
 
 export interface FormValues {
   section: Section;
@@ -210,7 +210,7 @@ export function RecordingFields({
               );
             })}
           </div>
-          <span className="text-xs font-normal text-muted">لو التسجيل فيه صلاتين (زي المغرب والعشاء) اختار الاتنين. الاستسقاء والكسوف والخسوف بيظهروا مع الفروض.</span>
+          <span className="text-xs font-normal text-muted">لو التسجيل فيه صلاتين (زي المغرب والعشاء) اختار الاتنين. الجمعة والعيد والاستسقاء والكسوف والخسوف بيظهروا مع الفروض.</span>
         </div>
       )}
 

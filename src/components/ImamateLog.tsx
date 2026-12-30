@@ -15,11 +15,13 @@ import { PauseIcon, PlayIcon } from "./icons";
 const WEEK = ["س", "ح", "ن", "ث", "ر", "خ", "ج"];
 const WEEK_EN = ["Sa", "Su", "Mo", "Tu", "We", "Th", "Fr"];
 const WEEKDAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-const PRAYER_ORDER: Record<Prayer, number> = { fajr: 0, maghrib: 1, isha: 2, istisqa: 3, kusuf: 4, khusuf: 5 };
+const PRAYER_ORDER: Record<Prayer, number> = { fajr: 0, maghrib: 1, isha: 2, jumuah: 3, eid: 4, istisqa: 5, kusuf: 6, khusuf: 7 };
 const DOT: Record<Prayer, string> = {
   fajr: "bg-[#C9A35A]",
   maghrib: "bg-[#B5674A]",
   isha: "bg-emerald dark:bg-[#6FB59A]",
+  jumuah: "bg-[#D9B46A]",
+  eid: "bg-[#E7CD94]",
   istisqa: "bg-[#6B9BC9]",
   kusuf: "bg-[#C9A35A]",
   khusuf: "bg-[#8E86C9]",

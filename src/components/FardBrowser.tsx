@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/EmptyState";
  */
 type Run = { prayer?: Prayer; items: Recording[]; days: { day: number; rec?: Recording; weekday: string }[] };
 
-const PRAYER_ORDER: Record<Prayer, number> = { fajr: 0, maghrib: 1, isha: 2, istisqa: 3, kusuf: 4, khusuf: 5 };
+const PRAYER_ORDER: Record<Prayer, number> = { fajr: 0, maghrib: 1, isha: 2, jumuah: 3, eid: 4, istisqa: 5, kusuf: 6, khusuf: 7 };
 /** أيام فاضية جوه نفس الفترة: لو الفرق بين تسجيلين أكتر من كده يبقوا فترتين */
 const MAX_GAP = 3;
 

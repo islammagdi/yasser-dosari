@@ -122,6 +122,12 @@ async function page(req) {
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch {
+    // فتح التطبيق (الرئيسية) من غير نت: على المحفوظات علطول، لأن الرئيسية من غير نت مفيهاش حاجة تشتغل
+    const path = new URL(req.url).pathname;
+    if (path === "/" || path === "/en") {
+      const saved = await cache.match(path === "/en" ? "/en/saved" : "/saved");
+      if (saved) return saved;
+    }
     return (
       (await cache.match(req, { ignoreSearch: true })) ||
       (await cache.match(new URL(req.url).pathname.startsWith("/en") ? "/en/saved" : "/saved")) ||

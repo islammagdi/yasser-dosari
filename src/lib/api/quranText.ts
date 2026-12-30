@@ -27,10 +27,10 @@ export interface SurahText {
   ayahs: Ayah[];
 }
 
-export async function surahText(surah: number): Promise<SurahText> {
-  const res = await fetch(`https://api.alquran.cloud/v1/surah/${surah}/quran-uthmani`, { next: { revalidate: MONTH } });
-  if (!res.ok) throw new Error(`alquran.cloud ${res.status}`);
-  const { data } = (await res.json()) as { data: { ayahs: { numberInSurah: number; text: string }[] } };
+/** النص من الرد بتاع alquran.cloud، والبسملة لوحدها (بيستخدمها السيرفر والمتصفح) */
+export function parseSurahText(surah: number, json: unknown): SurahText {
+  const { data } = json as { data: { ayahs: { numberInSurah: number; text: string }[] } };
+  if (!data?.ayahs?.length) throw new Error("empty surah");
   const ayahs = data.ayahs.map((a) => ({ n: a.numberInSurah, text: a.text.trim() }));
 
   // أول آية في كل سورة (ماعدا الفاتحة) بتيجي والبسملة في أولها: نفصلها
@@ -41,6 +41,27 @@ export async function surahText(surah: number): Promise<SurahText> {
     basmala = true;
   }
   return { basmala, ayahs };
+}
+
+export const surahTextUrl = (surah: number) => `https://api.alquran.cloud/v1/surah/${surah}/quran-uthmani`;
+
+/**
+ * الخدمة ساعات بترفض لو جالها طلبات كتير مرة واحدة (429) أو بتتأخر: نحاول ٣ مرات بمهلة.
+ * لو فشلت برضه، الصفحة بتجيب النص من المتصفح (QuranReaderLive)، عشان صفحة الخطأ متتخزنش شهر.
+ */
+export async function surahText(surah: number): Promise<SurahText> {
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(surahTextUrl(surah), { next: { revalidate: MONTH }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`alquran.cloud ${res.status}`);
+      return parseSurahText(surah, await res.json());
+    } catch (e) {
+      last = e;
+      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    }
+  }
+  throw last;
 }
 
 /**
