@@ -3,6 +3,7 @@ import Link from "@/lib/i18n/nav";
 import { SurahStickyBar } from "@/components/SurahStickyBar";
 import { notFound } from "next/navigation";
 import { QuranReader } from "@/components/QuranReader";
+import { QuranReaderLive } from "@/components/QuranReaderLive";
 import { surahText, surahTranslation } from "@/lib/api/quranText";
 import { langOf, pageL, pageMeta, type LangParams } from "@/lib/i18n/server";
 import { juzOf } from "@/lib/quranParts";
@@ -95,10 +96,7 @@ export default async function SurahReadPage(props: Props) {
         {text ? (
           <QuranReader surah={n} ayahs={text.ayahs} basmala={text.basmala} translation={translation} />
         ) : (
-          <p className="glass-card rounded-3xl px-6 py-10 text-center text-muted">
-            
-            {t("تعذّر تحميل نص السورة الآن. حاول مرة أخرى بعد قليل.")}
-          </p>
+          <QuranReaderLive surah={n} />
         )}
 
         <div className="flex gap-3">
