@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { createPortal } from "react-dom";
 
 import { useL } from "@/lib/i18n/client";
@@ -390,7 +391,6 @@ function ClipSlide({
    */
   const [ready, setReady] = useState<"file" | "link" | null>(null);
   const fileRef = useRef<File | null>(null);
-  const [note, setNote] = useState("");
   const [more, setMore] = useState(false);
   // قلب الضغطتين: بيظهر مكان الصباع، والـ key بيخلّي كل ضغطتين يعملوا قلب جديد
   const [heart, setHeart] = useState<{ x: number; y: number; key: number } | null>(null);
@@ -439,10 +439,8 @@ function ClipSlide({
     if (active && !muted) onPlaySound();
   }, [active, muted, onPlaySound]);
 
-  const flash = (t: string) => {
-    setNote(t);
-    window.setTimeout(() => setNote(""), 2200);
-  };
+  const flash = (msg: string, action?: { label: string; href: string }) =>
+    toast(msg, { ...(action && { action }), ...(/^(تعذّ|النت بطيء|Couldn|Slow)/.test(msg) && { tone: "error" as const }) });
 
   // ضغطة: تشغيل/إيقاف (أو تشغيل الصوت أول مرة). ضغطتين: حفظ في المفضلة زي الريلز
   const onTap = (e?: React.MouseEvent) => {
@@ -451,7 +449,6 @@ function ClipSlide({
       // زي انستجرام: الضغطتين بيحفظوا بس، ومش بيشيلوا من المفضلة
       if (!saved) {
         fav.toggle(favKey);
-        flash(t("اتحفظ في المفضلة"));
       }
       const box = e?.currentTarget.closest("section")?.getBoundingClientRect();
       const x = e && box ? e.clientX - box.left : (box?.width ?? 0) / 2;
@@ -752,7 +749,6 @@ function ClipSlide({
               </svg>
             </Link>
           )}
-          {note && <p className="text-sm text-[#E7CD94]">{note}</p>}
           <span className="sr-only">{SITE}</span>
         </div>
 

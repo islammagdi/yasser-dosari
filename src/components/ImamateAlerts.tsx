@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import { useEffect, useState } from "react";
 import { enablePush, pushState, type PushState } from "@/lib/push/client";
@@ -15,7 +16,6 @@ export function ImamateAlerts({ away = false }: { away?: boolean }) {
   const { t } = useL();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     pushState().then(setState).catch(() => setState("unsupported"));
@@ -26,11 +26,12 @@ export function ImamateAlerts({ away = false }: { away?: boolean }) {
 
   const enable = async () => {
     setBusy(true);
-    setError("");
     try {
-      setState(await enablePush());
+      const s = await enablePush();
+      setState(s);
+      if (s === "on") toast(away ? t("هيوصلك تنبيه أول ما الشيخ يرجع للإمامة") : t("هيوصلك تنبيه أول ما الصلاة تبدأ"));
     } catch {
-      setError(t("تعذّر تغيير الإعداد الآن. حاول مرة أخرى."));
+      toast(t("تعذّر تغيير الإعداد الآن. حاول مرة أخرى."), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -61,11 +62,10 @@ export function ImamateAlerts({ away = false }: { away?: boolean }) {
               : state === "denied"
                 ? t("الإشعارات محظورة لهذا الموقع من إعدادات المتصفح. فعّلها من الإعدادات ثم عُد إلى هنا.")
                 : away
-                  ? t("إشعار على جوالك أول ما الشيخ يؤم في الحرم من جديد، فيه رابط البث المباشر. ومعاه كل تلاوة جديدة تنزل على الموقع.")
-                  : t("إشعار على جوالك أول ما الشيخ يبدأ الصلاة في الحرم، فيه رابط البث المباشر. ومعاه كل تلاوة جديدة تنزل على الموقع.")}
+                  ? t("إشعار أول ما الشيخ يرجع يؤم، فيه رابط البث المباشر.")
+                  : t("إشعار أول ما الصلاة تبدأ، فيه رابط البث المباشر.")}
           </p>
           {state === "on" && <PushPopupHint />}
-          {error && <p className="text-sm text-[#E5636B]">{error}</p>}
         </div>
       </div>
       {state === "off" && (

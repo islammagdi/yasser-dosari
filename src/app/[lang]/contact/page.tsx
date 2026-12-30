@@ -84,6 +84,7 @@ const TEXT = {
       "محبّ لتلاوات الشيخ ياسر الدوسري ومتابع لها من سنين، وشغوف بجمع تلاواته ومقاطعه النادرة.",
       "من هنا بدأت فكرة الموقع: مكان واحد يلاقي فيه كل محب للشيخ تلاواته من الحرم بسهولة، مجانًا، وبتجربة مريحة على الموبايل والكمبيوتر.",
     ],
+    niyyah: "الموقع لوجه الله، من غير أي هدف للربح، وهيفضل مجاني دايمًا إن شاء الله. وأرجو إن كل تلاوة تتسمع منه تكون صدقة جارية عني وعن أهل بيتي، فافتكرونا بدعوة.",
     official: "الموقع جهد تطوعي شخصي، ولا يتبع الشيخ ولا رئاسة الشؤون الدينية ولا أي جهة رسمية.",
     follow: "تابع الموقع",
     reach: "راسلني",
@@ -115,6 +116,7 @@ const TEXT = {
       "A long-time listener of Sheikh Yasser Al-Dosari, with a passion for collecting his recitations and rare clips.",
       "That is where this site began: one place where anyone who loves the Sheikh’s recitation can find his prayers from the Grand Mosque easily, for free, with a comfortable experience on phone and desktop.",
     ],
+    niyyah: "This site is for the sake of Allah, with no profit motive, and it will always stay free, God willing. I hope every recitation heard here is an ongoing charity (sadaqah jariyah) for me and my family, so please remember us in your prayers.",
     official: "This is a personal volunteer effort. It is not affiliated with the Sheikh, the General Presidency for the Affairs of the Two Holy Mosques, or any official body.",
     follow: "Follow the site",
     reach: "Reach me",
@@ -177,6 +179,7 @@ export default async function ContactPage(props: { params: Promise<LangParams> }
           <blockquote lang="ar" dir="rtl" className="border-s-2 border-gold/50 ps-4 font-display text-2xl leading-loose text-gold-soft">
             إِنَّمَا الإنسانُ أثَرٌ، فَأَحْسِنُوا أَثَرَكُمْ
           </blockquote>
+          <p className="rounded-2xl bg-gold/10 px-4 py-3.5 text-[16px] leading-8 text-text/90">{s.niyyah}</p>
           <p className="border-t border-fg/10 pt-4 text-[15px] leading-7 text-muted">{s.official}</p>
         </section>
 

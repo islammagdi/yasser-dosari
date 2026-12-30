@@ -237,7 +237,7 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
               {recTitle(r)}
             </Link>
             {/* تحت الاسم: رسالة بس لو فيه حاجة مهمة (خطأ أو حفظ)، مش وصف */}
-            {(p.error || act.note) && <p className="truncate text-[13px] leading-[18px] text-[#E7CD94]">{p.error ?? act.note}</p>}
+            {p.error && <p className="truncate text-[13px] leading-[18px] text-[#E7CD94]">{p.error}</p>}
           </div>
           <button
             type="button"

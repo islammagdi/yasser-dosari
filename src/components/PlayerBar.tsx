@@ -113,9 +113,9 @@ export function PlayerBar() {
                 {recTitle(p.current)}
               </span>
             )}
-            <span className={`truncate text-xs leading-4 ${p.error || act.note || p.elsewhere ? "text-gold-soft" : "max-md:text-[#C9D3CC] md:text-muted"}`}>
+            <span className={`truncate text-xs leading-4 ${p.error || p.elsewhere ? "text-gold-soft" : "max-md:text-[#C9D3CC] md:text-muted"}`}>
               {p.error ??
-                (act.note ||
+                (
                   (p.elsewhere
                     ? t("شغّالة في تاب تاني")
                     : p.radio

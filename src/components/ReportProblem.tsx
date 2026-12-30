@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -117,7 +118,9 @@ export function ReportProblem({
       }
       markReported(id);
       setDone(true);
-      setState({ kind: "sent" });
+      setState({ kind: "idle" });
+      close();
+      toast(t("وصل البلاغ، شكرًا. هنراجع التلاوة ونصلّحها إن شاء الله"));
     } catch {
       setState({ kind: "error", message: t("مفيش اتصال بالإنترنت. جرّب تاني لما النت يرجع.") });
     }

@@ -15,6 +15,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteHeaderClassic } from "@/components/SiteHeaderClassic";
 import { MobileTabBarRamadan } from "@/components/MobileTabBarRamadan";
 import { themeInitScript } from "@/components/ThemeToggle";
+import { Toaster } from "./Toaster";
 import { seasonInitScript, type SeasonMode } from "@/lib/season";
 import { AdminShortcut } from "@/components/AdminShortcut";
 import { DomainMove } from "@/components/DomainMove";
@@ -94,6 +95,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
             <InstallPrompt />
             <WelcomeSheet />
             <ListenEndPrompt />
+            <Toaster />
             </SyncProvider>
           </PlayerProvider>
         </LangProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import { useState } from "react";
@@ -12,7 +13,6 @@ export function ShareBox({ id, title, sub, path }: { id: string; title: string; 
   const { t, formatDuration, en } = useL();
   const p = usePlayer();
   const [fromTime, setFromTime] = useState(true);
-  const [copied, setCopied] = useState(false);
 
   const at = p.current?.id === id && p.currentTime > 5 ? Math.floor(p.currentTime) : 0;
   const useTime = fromTime && at > 0;
@@ -23,8 +23,7 @@ export function ShareBox({ id, title, sub, path }: { id: string; title: string; 
     try {
       await navigator.clipboard.writeText(url());
       track({ type: "share", id });
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      toast(t("اتنسخ الرابط"));
     } catch {
       /* المتصفح منع النسخ */
     }
@@ -69,7 +68,7 @@ export function ShareBox({ id, title, sub, path }: { id: string; title: string; 
           {t("واتساب")}
         </button>
         <button type="button" onClick={copy} className={`${btn} glass-card text-text hover:border-gold/50`} aria-live="polite">
-          {copied ? t("تم النسخ ✓") : t("نسخ الرابط")}
+          {t("نسخ الرابط")}
         </button>
         <StoryShare id={id} title={title} sub={sub} url={url} className={`${btn} glass-card text-text hover:border-gold/50 disabled:opacity-60`} />
       </div>

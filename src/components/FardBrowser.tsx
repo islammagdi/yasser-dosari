@@ -82,6 +82,18 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
   };
 
   const prayerName = (p?: Prayer) => (p ? (lang === "en" ? PRAYER_LABELS_EN[p] : PRAYER_LABELS[p]) : t("الصلاة"));
+  /**
+   * عنوان الفترة: «صلاة العشاء». التسجيلات اللي من غير نوع صلاة (زي صلاة الجمعة، لأن لوحة التحكم مفيهاش «الجمعة»)
+   * كانت بتطلع «صلاة الصلاة»: لو فيها الجمعة تبقى «صلاة الجمعة»، وإلا عنوان التسجيل نفسه
+   */
+  const runTitle = (run: Run) => {
+    if (run.prayer) return lang === "en" ? `${prayerName(run.prayer)} Prayer` : `صلاة ${prayerName(run.prayer)}`;
+    const text = (r: Recording) => `${r.prayerLabel ?? ""} ${r.title} ${r.searchText ?? ""}`;
+    const friday = run.items.every((r) => /الجمعة|جمعة|friday|jumu/i.test(text(r)) || (r.date && new Date(`${r.date.slice(0, 10)}T12:00:00Z`).getUTCDay() === 5));
+    if (friday) return lang === "en" ? "Friday Prayer" : "صلاة الجمعة";
+    const label = run.items[0].prayerLabel;
+    return label && lang !== "en" ? label : t("صلوات أخرى");
+  };
   const total = monthItems.length;
   const yLabel = year != null ? (lang === "en" ? `${year}` : toArabicDigits(year)) : "";
 
@@ -147,7 +159,7 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
                 </span>
                 <span className="flex min-w-0 flex-col">
                   {run.days.length > 1 && <span className="text-[11px] font-semibold leading-4 text-gold">{t("أسبوع الإمامة")}</span>}
-                  <span className="text-[16px] font-bold leading-6">{lang === "en" ? `${prayerName(run.prayer)} Prayer` : `صلاة ${prayerName(run.prayer)}`}</span>
+                  <span className="text-[16px] font-bold leading-6">{runTitle(run)}</span>
                   <span className="text-xs text-muted">{range}</span>
                 </span>
               </button>

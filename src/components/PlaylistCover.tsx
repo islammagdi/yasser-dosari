@@ -11,6 +11,7 @@ export function PlaylistCover({
   className = "",
   nameClassName = "text-3xl",
   favorites = false,
+  image,
   children,
 }: {
   id: string;
@@ -19,13 +20,21 @@ export function PlaylistCover({
   nameClassName?: string;
   /** كوفر المفضلة الثابت: نبيتي وردي وقلب كبير بدل الزخرفة */
   favorites?: boolean;
+  /** غلاف من عند الزائر: بيغطي الكوفر كله، والاسم فوقه على ضلمة خفيفة */
+  image?: string;
   children?: React.ReactNode;
 }) {
   return (
     <div
       className={`relative isolate flex flex-col justify-between overflow-hidden bg-gradient-to-b p-6 ring-1 ring-inset ring-[#F1EEE6]/10 text-[#F1EEE6] ${favorites ? "from-[#7A2338] to-[#35101C]" : playlistTone(id)} ${className}`}
     >
-      {favorites ? (
+      {image ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-black/45 via-black/10 to-black/55" />
+        </>
+      ) : favorites ? (
         <svg aria-hidden viewBox="0 0 24 24" className="absolute -bottom-[12%] -end-[10%] -z-10 h-[78%] w-[78%] text-[#F1EEE6]/[0.13]" fill="currentColor">
           <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.8 1.2 5.3 3 1.5-1.8 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z" />
         </svg>

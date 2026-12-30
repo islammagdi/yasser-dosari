@@ -80,7 +80,7 @@ export function PlaylistsView() {
             const playingNow = inThis && p.isPlaying;
             return (
               <li key={x.id} className="relative">
-                <PlaylistCover id={x.id} name={x.name} className="aspect-square rounded-[24px] p-4 transition-transform hover:-translate-y-0.5 sm:p-6" nameClassName="text-4xl sm:text-5xl">
+                <PlaylistCover id={x.id} name={x.name} image={x.cover} className="aspect-square rounded-[24px] p-4 transition-transform hover:-translate-y-0.5 sm:p-6" nameClassName="text-4xl sm:text-5xl">
                   <div className="flex items-end justify-between gap-2">
                     <span className="text-[12px] text-[#F1EEE6]/75 sm:text-[13px]">{listTotalLabel(x.items, l)}</span>
                     {playable.length > 0 && (

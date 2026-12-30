@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 
@@ -75,12 +76,10 @@ export function CalendarButtons({ google, webcal, feed }: { google: string; webc
 /** رابط الاشتراك لأي تطبيق تقويم تاني: زرار نسخ بدل ما الرابط يظهر مكسور على سطرين */
 export function CopyFeed({ feed }: { feed: string }) {
   const { t } = useL();
-  const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(feed);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      toast(t("اتنسخ الرابط"));
     } catch {
       window.prompt("", feed);
     }
@@ -91,7 +90,7 @@ export function CopyFeed({ feed }: { feed: string }) {
       onClick={copy}
       className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-gold-soft transition-colors hover:border-gold/50"
     >
-      {copied ? t("تم النسخ ✓") : t("نسخ الرابط")}
+      {t("نسخ الرابط")}
     </button>
   );
 }

@@ -113,9 +113,20 @@ export function NowCard({ slots: given, times, last }: { slots: ImamateSlot[]; t
     </div>
   );
 
+  // لينك صغير للجدول كله فوق الكارت، لما يكون فيه مواعيد جاية (حتى لو مش في الأسبوع ده)
+  const hasUpcoming = real.some((s) => s.date >= today);
+  const scheduleLink = (
+    <Link href="/imamate" className="-my-2 -me-1 flex items-center gap-1 px-1 py-2 text-[11px] font-semibold leading-4 text-[#E7CD94]">
+      {t("الجدول كله")}
+      <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 6-6 6 6 6" />
+      </svg>
+    </Link>
+  );
+
   if (!shown) {
     return (
-      <Shell label={t("آخر ما أمّ به الشيخ")}>
+      <Shell label={t("آخر ما أمّ به الشيخ")} end={hasUpcoming ? scheduleLink : undefined}>
         {last ? <LastPrayer r={last} /> : <p className="text-sm leading-6 text-[#F4EEE1]/80">{t("مفيش إمامة متعلنة دلوقتي، والجدول بينزل كل أسبوع.")}</p>}
         {week(t("مش في جدول الأسبوع ده"))}
       </Shell>

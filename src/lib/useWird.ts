@@ -205,6 +205,8 @@ export function useWird() {
     if (r) write({ days, start: r.start, done: [], ramadan: r.year });
   }, []);
   const stop = useCallback(() => write(null), []);
+  /** رجوع خطة اتقفلت بالغلط (زرار «تراجع») */
+  const restore = useCallback((p: NonNullable<typeof plan>) => write(p), []);
   const restart = start;
 
   return {
@@ -229,6 +231,7 @@ export function useWird() {
     markDone,
     start,
     stop,
+    restore,
     restart,
   };
 }

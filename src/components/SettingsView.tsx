@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { toast } from "@/lib/toast";
+import { useEffect, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link, { usePathname } from "@/lib/i18n/nav";
 import { switchHref } from "@/lib/i18n/config";
@@ -24,7 +25,6 @@ import { useSync } from "./SyncProvider";
 import { usePlayer } from "./PlayerProvider";
 import { useGoBack } from "./MobileBack";
 import { useUserName } from "@/lib/userName";
-import { Snackbar } from "./Snackbar";
 
 /** حجم خط المصحف: صغير / عادي / كبير (من مقاسات القارئ) */
 const SIZE_STEPS = [1, 2, 4];
@@ -49,9 +49,7 @@ export function SettingsView() {
   const [wird, setWird] = useState<string | null>(null);
   const [wirdTime, setWirdTime] = useState("21:00");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const [userName, setUserName] = useUserName();
-  const clearNote = useCallback(() => setNote(null), []);
 
   useEffect(() => {
     setMode(themeMode());
@@ -64,11 +62,10 @@ export function SettingsView() {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
-    setNote(null);
     try {
       await fn();
     } catch {
-      setNote(t("حصلت مشكلة، جرّب تاني"));
+      toast(t("حصلت مشكلة، جرّب تاني"), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -78,7 +75,9 @@ export function SettingsView() {
     run(async () => {
       const next = push === "on" ? await disablePush() : await enablePush();
       setPush(next);
-      if (next === "denied") setNote(t("الإشعارات مقفولة من إعدادات المتصفح"));
+      if (next === "denied") toast(t("الإشعارات مقفولة من إعدادات المتصفح"), { tone: "error" });
+      else if (next === "on") toast(t("الإشعارات اشتغلت"));
+      else if (push === "on") toast(t("الإشعارات اتقفلت"));
       if (next !== "on") setWird(null);
     });
   const toggleTopic = (k: keyof PushTopics) =>
@@ -92,10 +91,14 @@ export function SettingsView() {
       if (wird) {
         await disableWirdReminder();
         setWird(null);
+        toast(t("وقفنا تذكير الورد"));
       } else {
         const st = await enableWirdReminder(wirdTime);
         setPush(st);
-        if (st === "on") setWird(wirdTime);
+        if (st === "on") {
+          setWird(wirdTime);
+          toast(t("هنفكّرك بالورد كل يوم الساعة {x}", { x: time12(wirdTime) }));
+        } else if (st === "denied") toast(t("الإشعارات مقفولة من إعدادات المتصفح"), { tone: "error" });
       }
     });
   const changeWirdTime = (v: string) => {
@@ -118,7 +121,7 @@ export function SettingsView() {
     } else {
       try {
         await navigator.clipboard.writeText(url);
-        setNote(t("اتنسخ"));
+        toast(t("اتنسخ رابط الموقع"));
       } catch {
         /* تجاهل */
       }
@@ -153,7 +156,6 @@ export function SettingsView() {
         <h1 className="text-[22px] font-bold leading-[30px]">{t("الإعدادات")}</h1>
       </header>
 
-      <Snackbar message={note} onClose={clearNote} />
       <div className="flex flex-col gap-5 px-4 pb-10 pt-2">
 
         <Group title={t("العرض")}>

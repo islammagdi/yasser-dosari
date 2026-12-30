@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -18,7 +19,6 @@ export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; 
   const { t, recTitle, recSubtitle, en } = useL();
   const [today, setToday] = useState<string | null>(null);
   const { current, isPlaying, playQueue } = usePlayer();
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => setToday(makkahToday(new Date())), []);
   const r = today ? dailyFor(today, { pinned, periods, pool })?.item : undefined;
@@ -40,8 +40,7 @@ export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; 
       return;
     }
     await navigator.clipboard?.writeText(`${text}\n${url}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    toast(t("اتنسخ الرابط"));
   };
 
   return (
@@ -67,7 +66,7 @@ export function DailyRecitation({ pool, pinned, periods }: { pool: Recording[]; 
           {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
         </button>
         <button type="button" onClick={share} className="min-h-12 rounded-full border border-line-strong px-4 text-sm font-semibold text-gold-soft hover:border-gold/50">
-          {copied ? t("تم نسخ الرابط") : t("مشاركة")}
+          {t("مشاركة")}
         </button>
       </div>
     </section>

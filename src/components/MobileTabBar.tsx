@@ -12,7 +12,7 @@ import { usePlayer } from "./PlayerProvider";
  * اللي كان في «المزيد» (الإذاعة، الجدول، القوايم، المحفوظ، الربط، عن الموقع) بقى في «مكتبتي».
  * ارتفاعه في --tabbar (globals.css)، وشريط المشغّل والمقتطفات بيترفعوا فوقه بنفس المتغيّر.
  */
-const LIBRARY_PATHS = ["/library", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings", "/contact", "/faq", "/quran", "/imamate"];
+const LIBRARY_PATHS = ["/library", "/history", "/favorites", "/playlists", "/saved", "/transfer", "/about", "/settings", "/contact", "/faq", "/quran", "/imamate"];
 
 export function MobileTabBar() {
   const { t } = useL();
@@ -115,11 +115,12 @@ const HomeIcon = () => (
     <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
   </svg>
 );
+/** سماعة (الاستماع)، مش نوتة موسيقى */
 const HeadphonesIcon = () => (
   <svg {...ico}>
-    <path d="M9 18V5l11-2v13" />
-    <circle cx="6" cy="18" r="3" />
-    <circle cx="17" cy="16" r="3" />
+    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+    <rect x="3" y="14" width="4.5" height="7" rx="2" />
+    <rect x="16.5" y="14" width="4.5" height="7" rx="2" />
   </svg>
 );
 const RadioIcon = ({ big }: { big?: boolean }) => (

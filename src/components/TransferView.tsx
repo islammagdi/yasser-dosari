@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import { useEffect, useState } from "react";
 import { collect, fromCode, parseBackup, restore, summarize, toCode, type Backup } from "@/lib/transfer";
@@ -8,7 +9,6 @@ import { collect, fromCode, parseBackup, restore, summarize, toCode, type Backup
 export function TransferView() {
   const { t, href } = useL();
   const [mine, setMine] = useState<{ backup: Backup; code: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [input, setInput] = useState("");
   const [incoming, setIncoming] = useState<Backup | null>(null);
   const [error, setError] = useState("");
@@ -23,8 +23,7 @@ export function TransferView() {
   const copy = async () => {
     if (!mine) return;
     await navigator.clipboard.writeText(mine.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    toast(t("اتنسخ الكود، ابعته للجهاز التاني"));
   };
   const share = async () => {
     if (!mine) return;
@@ -96,7 +95,7 @@ export function TransferView() {
                 </button>
               )}
               <button type="button" onClick={copy} className={`${btn} ${canShare ? "border border-line-strong text-gold-soft" : "bg-accent text-accent-ink hover:bg-accent-hover"}`}>
-                {copied ? t("تم النسخ ✓") : t("نسخ الكود")}
+                {t("نسخ الكود")}
               </button>
               <button type="button" onClick={download} className={`${btn} border border-line-strong text-gold-soft`}>
                 

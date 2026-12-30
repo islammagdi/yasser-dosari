@@ -155,7 +155,6 @@ export function RecordingHeroMobile({ recording: r, queue }: { recording: Record
             {t("على يوتيوب")}
           </p>
         )}
-        {act.note && <p className="text-sm text-gold-soft">{act.note}</p>}
       </div>
 
       {/* «استمع» الأول (أهم زرار، في أول السطر)، وبعده المفضلة ولقايمة وحفظ */}

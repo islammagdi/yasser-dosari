@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -115,7 +117,7 @@ export function HomeMobile({
             <section className="flex flex-col gap-3">
               {recent.length > 0 && (
                 <>
-                  <SectionHead title={t("كمّل من حيث وقفت")} link={{ href: "/library", label: t("السجل") }} />
+                  <SectionHead title={t("كمّل من حيث وقفت")} link={{ href: "/history", label: t("السجل") }} />
                   <Rail>
                     {recent.map((e) => (
                       <RecCard key={e.rec.id} r={e.rec} queue={[e.rec]} at={e.t} progress={e.t / e.d} meta={en ? `${l.formatDuration(e.d - e.t)} left` : `باقي ${l.formatDuration(e.d - e.t)}`} />
@@ -223,7 +225,7 @@ function Newest({ newest }: { newest: Recording[] }) {
   if (!newest.length) return null;
   return (
     <section className="flex flex-col gap-3">
-      <SectionHead title={l.t("أُضيف حديثًا")} link={{ href: "/fard", label: l.t("الكل") }} />
+      <SectionHead title={l.t("أُضيف حديثًا")} link={{ href: "/new", label: l.t("الكل") }} />
       <Rail>
         {newest.map((r) => (
           <RecCard key={r.id} r={r} queue={newest} meta={[l.recSubtitle(r), l.formatDuration(r.durationSec)].filter(Boolean).join(" · ")} />
@@ -239,7 +241,7 @@ function MyLists() {
   const fav = useFavorites();
   const pl = usePlaylists();
   const off = useOffline();
-  const cards: { key: string; href: string; title: string; meta: string; sub: string; word: React.ReactNode; tone: string }[] = [];
+  const cards: { key: string; href: string; title: string; meta: string; sub: string; word: React.ReactNode; tone: string; image?: string }[] = [];
   if (fav.ids.length) cards.push({ key: "fav", href: "/favorites", title: t("المفضلة"), meta: recitationsLabel(fav.ids.length), sub: t("قايمة"), word: <HeartIcon filled className="h-7 w-7" />, tone: "from-[#5A1F33] to-[#2A0E18]" });
   // كل قايمة بلون مختلف (زي التصميم)، بالترتيب: المفضلة نبيتي والمحفوظ أخضر، فالقوايم بتلف على الباقيين
   pl.lists.slice(0, 6).forEach((list, i) =>
@@ -251,6 +253,7 @@ function MyLists() {
       sub: t("قايمتي"),
       word: list.name.split(" ")[0],
       tone: LIST_TONES[i % LIST_TONES.length],
+      image: list.cover,
     }),
   );
   if (off.items.length) cards.push({ key: "saved", href: "/saved", title: t("المحفوظ بدون نت"), meta: recitationsLabel(off.items.length), sub: t("بدون نت"), word: t("محفوظ"), tone: "from-[#1E4A3C] to-[#0F2A21]" });
@@ -263,7 +266,15 @@ function MyLists() {
           <li key={c.key} className="w-[120px] flex-none snap-start">
             <Link href={c.href} className="flex flex-col gap-2">
               <span className={`relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br p-2.5 shadow-float ${c.tone}`}>
-                <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.16]" />
+                {c.image ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-black/10 to-black/60" />
+                  </>
+                ) : (
+                  <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.16]" />
+                )}
                 <span className="relative text-[10px] font-semibold leading-[14px] text-[#E7CD94]">{c.sub}</span>
                 <span className="relative truncate text-2xl leading-[1.15] text-[#F4EEE1] rtl:font-ruqaa ltr:font-bold">{c.word}</span>
               </span>
@@ -492,15 +503,27 @@ function WirdRow({ items }: { items: Recording[] }) {
 /** «ختمتك»: شرطة لكل يوم في الخطة، واللي عليه الدور متحدد */
 export function KhatmaProgress({ days, done, index, className = "pt-2.5" }: { days: number; done: number; index: number; className?: string }) {
   const { t, toArabicDigits, en } = useL();
+  const w = useWird();
   const pct = Math.round((done / days) * 100);
   const unit = days === 30 ? (en ? "juz" : "جزء") : en ? "days" : "يوم";
+  // إنهاء الختمة دي عشان يبدأ واحدة جديدة (أو بمدة تانية): بعد التأكيد، دعوة الختمة بتظهر مكانها
+  const end = async () => {
+    const plan = w.plan;
+    if (!plan) return;
+    if (!(await ask(t("تنهي الختمة دي؟ تقدر بعدها تختار مدة وتبدأ ختمة جديدة."), { confirm: t("أنهي الختمة"), danger: true }))) return;
+    w.stop();
+    toast(t("الختمة اتقفلت. اختار مدة وابدأ من جديد"), { action: { label: t("تراجع"), onClick: () => w.restore(plan) } });
+  };
   return (
       <div className={`flex flex-col gap-1.5 border-t border-line ${className}`}>
-        <span className="flex justify-between text-[11px] leading-[14px]">
+        <span className="flex items-center justify-between gap-2 text-[11px] leading-[14px]">
           <span className="font-semibold">{t("ختمتك")}</span>
-          <span className="text-muted">
+          <span className="flex-1 text-end text-muted">
             {en ? `${done} of ${days} ${unit} · ${pct}%` : `${toArabicDigits(done)} من ${toArabicDigits(days)} ${unit} · ${toArabicDigits(pct)}٪`}
           </span>
+          <button type="button" onClick={end} className="-my-2 -me-1 px-1 py-2 font-semibold text-gold-soft">
+            {t("ابدأ من جديد")}
+          </button>
         </span>
         <span aria-hidden className="flex items-center gap-[3px]">
           {Array.from({ length: days }, (_, i) => (

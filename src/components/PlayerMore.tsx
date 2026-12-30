@@ -9,6 +9,7 @@ import { getCategory } from "@/lib/playerLabels";
 import { canSaveOffline, removeOffline, saveOffline, useOffline } from "@/lib/offline";
 import { usePlaylists } from "@/lib/usePlaylists";
 import { usePlayer } from "./PlayerProvider";
+import { toast } from "@/lib/toast";
 import { ReportProblem } from "./ReportProblem";
 import { RecordingCover } from "./RecordingCover";
 
@@ -17,23 +18,21 @@ export function usePlayerActions(r: Recording | null) {
   const { t, recTitle, en } = useL();
   const off = useOffline();
   const [saving, setSaving] = useState<number | null>(null);
-  const [note, setNote] = useState("");
   const saved = !!r && off.isSaved(r.id);
-
-  const flash = (msg: string) => {
-    setNote(msg);
-    window.setTimeout(() => setNote(""), 2200);
-  };
 
   const toggleOffline = async () => {
     if (!r) return;
-    if (saved) return removeOffline(r.id);
+    if (saved) {
+      await removeOffline(r.id);
+      toast(t("اتشالت من المحفوظ على جهازك"));
+      return;
+    }
     setSaving(0);
     try {
       await saveOffline(r, (pct) => setSaving(pct));
-      flash(t("اتحفظت على جهازك"));
+      toast(t("اتحفظت، وتقدر تسمعها من غير نت"), { action: { label: t("المحفوظات"), href: "/saved" } });
     } catch {
-      flash(t("تعذّر الحفظ دلوقتي"));
+      toast(t("تعذّر الحفظ دلوقتي، جرّب تاني"), { tone: "error", action: { label: t("حاول تاني"), onClick: () => void toggleOffline() } });
     } finally {
       setSaving(null);
     }
@@ -47,14 +46,14 @@ export function usePlayerActions(r: Recording | null) {
       if (navigator.share) await navigator.share({ title, url });
       else {
         await navigator.clipboard.writeText(url);
-        flash(t("اتنسخ الرابط"));
+        toast(t("اتنسخ الرابط"));
       }
     } catch {
       /* المستخدم قفل نافذة المشاركة */
     }
   };
 
-  return { share, toggleOffline, saved, saving, note, canOffline: !!r && canSaveOffline(r) };
+  return { share, toggleOffline, saved, saving, canOffline: !!r && canSaveOffline(r) };
 }
 
 export const ShareIcon = ({ className = "h-5 w-5" }: { className?: string }) => (

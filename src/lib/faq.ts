@@ -126,6 +126,32 @@ export const FAQ: FaqGroup[] = [
         ],
       },
       {
+        id: "apk-blocked",
+        q: { ar: "نزّلت ملف التطبيق (APK) والموبايل مش راضي يثبّته؟", en: "I downloaded the app file (APK) and my phone won’t install it?" },
+        intro: {
+          ar: "ده طبيعي مع أي تطبيق مش من Play Store: أندرويد بيوقفه احتياطًا. التطبيق آمن، وهو نفس الموقع في أيقونة. اتبع الخطوة اللي تخص الرسالة اللي ظهرتلك:",
+          en: "This is normal for any app that isn’t from the Play Store: Android blocks it as a precaution. The app is safe; it’s the same site in an icon. Follow the step that matches the message you see:",
+        },
+        steps: [
+          {
+            ar: "«لأسباب أمنية، غير مسموح بتثبيت تطبيقات غير معروفة من هذا المصدر»: دوس «الإعدادات»، وفعّل «السماح من هذا المصدر»، وارجع دوس «تثبيت».",
+            en: "“For your security, your phone isn’t allowed to install unknown apps from this source”: tap “Settings”, turn on “Allow from this source”, then go back and tap “Install”.",
+          },
+          {
+            ar: "سامسونج («تم حظر التثبيت بواسطة Auto Blocker» أو «الحماية التلقائية»): افتح الإعدادات ← «الأمان والخصوصية» ← «Auto Blocker»، واقفله، وثبّت التطبيق، وبعدين رجّعه شغال تاني.",
+            en: "Samsung (“Blocked by Auto Blocker”): open Settings → “Security and privacy” → “Auto Blocker”, turn it off, install the app, then turn it back on.",
+          },
+          {
+            ar: "رسالة Google Play Protect («تطبيق غير معروف»): دوس «مزيد من التفاصيل» ثم «التثبيت على أي حال».",
+            en: "A Google Play Protect message (“Unknown app”): tap “More details”, then “Install anyway”.",
+          },
+        ],
+        note: {
+          ar: "بعد التثبيت رجّع أي إعداد قفلته زي ما كان. والتطبيق بيتحدّث لوحده مع الموقع، مش محتاج تنزّله تاني.",
+          en: "After installing, switch back any setting you turned off. The app updates itself with the site, so you won’t need to download it again.",
+        },
+      },
+      {
         id: "notify",
         q: { ar: "إزاي يوصلني إشعار بكل تلاوة جديدة؟", en: "How do I get notified about new recitations?" },
         steps: [

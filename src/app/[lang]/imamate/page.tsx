@@ -78,8 +78,8 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
       <div className="flex flex-col gap-10">
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("جدول إمامة الشيخ")}</h1>
-          <p className="max-w-2xl text-lg leading-8 text-muted">
-            {t("مواعيد إمامة الشيخ ياسر الدوسري في المسجد الحرام حسب الجدول الأسبوعي المعلن. الأوقات المذكورة هي وقت الأذان بتوقيت مكة المكرمة، وتُقام الصلاة بعده بدقائق.")}
+          <p className="max-w-2xl leading-7 text-muted sm:text-lg sm:leading-8">
+            {t("مواعيد إمامة الشيخ في المسجد الحرام، والوقت المكتوب وقت الأذان بتوقيت مكة.")}
           </p>
         </header>
 
@@ -175,7 +175,7 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
                   {t("الشيخ ليس في جدول الإمامة حاليًا")}
                 </h2>
                 <p className="text-lg leading-8 text-muted">
-                  {t("لا توجد مواعيد إمامة معلنة للشيخ في المسجد الحرام هذه الفترة، وسنضيفها هنا فور إعلانها. وحتى ذلك الحين، استمع إلى آخر صلاة أمّها.")}
+                  {t("لا توجد مواعيد معلنة حاليًا، وسنضيفها هنا فور إعلانها.")}
                 </p>
               </div>
               {latest[0] && (
@@ -197,7 +197,7 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
             </h2>
             <p className="leading-7 text-muted">
               
-              {t("اشترك مرة واحدة، وكل موعد جديد يُعلَن ينزل في تقويم جوالك تلقائيًا، مع تنبيه قبل الصلاة بنصف ساعة.")}
+              {t("كل موعد جديد ينزل في تقويمك تلقائيًا، مع تنبيه قبلها بنص ساعة.")}
             </p>
           </div>
           <CalendarButtons google={google} webcal={webcal} feed={feed} />

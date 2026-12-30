@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useL } from "@/lib/i18n/client";
@@ -587,34 +588,39 @@ function MorningRow({ title, className = "p-3.5" }: { title?: string; className?
   const [time, setTime] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     setTime(radioMorningTime());
     setReady(true);
   }, []);
   const on = !!time;
   const shown = time ?? "07:00";
-  const [h, m] = shown.split(":").map(Number);
-  const label = en
-    ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
-    : `${toArabicDigits(h % 12 || 12)}:${String(m).padStart(2, "0").replace(/\d/g, (d) => toArabicDigits(Number(d)))} ${h < 12 ? "ص" : "م"}`;
+  const label12 = (v: string) => {
+    const [h, m] = v.split(":").map(Number);
+    return en
+      ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+      : `${toArabicDigits(h % 12 || 12)}:${String(m).padStart(2, "0").replace(/\d/g, (d) => toArabicDigits(Number(d)))} ${h < 12 ? "ص" : "م"}`;
+  };
+  const label = label12(shown);
   const why = (s: PushState) =>
     s === "needs-install" ? t("على الآيفون: ضيف الموقع للشاشة الرئيسية الأول") : s === "denied" ? t("الإشعارات مقفولة من إعدادات المتصفح") : t("المتصفح ده مش بيدعم الإشعارات");
 
   const set = async (next: string | null) => {
     setBusy(true);
-    setNote(null);
     try {
       if (next) {
         const s = await enableRadioMorning(next);
-        if (s === "on") setTime(next);
-        else setNote(why(s));
+        if (s === "on") {
+          setTime(next);
+          toast(t("هنفكّرك بالإذاعة كل يوم الساعة {x}", { x: label12(next) }));
+        }
+        else toast(why(s), { tone: "error" });
       } else {
         await disableRadioMorning();
         setTime(null);
+        toast(t("وقفنا تذكير الإذاعة"));
       }
     } catch {
-      setNote(t("حصلت مشكلة، جرّب تاني"));
+      toast(t("حصلت مشكلة، جرّب تاني"), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -653,7 +659,6 @@ function MorningRow({ title, className = "p-3.5" }: { title?: string; className?
           />
         </label>
       )}
-      {note && <p className="text-xs text-[#B42318] dark:text-[#F97066]">{note}</p>}
     </div>
   );
 }

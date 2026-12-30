@@ -15,6 +15,8 @@ export interface Playlist {
   name: string;
   items: Recording[];
   createdAt: string;
+  /** غلاف من عند الزائر: صورة صغيرة (data URL، حوالي ٣٠ كيلو) بتتحفظ مع القايمة وبتتزامن معاها */
+  cover?: string;
 }
 
 function read(): Playlist[] {
@@ -93,10 +95,10 @@ export function usePlaylists() {
    * حفظ قايمة مشتركة عند الزائر. بتاخد نفس الـ ID بتاع القايمة الأصلية لو مش مستخدم
    * (عشان الكوفر يفضل بنفس اللون)، وبترجّع ID القايمة الجديدة
    */
-  const importList = useCallback((name: string, items: Recording[], preferId?: string) => {
+  const importList = useCallback((name: string, items: Recording[], preferId?: string, cover?: string) => {
     const taken = new Set(read().map((p) => p.id));
     const id = preferId && !taken.has(preferId) ? preferId : Math.random().toString(36).slice(2, 10);
-    update((l) => [...l, { id, name: name.trim() || "قائمة جديدة", items, createdAt: new Date().toISOString() }]);
+    update((l) => [...l, { id, name: name.trim() || "قائمة جديدة", items, createdAt: new Date().toISOString(), ...(cover && { cover }) }]);
     return id;
   }, []);
 
@@ -115,5 +117,10 @@ export function usePlaylists() {
     [],
   );
 
-  return { lists, ready, create, importList, rename, remove, toggleItem, removeItem, move, reorder };
+  const setCover = useCallback(
+    (id: string, cover: string | null) => update((l) => l.map((p) => (p.id === id ? { ...p, cover: cover ?? undefined } : p))),
+    [],
+  );
+
+  return { lists, ready, create, importList, rename, remove, toggleItem, removeItem, move, reorder, setCover };
 }

@@ -8,6 +8,7 @@ import type { Recording } from "@/types";
 import { surahsMentioned } from "@/lib/surahIndex";
 import { lockScroll } from "@/lib/scrollLock";
 import { usePlaylists } from "@/lib/usePlaylists";
+import { toast } from "@/lib/toast";
 import { track } from "@/lib/stats/track";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
@@ -40,7 +41,6 @@ export function RecordingMenu({
   const pl = usePlaylists();
   const titleId = useId();
   const [view, setView] = useState<"main" | "lists">(startOnLists ? "lists" : "main");
-  const [note, setNote] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
 
   useEffect(() => {
@@ -53,9 +53,10 @@ export function RecordingMenu({
     };
   }, [onClose]);
 
-  const flash = (msg: string, close = false) => {
-    setNote(msg);
-    window.setTimeout(() => (close ? onClose() : setNote(null)), 1200);
+  /** إضافة/شيل من قايمة: الرسالة تحت ومعاها زرار يفتح القايمة */
+  const toggleList = (id: string, name: string, has: boolean) => {
+    pl.toggleItem(id, r);
+    toast(has ? t("اتشالت من «{x}»", { x: name }) : t("اتضافت لـ«{x}»", { x: name }), has ? {} : { action: { label: t("افتح القايمة"), href: `/playlists/${id}` } });
   };
   const isCurrent = p.current?.id === r.id;
   const url = () => {
@@ -66,7 +67,7 @@ export function RecordingMenu({
     try {
       await navigator.clipboard.writeText(url());
       track({ type: "share", id: r.id });
-      flash(t("اتنسخ الرابط"));
+      toast(t("اتنسخ الرابط"));
     } catch {
       /* المتصفح منع النسخ */
     }
@@ -89,17 +90,27 @@ export function RecordingMenu({
         <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 flex-none rounded-full bg-fg/15" />
         <div className="mb-1.5 flex items-center gap-3 border-b border-line pb-3.5">
           <RecordingCover recording={r} className="h-[52px] w-[52px] flex-none rounded-xl" />
-          <span className="flex min-w-0 flex-col">
-            <h2 id={titleId} className="line-clamp-2 text-[15px] font-bold leading-[21px]">
+          <span className="flex min-w-0 flex-1 flex-col">
+            {view === "lists" && <span className="text-[11px] font-semibold leading-4 text-gold-soft">{t("أضف لقايمة")}</span>}
+            <h2 id={titleId} className="truncate text-[15px] font-bold leading-[21px]">
               {recTitle(r)}
             </h2>
             {(recSubtitle(r) || r.durationSec) && (
               <span className="truncate text-xs leading-4 text-muted">{[recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ")}</span>
             )}
           </span>
+          {/* قفل (وفي «أضف لقايمة» اللي جاية من القايمة الرئيسية: رجوع ليها) */}
+          <button
+            type="button"
+            onClick={() => (view === "lists" && !startOnLists ? setView("main") : onClose())}
+            aria-label={view === "lists" && !startOnLists ? t("رجوع") : t("إغلاق")}
+            className="-me-2 grid h-11 w-11 flex-none place-items-center rounded-full text-muted hover:text-text"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
-
-        {note && <p role="status" className="py-1 text-sm font-semibold text-gold-soft">{note}</p>}
 
         {view === "main" ? (
           <>
@@ -108,7 +119,8 @@ export function RecordingMenu({
                 type="button"
                 onClick={() => {
                   p.playNext(r);
-                  flash(p.current ? t("هتشتغل بعد اللي شغّال") : t("بتشتغل"), true);
+                  toast(p.current ? t("هتشتغل بعد اللي شغّال") : t("بتشتغل"));
+                  onClose();
                 }}
                 className={row}
               >
@@ -153,7 +165,6 @@ export function RecordingMenu({
                 </span>
               </button>
             )}
-            {act.note && <p className="px-1 text-sm text-gold-soft">{act.note}</p>}
             <ReportProblem
               id={r.id}
               category={r.category}
@@ -168,13 +179,10 @@ export function RecordingMenu({
           </>
         ) : (
           <div className="flex flex-col gap-1">
-            <button type="button" onClick={() => setView("main")} className="flex min-h-11 items-center text-sm font-semibold text-gold-soft">
-              {t("← رجوع")}
-            </button>
             {pl.lists.length === 0 && <p className="py-2 text-sm text-muted">{t("لسه معندكش قوايم. اعمل واحدة من هنا.")}</p>}
             {pl.lists.map((l) => (
               <label key={l.id} className={`${row} cursor-pointer`}>
-                <input type="checkbox" checked={l.items.some((x) => x.id === r.id)} onChange={() => pl.toggleItem(l.id, r)} className="h-5 w-5 accent-[#CDAA62]" />
+                <input type="checkbox" checked={l.items.some((x) => x.id === r.id)} onChange={() => toggleList(l.id, l.name, l.items.some((x) => x.id === r.id))} className="h-5 w-5 accent-[#CDAA62]" />
                 <span className="flex-1 truncate">{l.name}</span>
               </label>
             ))}
@@ -182,7 +190,8 @@ export function RecordingMenu({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!newName.trim()) return;
-                pl.create(newName.trim(), r);
+                const id = pl.create(newName.trim(), r);
+                toast(t("اتعملت قايمة «{x}» والتلاوة فيها", { x: newName.trim() }), id ? { action: { label: t("افتحها"), href: `/playlists/${id}` } } : {});
                 setNewName("");
               }}
               className="mt-1 flex gap-2"

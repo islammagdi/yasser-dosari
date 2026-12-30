@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import { toArabicDigits as arDigits } from "@/lib/format";
 import Link from "@/lib/i18n/nav";
@@ -42,7 +43,6 @@ export function AyahSheet({ surah, ayah, text, ayahs, bookmarked, onToggleBookma
   const { t, toArabicDigits, surahName, dir } = useL();
   const [view, setView] = useState<"main" | "image">("main");
   const [tafsir, setTafsir] = useState<string | null | "error">(null);
-  const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const ref = t("سورة {s} · الآية {n}", { s: surahName(surah), n: toArabicDigits(ayah) });
 
@@ -72,8 +72,7 @@ export function AyahSheet({ surah, ayah, text, ayahs, bookmarked, onToggleBookma
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${text} ﴿${arDigits(ayah)}﴾${meaning ? `\n${meaning}` : ""}\n[${ref}]`);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      toast(t("اتنسخت الآية"));
     } catch {
       /* المتصفح رفض */
     }
@@ -118,7 +117,7 @@ export function AyahSheet({ surah, ayah, text, ayahs, bookmarked, onToggleBookma
               </button>
               <button type="button" onClick={copy} className={action}>
                 <span aria-hidden className="text-lg">⧉</span>
-                {copied ? t("اتنسخت") : t("نسخ")}
+                {t("نسخ")}
               </button>
               <button type="button" onClick={() => setView("image")} className={action}>
                 <span aria-hidden className="text-lg">▣</span>

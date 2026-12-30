@@ -16,6 +16,8 @@ import { track } from "@/lib/stats/track";
 import type { Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
 import { PlaylistCover } from "./PlaylistCover";
+import { toast } from "@/lib/toast";
+import { coverFromFile } from "@/lib/coverImage";
 import { RecordingCover } from "./RecordingCover";
 import { EqualizerIcon, HeartIcon, PauseIcon, PlayIcon, SearchIcon } from "./icons";
 import { EmptyState } from "@/components/EmptyState";
@@ -76,9 +78,8 @@ export function PlaylistDetail({
   const [name, setName] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [dl, setDl] = useState<{ done: number; total: number } | null>(null);
-  const [dlError, setDlError] = useState(false);
-  const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
 
   // القايمة اتقفلت لما تدوس برّه
   useEffect(() => {
@@ -126,7 +127,6 @@ export function PlaylistDetail({
   const savable = items.filter((r) => canSaveOffline(r));
   const missing = savable.filter((r) => !off.isSaved(r.id));
   const saveAll = async () => {
-    setDlError(false);
     setDl({ done: 0, total: missing.length });
     let failed = false;
     for (let i = 0; i < missing.length; i++) {
@@ -139,7 +139,9 @@ export function PlaylistDetail({
       setDl({ done: i + 1, total: missing.length });
     }
     setDl(null);
-    setDlError(failed);
+    if (failed)
+      toast(t("شوية تلاوات متحفظتش. اتأكد من النت وجرّب تاني."), { tone: "error", action: { label: t("حاول تاني"), onClick: () => void saveAll() } });
+    else toast(t("القايمة كلها اتحفظت، وتقدر تسمعها من غير نت"), { action: { label: t("المحفوظات"), href: "/saved" } });
   };
 
   // مشاركة القايمة بلينك: على الموبايل قايمة المشاركة بتاعة النظام، وعلى الكمبيوتر بيتنسخ
@@ -157,8 +159,7 @@ export function PlaylistDetail({
     }
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      toast(t("لينك القايمة اتنسخ"));
     } catch {
       window.prompt(t("انسخ الرابط"), url);
     }
@@ -206,8 +207,27 @@ export function PlaylistDetail({
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
         {/* ---------- الجنب: الكوفر والاسم والأزرار ---------- */}
         <aside className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-end lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:self-start">
-          <PlaylistCover id={list.id} name={list.name} favorites={isFav} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
+          <PlaylistCover id={list.id} name={list.name} favorites={isFav} image={"cover" in list ? list.cover : undefined} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
 
+          {!readOnly && (
+            <input
+              ref={coverInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                try {
+                  pl.setCover(list.id, await coverFromFile(f));
+                  toast(t("اتغيّر غلاف القايمة"));
+                } catch {
+                  toast(t("الصورة دي مش هتنفع، جرّب صورة تانية"), { tone: "error" });
+                }
+              }}
+            />
+          )}
           <div className="flex min-w-0 flex-col gap-4">
             {editing ? (
               <form
@@ -251,11 +271,39 @@ export function PlaylistDetail({
                       </button>
                       <button
                         type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          coverInput.current?.click();
+                        }}
+                        className="min-h-11 rounded-xl px-3 text-start text-sm hover:bg-fg/5"
+                      >
+                        {t("cover" in list && list.cover ? "غيّر الغلاف" : "حط غلاف من عندك")}
+                      </button>
+                      {"cover" in list && list.cover && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            const old = list.cover;
+                            pl.setCover(list.id, null);
+                            toast(t("رجع الغلاف الأصلي"), { action: { label: t("تراجع"), onClick: () => pl.setCover(list.id, old ?? null) } });
+                          }}
+                          className="min-h-11 rounded-xl px-3 text-start text-sm hover:bg-fg/5"
+                        >
+                          {t("رجّع الغلاف الأصلي")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
                         onClick={async () => {
                           setMenuOpen(false);
                           if (await ask(t("حذف قائمة «{x}»؟", { x: list.name }), { confirm: t("حذف"), danger: true })) {
+                            const backup = { ...list } as { id: string; name: string; items: Recording[]; cover?: string };
                             pl.remove(list.id);
                             router.replace("/playlists");
+                            toast(t("اتحذفت قائمة «{x}»", { x: backup.name }), {
+                              action: { label: t("تراجع"), onClick: () => pl.importList(backup.name, backup.items, backup.id, backup.cover) },
+                            });
                           }
                         }}
                         className="min-h-11 rounded-xl px-3 text-start text-sm text-[#E5636B] hover:bg-fg/5"
@@ -316,11 +364,6 @@ export function PlaylistDetail({
                 </button>
               )}
             </div>
-            {copied && (
-              <p role="status" className="text-sm font-semibold text-gold-soft">
-                {t("لينك القايمة اتنسخ")}
-              </p>
-            )}
 
             {shared && (
               <div className="flex flex-col gap-2 rounded-2xl border border-line-strong p-4 text-sm">
@@ -343,7 +386,6 @@ export function PlaylistDetail({
               </div>
             )}
 
-            {dlError && <p className="text-sm text-[#E5636B]">{t("شوية تلاوات متحفظتش. اتأكد من النت وجرّب تاني.")}</p>}
           </div>
         </aside>
 

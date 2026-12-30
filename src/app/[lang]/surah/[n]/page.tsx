@@ -116,20 +116,14 @@ export default async function SurahPage(props: Props) {
               
               {t("اقرأ السورة مكتوبة")}
             </Link>
-            {n > 1 && (
-              <Link href={`/surah/${n - 1}`} className="inline-flex min-h-11 items-center rounded-full px-4 text-[15px] text-muted hover:text-text">
-                
-                {t("السورة السابقة:")} {surahName(n - 1)}
-              </Link>
-            )}
-            {n < 114 && (
-              <Link href={`/surah/${n + 1}`} className="inline-flex min-h-11 items-center rounded-full px-4 text-[15px] text-muted hover:text-text">
-                
-                {t("السورة التالية:")} {surahName(n + 1)}
-              </Link>
-            )}
           </div>
         </header>
+
+        {/* السورة اللي قبلها واللي بعدها: كبسولتين جنب بعض زي صفحة التلاوة */}
+        <nav aria-label={t("التنقل بين السور")} className="-mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-3">
+          {n > 1 ? <SurahPill n={n - 1} dir="prev" label={t("السورة السابقة")} name={surahName(n - 1)} /> : <span />}
+          {n < 114 ? <SurahPill n={n + 1} dir="next" label={t("السورة التالية")} name={surahName(n + 1)} /> : <span />}
+        </nav>
 
         {mushaf.length > 0 && (
           <section aria-labelledby="mushaf-title" className="flex flex-col gap-4">
@@ -160,3 +154,25 @@ export default async function SurahPage(props: Props) {
     </>
   );
 }
+
+function SurahPill({ n, dir, label, name }: { n: number; dir: "prev" | "next"; label: string; name: string }) {
+  return (
+    <Link
+      href={`/surah/${n}`}
+      className={`flex h-14 min-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-line bg-surface px-3 transition-colors hover:border-gold/50 sm:h-16 sm:px-4 ${dir === "next" ? "justify-end text-end" : ""}`}
+    >
+      {dir === "prev" && <Chev dir="prev" />}
+      <span className={`flex min-w-0 max-w-full flex-1 flex-col ${dir === "next" ? "items-end" : ""}`}>
+        <span className="text-[10px] leading-[13px] text-muted sm:text-xs">{label}</span>
+        <span className="block max-w-full truncate text-sm font-semibold leading-[19px] sm:text-base">{name}</span>
+      </span>
+      {dir === "next" && <Chev dir="next" />}
+    </Link>
+  );
+}
+
+const Chev = ({ dir }: { dir: "prev" | "next" }) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={`h-[18px] w-[18px] flex-none text-gold ${dir === "prev" ? "ltr:rotate-180" : "rtl:rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);

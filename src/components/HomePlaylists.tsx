@@ -61,7 +61,7 @@ export function HomePlaylists() {
           const playingNow = inThis && p.isPlaying;
           return (
             <li key={l.id} className="relative w-[70%] shrink-0 snap-start sm:w-auto">
-              <PlaylistCover id={l.id} name={l.name} className="h-[220px] rounded-[28px] transition-transform hover:-translate-y-0.5" nameClassName="text-5xl lg:text-[3.4rem]">
+              <PlaylistCover id={l.id} name={l.name} image={l.cover} className="h-[220px] rounded-[28px] transition-transform hover:-translate-y-0.5" nameClassName="text-5xl lg:text-[3.4rem]">
                 <div className="flex items-end justify-between gap-3">
                   <span className="text-[13px] text-[#F1EEE6]/75">{listTotalLabel(l.items, lp)}</span>
                   <button

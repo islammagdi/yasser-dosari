@@ -8,10 +8,8 @@ import { clearListened, clearSeenClips, useHistory, type HistoryEntry } from "@/
 import { useInProgress } from "@/lib/useProgress";
 import type { ClipCard } from "./ClipOfDay";
 import { EmptyState } from "./EmptyState";
-import { usePlayer } from "./PlayerProvider";
-import { RecordingCover } from "./RecordingCover";
+import { RecordingRow } from "./RecordingRow";
 import { useLongPress, useRecordingMenu } from "./RecordingMenu";
-import { PauseIcon, PlayIcon } from "./icons";
 
 type Tab = "recs" | "clips";
 
@@ -161,8 +159,7 @@ export function HistoryView({ clips }: { clips: ClipCard[] }) {
 }
 
 function Recitations({ entries }: { entries: HistoryEntry[] }) {
-  const { t, en, recTitle, recSubtitle, formatDuration } = useL();
-  const player = usePlayer();
+  const { t } = useL();
   const menu = useRecordingMenu();
   const longPress = useLongPress();
   const progress = useInProgress(40);
@@ -187,37 +184,7 @@ function Recitations({ entries }: { entries: HistoryEntry[] }) {
           <ul className="flex flex-col">
             {g.items.map(({ rec }) => {
               const p = left.get(rec.id);
-              const cur = player.current?.id === rec.id;
-              const playing = cur && player.isPlaying;
-              const sub = p
-                ? en
-                  ? `${formatDuration(p.d - p.t)} left`
-                  : `باقي ${formatDuration(p.d - p.t)}`
-                : [recSubtitle(rec), rec.durationSec ? formatDuration(rec.durationSec) : ""].filter(Boolean).join(" · ");
-              return (
-                <li key={rec.id} className="flex items-center gap-3 py-2" {...longPress(() => menu.open(rec))}>
-                  <span className="relative flex-none overflow-hidden rounded-xl">
-                    <RecordingCover recording={rec} sizes="56px" className="h-14 w-14" />
-                    {p && (
-                      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
-                        <span className="absolute inset-y-0 start-0 bg-[#E7CD94]" style={{ width: `${Math.min(100, (p.t / p.d) * 100)}%` }} />
-                      </span>
-                    )}
-                  </span>
-                  <Link href={`/${rec.category}/${rec.id}`} className="flex min-w-0 flex-1 select-none flex-col [-webkit-touch-callout:none]">
-                    <span className={`truncate text-[15px] font-semibold leading-[21px] ${cur ? "text-gold-soft" : ""}`}>{recTitle(rec)}</span>
-                    <span className={`truncate text-xs leading-5 ${p ? "text-gold-soft" : "text-muted"}`}>{sub}</span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => (cur ? player.toggle() : player.playQueue([rec], 0, p?.t))}
-                    aria-label={`${playing ? t("إيقاف") : p ? t("كمّل") : t("تشغيل")} ${recTitle(rec)}`}
-                    className={`grid h-10 w-10 flex-none place-items-center rounded-full border ${cur ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line"}`}
-                  >
-                    {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
-                  </button>
-                </li>
-              );
+              return <RecordingRow key={rec.id} rec={rec} progress={p ? { t: p.t, d: p.d } : undefined} longPress={longPress} onMenu={menu.open} />;
             })}
           </ul>
         </section>

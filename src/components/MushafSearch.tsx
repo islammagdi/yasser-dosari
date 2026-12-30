@@ -109,6 +109,7 @@ export function MushafSearch({ surahs, onClose }: { surahs: SurahInfo[]; onClose
   }, [query, ref]);
 
   const remember = () => {
+    gotoAyahSoon();
     if (!query) return;
     const next = [query, ...recent.filter((x) => x !== query)];
     setRecent(next.slice(0, MAX_RECENT));
@@ -139,6 +140,7 @@ export function MushafSearch({ surahs, onClose }: { surahs: SurahInfo[]; onClose
             if (ref) {
               remember();
               router.push(readHref(ref.s, ref.a));
+              gotoAyahSoon();
             }
             input.current?.blur();
           }}
@@ -211,7 +213,7 @@ export function MushafSearch({ surahs, onClose }: { surahs: SurahInfo[]; onClose
             <ul className="grid grid-cols-2 gap-2">
               {QUICK.map((x) => (
                 <li key={x.label}>
-                  <Link href={readHref(x.s, x.a)} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-3.5 py-3">
+                  <Link href={readHref(x.s, x.a)} onClick={gotoAyahSoon} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-3.5 py-3">
                     <b className="text-sm leading-5">{t(x.label)}</b>
                     <span className="text-[11px] font-semibold leading-4 text-gold">
                       {surahName(x.s)} {toArabicDigits(x.a)}
@@ -391,4 +393,9 @@ function Highlighted({ text, q }: { text: string; q: string }) {
       ))}
     </span>
   );
+}
+
+/** لو صفحة السورة مفتوحة أصلًا (نفس الرابط وبيتغيّر الـ # بس)، القارئ مبيعرفش لوحده إن الآية اتغيّرت */
+function gotoAyahSoon() {
+  window.setTimeout(() => window.dispatchEvent(new Event("yd-goto-ayah")), 80);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import { useState } from "react";
 import { INSTAGRAM } from "@/lib/site";
@@ -190,11 +191,9 @@ async function drawStory(o: { title: string; sub?: string; en: boolean; kicker: 
 export function StoryShare({ id, title, sub, url, className }: { id: string; title: string; sub?: string; url: () => string; className?: string }) {
   const { t, en } = useL();
   const [busy, setBusy] = useState(false);
-  const [hint, setHint] = useState("");
 
   const go = async () => {
     setBusy(true);
-    setHint("");
     try {
       const blob = await drawStory({ title, sub, en, kicker: t("استمع الآن"), role: t("إمام وخطيب المسجد الحرام") });
       const file = new File([blob], "dosari-story.png", { type: "image/png" });
@@ -219,9 +218,9 @@ export function StoryShare({ id, title, sub, url, className }: { id: string; tit
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
       track({ type: "share", id });
-      setHint(copied ? t("رابط التلاوة اتنسخ ✓ ضيفه في الستوري بملصق «الرابط».") : t("ضيف رابط التلاوة في الستوري بملصق «الرابط»."));
+      toast(copied ? t("رابط التلاوة اتنسخ، ضيفه في الستوري بملصق «الرابط».") : t("ضيف رابط التلاوة في الستوري بملصق «الرابط»."));
     } catch {
-      setHint(t("تعذّر عمل الصورة. حاول تاني."));
+      toast(t("تعذّر عمل الصورة. حاول تاني."), { tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -237,11 +236,6 @@ export function StoryShare({ id, title, sub, url, className }: { id: string; tit
         </svg>
         {busy ? t("لحظة…") : t("شارك في الستوري")}
       </button>
-      {hint && (
-        <p role="status" className="basis-full text-sm text-muted">
-          {hint}
-        </p>
-      )}
     </>
   );
 }

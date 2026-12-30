@@ -198,7 +198,7 @@ export function LibraryView() {
                 <li key={l.id}>
                   <Link href={`/playlists/${l.id}`} className="flex items-center gap-3 py-2 transition-colors hover:text-gold-soft">
                     {/* نفس كوفر القايمة اللي جوه صفحتها (لونها وزخرفتها واسمها)، بس صغير */}
-                    <PlaylistCover id={l.id} name={l.name} className="h-14 w-14 flex-none rounded-xl !p-1.5" nameClassName="!line-clamp-2 text-[11px]" />
+                    <PlaylistCover id={l.id} name={l.name} image={l.cover} className="h-14 w-14 flex-none rounded-xl !p-1.5" nameClassName="!line-clamp-2 text-[11px]" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-semibold leading-[21px]">{l.name}</span>
                       <span className="text-xs leading-4 text-muted">{[count(l.items.length), secs ? formatDuration(secs) : ""].filter(Boolean).join(" · ")}</span>

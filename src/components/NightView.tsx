@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -51,7 +52,6 @@ export function NightView({
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  const [copied, setCopied] = useState(false);
 
   // ليالي الشيخ بس (فيها تسجيل أو في الجدول)، والليلة المفتوحة دايمًا
   const shown = grid.some((c) => c.state !== "none") ? grid.filter((c) => c.state !== "none" || c.night === night) : grid;
@@ -102,8 +102,7 @@ export function NightView({
       if (navigator.share) await navigator.share({ title, url });
       else {
         await navigator.clipboard.writeText(url);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2000);
+        toast(t("اتنسخ رابط الليلة"));
       }
     } catch {
       /* المستخدم قفل قايمة المشاركة */
@@ -182,7 +181,7 @@ export function NightView({
                 onClick={share}
                 className="hidden min-h-[52px] items-center justify-center gap-2 rounded-full border border-gold-soft/35 px-6 font-semibold text-text hover:bg-fg/5 sm:flex"
               >
-                {copied ? t("تم نسخ الرابط") : t("شارك الليلة")}
+                {t("شارك الليلة")}
               </button>
             </div>
           </div>
@@ -193,7 +192,7 @@ export function NightView({
             <NightNav night={next} year={year} label={t("الليلة اللي بعدها ←")} align="end" />
           </div>
           <button type="button" onClick={share} className="mt-2 min-h-11 w-full rounded-full border border-gold-soft/35 text-sm font-semibold sm:hidden">
-            {copied ? t("تم نسخ الرابط") : t("شارك الليلة")}
+            {t("شارك الليلة")}
           </button>
         </div>
       </section>
