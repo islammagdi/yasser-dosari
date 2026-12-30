@@ -66,15 +66,36 @@ function write(list: SavedItem[]) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/**
+ * النسخة الخفيفة من التلاوة (صوت مونو بجودة أقل، حوالي ربع/تلت الحجم) اللي سكريبت scripts/lite-audio.mjs بيعملها:
+ * نفس مسار الملف جوه lite/ وامتداده .m4a.
+ * مثال: https://media.dosari-quran.com/fard/abc.mp3 ← https://media.dosari-quran.com/lite/fard/abc.m4a
+ */
+export function liteUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!/\.[a-z0-9]+$/i.test(u.pathname) || u.pathname.startsWith("/lite/")) return null;
+    u.pathname = "/lite" + u.pathname.replace(/\.[a-z0-9]+$/i, ".m4a");
+    u.search = "";
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 /** بيحمّل الملف ويحفظه، وبيبلّغ بنسبة التحميل */
 export async function saveOffline(r: Recording, onProgress?: (pct: number) => void): Promise<void> {
   // نطلب من المتصفح ميمسحش الملفات لوحده لما المساحة تقل
   navigator.storage?.persist?.().catch(() => {});
   // من غير cache: النسخة اللي المشغّل حمّلها قبل كده مفيهاش إذن CORS، فالحفظ بيفشل لو استخدمها
-  const res = await fetch(r.audioUrl, { mode: "cors", cache: "no-store" });
+  // الحفظ بياخد النسخة الخفيفة لو موجودة (أصغر بكتير وكفاية للاستماع)، ولو لسه متعملتش بياخد الأصل.
+  // الملف بيتخزن على الجهاز تحت رابط الأصل نفسه، فالمشغّل والـ service worker مش محتاجين يعرفوا الفرق
+  const lite = liteUrl(r.audioUrl);
+  let res = lite ? await fetch(lite, { mode: "cors", cache: "no-store" }).catch(() => null) : null;
+  if (!res?.ok) res = await fetch(r.audioUrl, { mode: "cors", cache: "no-store" });
   if (!res.ok || !res.body) throw new Error(`تعذّر التحميل (${res.status})`);
   const total = Number(res.headers.get("Content-Length")) || 0;
-  const type = res.headers.get("Content-Type") || "audio/mpeg";
+  const type = res.headers.get("Content-Type") || (res.url.endsWith(".m4a") ? "audio/mp4" : "audio/mpeg");
   // الملف بيعدّي على طول للتخزين على الجهاز وإحنا بنعدّ الحجم، من غير ما يتجمّع كله في الذاكرة
   // (ملف ٤٠ ميجا في الذاكرة كان ممكن يخلّي الموبايل يقفل الصفحة)
   let got = 0;
