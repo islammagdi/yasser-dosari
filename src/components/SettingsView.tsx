@@ -28,7 +28,6 @@ import { Snackbar } from "./Snackbar";
 
 /** حجم خط المصحف: صغير / عادي / كبير (من مقاسات القارئ) */
 const SIZE_STEPS = [1, 2, 4];
-const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 
 /**
  * الإعدادات (من الترس في «مكتبتي»)، زي التصميم: مجموعات، وكل سطر أيقونة في مربع واسم وتحكّم.
@@ -37,7 +36,7 @@ const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
  */
 export function SettingsView() {
   const goBack = useGoBack();
-  const { t, lang, en, toArabicDigits } = useL();
+  const { t, lang, en, toArabicDigits, recitationsLabel } = useL();
   const pathname = usePathname();
   const sync = useSync();
   const player = usePlayer();
@@ -277,19 +276,9 @@ export function SettingsView() {
         </Group>
 
         <Group title={t("التشغيل")}>
-          <Row icon={<GaugeIcon />} label={t("السرعة")}>
-            <button
-              type="button"
-              onClick={() => player.setRate(SPEEDS[(SPEEDS.indexOf(player.rate) + 1) % SPEEDS.length] ?? 1)}
-              className="flex items-center gap-1 text-[13px] tabular-nums text-muted"
-            >
-              {toArabicDigits(player.rate)}×
-              <Chevron />
-            </button>
-          </Row>
-          <Row icon={<DownIcon />} label={t("المساحة المستخدمة")} last href="/saved">
+          <Row icon={<DownIcon />} label={t("المحفوظات")} last href="/saved">
             <span className="flex items-center gap-1 text-[13px] text-muted">
-              {off.items.length ? formatSize(off.totalSize, lang) : t("لسه فاضية")}
+              {off.items.length ? recitationsLabel(off.items.length) : t("لسه فاضية")}
               <Chevron />
             </span>
           </Row>

@@ -412,7 +412,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function ChannelSheet({ channels, live, onPick, onClose }: { channels: Ch[]; live: Live; onPick: (c: Ch) => void; onClose: () => void }) {
-  const { t, toArabicDigits } = useL();
+  const { t, toArabicDigits, en } = useL();
   const p = usePlayer();
   return (
     <Sheet title={t("غيّر القناة")} onClose={onClose}>
@@ -423,7 +423,17 @@ function ChannelSheet({ channels, live, onPick, onClose }: { channels: Ch[]; liv
           return (
             <li key={c.key} className="border-b border-line">
               <button type="button" role="radio" aria-checked={on} onClick={() => onPick(c)} className="flex h-16 w-full items-center gap-3 px-1 text-start">
-                <span className={`h-11 w-11 flex-none rounded-xl ${c.key === "all" ? MIXED : `bg-gradient-to-br ${c.tone}`}`} />
+                {/* نفس شكل كارت القناة برّه (لونها وزخرفتها واسمها)، بس صغير */}
+                {c.key === "all" ? (
+                  <span className={`grid h-12 w-12 flex-none place-items-center rounded-xl text-[#F4EEE1] ${MIXED}`}>
+                    <PlayIcon className="h-4 w-4" />
+                  </span>
+                ) : (
+                  <span className={`relative grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-xl bg-gradient-to-br text-[#F4EEE1] ${c.tone}`}>
+                    <span className="opacity-[0.14]">{PATTERN}</span>
+                    <span className="relative max-w-full truncate px-0.5 text-[13px] leading-none rtl:font-ruqaa ltr:text-[10px] ltr:font-bold">{en ? c.wordEn : c.word}</span>
+                  </span>
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className={`text-sm leading-5 ${on ? "text-gold-soft" : "font-semibold"}`}>{t(c.label)}</b>
                   <span className="truncate text-xs leading-4 text-muted">{t(c.hint)}</span>

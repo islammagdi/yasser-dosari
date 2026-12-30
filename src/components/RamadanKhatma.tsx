@@ -8,6 +8,7 @@ import type { Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
 import { buildQueue, EDITION_KEY, editionOf, MURATTAL, WirdCard } from "./WirdCard";
 import { PlayIcon } from "./icons";
+import { RAMADAN_KHATMA_TYPES, khatmaName } from "@/lib/khatmaTypes";
 
 /** شكل النجمة الثمانية (۞ علامة الحزب في المصحف) في مربع ٢٤×٢٤ */
 const STAR24 = "M12 2.2l2.9 2.9h4v4L21.8 12l-2.9 2.9v4h-4L12 21.8l-2.9-2.9h-4v-4L2.2 12l2.9-2.9v-4h4z";
@@ -22,18 +23,22 @@ const STAR200 = "M100 22l23 23h32v32l23 23-23 23v32h-32l-23 23-23-23H45v-32l-23-
  * - «خطة الختمة والتذكير» بتفتح نافذة فيها كارت الورد (التذكير، والنسخة، والحفظ…)، فالصفحة متطولش.
  */
 export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; year: number; tonight: number }) {
-  const { t, toArabicDigits } = useL();
+  const { t, toArabicDigits, dailyAmountLabel } = useL();
   const w = useWird();
   const p = usePlayer();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  // نوع الختمة اللي هيختاره قبل ما يبدأ
+  const [pick, setPick] = useState<number>(30);
 
   const isRamadan = !!w.plan?.ramadan;
+  // عدد أيام الختمة: من الخطة لو بدأ، أو اللي مختاره دلوقتي
+  const days = isRamadan ? w.plan!.days : pick;
   const notStarted = isRamadan && !!w.daysUntil && w.daysUntil > 0;
   const done = isRamadan ? w.doneCount : 0;
   const currentIdx = isRamadan && w.portion && !notStarted ? w.portion.index : -1;
-  const juzTonight = currentIdx >= 0 ? currentIdx + 1 : Math.max(1, Math.min(30, tonight || 1));
-  const pct = Math.round((done / 30) * 100);
+  const juzTonight = currentIdx >= 0 ? currentIdx + 1 : Math.max(1, Math.min(days, tonight || 1));
+  const pct = Math.round((done / days) * 100);
 
   // آخر مقطع في ورد الليلة خلص: الجزء بيتعلّم لوحده (لما كارت الورد الكامل مفتوح، هو اللي بيعمل ده)
   const portionIndex = w.portion?.index;
@@ -71,12 +76,12 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
 
   const start = async () => {
     if (w.plan && !(await ask(t("عندك خطة ورد شغالة. تبدأ ختمة رمضان بدلها؟"), { confirm: t("ابدأ ختمة رمضان") }))) return;
-    w.startRamadan();
+    w.startRamadan(pick);
   };
 
   const primary = !w.ready ? null : !isRamadan ? (
     <button type="button" onClick={start} className={btnPrimary}>
-      {t("ابدأ ختمة رمضان")}
+      {t("ابدأ {x}", { x: t(khatmaName(pick, true)) })}
     </button>
   ) : w.finished ? (
     <span className={`${btnPrimary} pointer-events-none`}>{t("ختمت القرآن، تقبّل الله منك")}</span>
@@ -85,7 +90,11 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
   ) : (
     <button type="button" onClick={listen} disabled={loading || !w.portion} className={btnPrimary}>
       <PlayIcon className="h-4 w-4" />
-      {loading ? t("جارٍ التحضير…") : t("اسمع ورد الليلة: الجزء {n}", { n: toArabicDigits(juzTonight) })}
+      {loading
+        ? t("جارٍ التحضير…")
+        : days === 30
+          ? t("اسمع ورد الليلة: الجزء {n}", { n: toArabicDigits(juzTonight) })
+          : t("اسمع ورد الليلة {n} من {d}", { n: toArabicDigits(juzTonight), d: toArabicDigits(days) })}
     </button>
   );
 
@@ -104,26 +113,69 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
         <div className="flex flex-col">
           <span className="flex items-center gap-2 self-start rounded-full bg-gold-soft/[0.14] px-3 py-1.5 caption-3 text-gold-soft">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-soft shadow-[0_0_0_3px_rgb(231_205_148/0.2)]" />
-            {t("ختمة رمضان · جزء كل ليلة")}
+            {isRamadan ? `${t(khatmaName(days, true))} · ${dailyAmountLabel(days)}` : t("ختمة رمضان")}
           </span>
 
           {/* المشهد على الموبايل: فوق الكلام */}
           <KhatmaScene pct={pct} juz={juzTonight} className="mx-auto mt-3 h-[270px] w-[300px] lg:hidden" />
 
           <h2 id="ramadan-khatma-title" className="mt-4 font-ruqaa text-4xl font-bold leading-[1.25] text-[#F4EEE1] lg:text-[56px] lg:leading-[1.2]">
-            {t("اختم القرآن بصوت الشيخ")}
+            {isRamadan ? t(khatmaName(days, true)) : t("اختم القرآن بصوت الشيخ")}
           </h2>
-          <p className="mt-1.5 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:mt-2 lg:text-[17px] lg:leading-7">
-            {t("جزء كل ليلة، وتختم مع آخر ليلة في رمضان. والموقع بيفتكر وقفت فين.")}
-          </p>
+          {isRamadan ? (
+            <p className="mt-1.5 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:mt-2 lg:text-[17px] lg:leading-7">
+              {t("{x} في الليلة، والموقع بيفتكر وقفت فين.", { x: dailyAmountLabel(days) })}
+            </p>
+          ) : (
+            <>
+              {/* الدعوة للختمة: بالآية الأول، وبعدين «نبدأ مع بعض» */}
+              <p dir="rtl" lang="ar" className="mt-2 font-quran text-xl leading-9 text-gold-soft lg:text-2xl">
+                ﴿شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ﴾
+              </p>
+              <p className="mt-1 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:text-[17px] lg:leading-7">
+                {t("شهر القرآن، وخير ما يُستقبل به ختمة لكتاب الله. نبدأ مع بعض ختمة بصوت الشيخ، واختار المدة اللي تقدر تكمّل عليها.")}
+              </p>
+              {/* أنواع الختمة */}
+              <div role="radiogroup" aria-label={t("نوع الختمة")} className="mt-4 grid max-w-[560px] grid-cols-2 gap-2 lg:grid-cols-4">
+                {RAMADAN_KHATMA_TYPES.map((k) => {
+                  const on = pick === k.days;
+                  return (
+                    <button
+                      key={k.days}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setPick(k.days)}
+                      className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-start transition-colors ${
+                        on ? "border-gold-soft bg-gold-soft/15" : "border-gold-soft/20 bg-[#0F241D]/40 hover:border-gold-soft/45"
+                      }`}
+                    >
+                      <b className={`text-[15px] leading-6 ${on ? "text-gold-soft" : "text-[#F4EEE1]"}`}>{t(k.name)}</b>
+                      <span className="text-xs leading-5 text-[#C9D3CC]">
+                        {t("{n} يوم", { n: toArabicDigits(k.days) })} · {dailyAmountLabel(k.days)}
+                      </span>
+                      <span className={`text-[11px] leading-5 text-[#C9D3CC]/75 ${k.from.startsWith("﴿") ? "font-quran text-[13px]" : ""}`}>
+                        {t(k.days === 30 ? "جزء كل ليلة، وتختم مع آخر ليلة" : k.from)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {/* ٣٠ جزء = ٣٠ نجمة، والعدّاد تحتها بنفس عرضها بالظبط */}
           <div className="mt-5 flex w-full max-w-[560px] flex-col lg:mt-7 lg:w-fit">
-          <ol aria-label={t("أجزاء الختمة")} className="grid grid-cols-10 gap-x-[5px] gap-y-1.5 lg:grid-cols-[repeat(15,28px)] lg:gap-x-1.5 lg:gap-y-2">
-            {Array.from({ length: 30 }, (_, i) => {
+          <ol
+            aria-label={t("أجزاء الختمة")}
+            className="grid gap-x-[5px] gap-y-1.5 lg:gap-x-1.5 lg:gap-y-2"
+            // نجمة لكل ليلة في الختمة: ١٠ في الصف (أو كلهم لو أقل)، و١٥ على الشاشة الكبيرة
+            style={{ gridTemplateColumns: `repeat(${Math.min(10, days)}, minmax(0, 28px))` }}
+          >
+            {Array.from({ length: days }, (_, i) => {
               const state = i < done ? "done" : i === currentIdx ? "now" : "left";
               return (
-                <li key={i} title={t("الجزء {n}", { n: toArabicDigits(i + 1) })}>
+                <li key={i} title={days === 30 ? t("الجزء {n}", { n: toArabicDigits(i + 1) }) : t("الليلة {n}", { n: toArabicDigits(i + 1) })}>
                   <svg viewBox="0 0 24 24" aria-hidden className={`block h-auto w-full ${state === "left" ? "text-fg/20" : "text-gold-soft"} ${state === "now" ? "drop-shadow-[0_0_6px_rgb(231_205_148/0.6)]" : ""}`}>
                     <path d={STAR24} fill="currentColor" fillOpacity={state === "done" ? 1 : state === "now" ? 0.18 : 0} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
                   </svg>
@@ -134,9 +186,12 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
           </ol>
           <div className="mt-2 flex justify-between caption-4 text-muted lg:mt-2.5">
             <span>
-              <b className="font-semibold text-gold-soft">{t("{n} جزء", { n: toArabicDigits(done) })}</b> {t("خلّصتها")}
+              <b className="font-semibold text-gold-soft">
+                {days === 30 ? t("{n} جزء", { n: toArabicDigits(done) }) : t("{n} ليلة", { n: toArabicDigits(done) })}
+              </b>{" "}
+              {t("خلّصتها")}
             </span>
-            <span>{t("فاضل {n} جزء", { n: toArabicDigits(30 - done) })}</span>
+            <span>{days === 30 ? t("فاضل {n} جزء", { n: toArabicDigits(30 - done) }) : t("فاضل {n} ليلة", { n: toArabicDigits(days - done) })}</span>
           </div>
           </div>
 

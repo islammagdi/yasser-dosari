@@ -10,7 +10,7 @@ import { useFavorites } from "@/lib/useFavorites";
 import { usePlaylists } from "@/lib/usePlaylists";
 import { useOffline } from "@/lib/offline";
 import { useWird } from "@/lib/useWird";
-import { WIRD_JUZ_DURATIONS } from "@/lib/wirdJuz";
+import { KHATMA_TYPES, khatmaName } from "@/lib/khatmaTypes";
 import { usePlayer } from "./PlayerProvider";
 import { TextCover } from "./TextCover";
 import { CATEGORY_TONES } from "./libraryTones";
@@ -516,11 +516,9 @@ export function KhatmaProgress({ days, done, index, className = "pt-2.5" }: { da
 
 /** زائر جديد: «اختم القرآن على مهلك» واختيار المدة */
 export function KhatmaInvite({ title, className = "mx-4" }: { title?: string; className?: string } = {}) {
-  const { t, dailyAmountLabel } = useL();
+  const { t, dailyAmountLabel, toArabicDigits } = useL();
   const w = useWird();
-  const options = WIRD_JUZ_DURATIONS.filter((d) => d !== 10);
   const [pick, setPick] = useState<number>(30);
-  const label = (d: number) => (d === 7 ? t("أسبوع") : d === 15 ? t("١٥ يوم") : d === 30 ? t("شهر") : d === 60 ? t("شهرين") : String(d));
   return (
     <section aria-labelledby="khatma-invite" className={`${className} flex flex-col gap-3.5 rounded-3xl border border-line bg-surface bg-[linear-gradient(200deg,rgba(205,170,98,.16),transparent_60%)] p-4`}>
       <div className="flex items-center gap-3">
@@ -528,38 +526,43 @@ export function KhatmaInvite({ title, className = "mx-4" }: { title?: string; cl
           <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">
             <path d={STAR} fill="currentColor" fillOpacity=".12" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
           </svg>
-          <b className="relative text-base text-gold-soft">٣٠</b>
+          <b className="relative text-base text-gold-soft">{toArabicDigits(pick)}</b>
         </span>
         <h2 id="khatma-invite" className="text-lg font-bold leading-[26px]">
           {title ?? t("اختم القرآن على مهلك")}
         </h2>
       </div>
       <span aria-hidden className="flex items-center gap-[3px]">
-        {Array.from({ length: 30 }, (_, i) => (
+        {Array.from({ length: Math.min(30, pick) }, (_, i) => (
           <span key={i} className="h-1.5 flex-1 rounded-sm bg-line" />
         ))}
       </span>
-      <div className="flex gap-1.5" role="radiogroup" aria-label={t("مدة الختمة")}>
-        {options.map((d) => {
-          const on = d === pick;
+      {/* أنواع الختمة بأساميها (نفس رمضان، من غير آية رمضان): الاسم، والمدة والمقدار، وسطر المعنى */}
+      <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={t("نوع الختمة")}>
+        {KHATMA_TYPES.map((k) => {
+          const on = k.days === pick;
           return (
             <button
-              key={d}
+              key={k.days}
               type="button"
               role="radio"
               aria-checked={on}
-              onClick={() => setPick(d)}
-              className={`flex h-[52px] flex-1 flex-col items-center justify-center gap-px rounded-[14px] border ${on ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line bg-raised"}`}
+              onClick={() => setPick(k.days)}
+              className={`flex flex-col items-start gap-px rounded-[14px] border px-3 py-2 text-start ${k.days === 60 ? "col-span-2" : ""} ${
+                on ? "border-accent bg-accent/15" : "border-line bg-raised"
+              }`}
             >
-              <b className="text-[13px] leading-[17px]">{label(d)}</b>
-              {/* قصير زي التصميم: «٤ أجزاء» بدل «حوالي ٤٫٣ جزء يوميًا» */}
-              <span className="text-[10px] leading-[13px] opacity-75">{shortAmount(dailyAmountLabel(d))}</span>
+              <b className={`text-[13px] leading-5 ${on ? "text-gold-soft" : ""}`}>{t(k.name)}</b>
+              <span className="text-[11px] leading-4 text-muted">
+                {t("{n} يوم", { n: toArabicDigits(k.days) })} · {shortAmount(dailyAmountLabel(k.days))}
+              </span>
+              <span className={`text-[10px] leading-4 text-muted/80 ${k.from.startsWith("﴿") ? "font-quran text-[12px]" : ""}`}>{t(k.from)}</span>
             </button>
           );
         })}
       </div>
       <button type="button" onClick={() => w.start(pick)} className="h-12 rounded-full bg-accent text-sm font-bold text-[#fff] dark:text-accent-ink">
-        {t("ابدأ الختمة في {x}", { x: label(pick) })}
+        {t("ابدأ {x}", { x: t(khatmaName(pick)) })}
       </button>
     </section>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "./EmptyState";
+
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useEffect, useMemo, useState } from "react";
@@ -266,9 +268,13 @@ export function RecordingList({
         )
       )}
       {queue.length === 0 ? (
-        <p className="rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center text-muted">
-{loadingYear ? t("جارٍ التحميل…") : filtered ? t("لا توجد نتائج. جرّب كلمة أخرى أو غيّر التصفية.") : t("لا توجد تسجيلات هنا بعد.")}
-        </p>
+        loadingYear ? (
+          <p className="rounded-3xl border border-dashed border-line-strong px-6 py-12 text-center text-muted">{t("جارٍ التحميل…")}</p>
+        ) : filtered ? (
+          <EmptyState icon="search" title={t("لا توجد نتائج")} body={t("جرّب كلمة أخرى أو غيّر التصفية.")} />
+        ) : (
+          <EmptyState icon="recordings" title={t("لا توجد تسجيلات هنا بعد")} />
+        )
       ) : (
         <div className="flex flex-col gap-10">
           {filtered && <p className="-mb-6 px-1 text-sm text-muted">{t("عدد النتائج:")} {toArabicDigits(queue.length)}</p>}

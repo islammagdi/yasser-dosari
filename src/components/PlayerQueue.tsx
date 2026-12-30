@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "./EmptyState";
+
 import { useL } from "@/lib/i18n/client";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -295,10 +297,7 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
               {upcoming.length > 1 && <span className="text-xs text-muted">{t("اسحب من ⠿ عشان ترتّب")}</span>}
             </div>
             {upcoming.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-line-strong p-5 text-center text-sm leading-7 text-muted">
-                
-                {t("مفيش تلاوات بعد دي. شغّل من قسم أو قايمة تشغيل، والباقي هيظهر هنا بالترتيب.")}
-              </p>
+              <EmptyState compact icon="list" title={t("مفيش تلاوات بعد دي")} body={t("شغّل من قسم أو قايمة تشغيل، والباقي هيظهر هنا بالترتيب.")} />
             ) : (
               <ol className={`flex flex-col ${drag ? "select-none" : ""}`}>{upcoming.map(row)}</ol>
             )}

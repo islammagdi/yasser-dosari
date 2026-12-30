@@ -199,10 +199,10 @@ export function useWird() {
   }, []);
 
   const start = useCallback((days: number) => write({ days, start: localToday(), done: [] }), []);
-  /** ختمة رمضان: جزء كل ليلة، والخطة بتبدأ أول رمضان (ولو احنا فيه، من أوله) */
-  const startRamadan = useCallback(() => {
+  /** ختمة رمضان: بتبدأ أول رمضان (ولو احنا فيه، من أوله). المدة: ٣٠ (جزء كل ليلة) أو ١٥ أو ١٠ أو ٧ */
+  const startRamadan = useCallback((days: number = 30) => {
     const r = nextRamadan(new Date());
-    if (r) write({ days: 30, start: r.start, done: [], ramadan: r.year });
+    if (r) write({ days, start: r.start, done: [], ramadan: r.year });
   }, []);
   const stop = useCallback(() => write(null), []);
   const restart = start;

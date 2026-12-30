@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "./EmptyState";
+
 import { PlaylistsSyncStrip } from "./HomePromo";
 import { useL } from "@/lib/i18n/client";
 import Link, { useRouter } from "@/lib/i18n/nav";
@@ -100,7 +102,7 @@ export function PlaylistsView() {
         </ul>
       )}
       {pl.ready && pl.lists.length === 0 && (
-        <p className="leading-8 text-muted">{t("لا توجد قوائم بعد. أنشئ قائمة من هنا، أو افتح أي تلاوة واضغط زر «إضافة إلى قائمة».")}</p>
+        <EmptyState icon="list" title={t("لسه معندكش قوايم")} body={t("أنشئ قائمة من هنا، أو افتح أي تلاوة واضغط زر «إضافة إلى قائمة».")} />
       )}
     </div>
   );

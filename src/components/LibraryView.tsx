@@ -5,6 +5,7 @@ import { useL } from "@/lib/i18n/client";
 import type { Recording } from "@/types";
 import { CATEGORY_TONES } from "./libraryTones";
 import Link from "@/lib/i18n/nav";
+import { PlaylistCover } from "./PlaylistCover";
 import { useFavorites } from "@/lib/useFavorites";
 import { usePlaylists } from "@/lib/usePlaylists";
 import { useKhatma } from "@/lib/useKhatma";
@@ -236,7 +237,8 @@ export function LibraryView() {
               return (
                 <li key={l.id}>
                   <Link href={`/playlists/${l.id}`} className="flex items-center gap-3 py-2 transition-colors hover:text-gold-soft">
-                    <Mosaic items={l.items} />
+                    {/* نفس كوفر القايمة اللي جوه صفحتها (لونها وزخرفتها واسمها)، بس صغير */}
+                    <PlaylistCover id={l.id} name={l.name} className="h-14 w-14 flex-none rounded-xl !p-1.5" nameClassName="!line-clamp-2 text-[11px]" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-semibold leading-[21px]">{l.name}</span>
                       <span className="text-xs leading-4 text-muted">{[count(l.items.length), secs ? formatDuration(secs) : ""].filter(Boolean).join(" · ")}</span>

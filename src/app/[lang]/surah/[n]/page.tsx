@@ -14,8 +14,9 @@ export function generateStaticParams() {
   return Array.from({ length: 114 }, (_, i) => ({ n: String(i + 1) }));
 }
 
-// أي رقم غير ١–١١٤ بيرجع 404 جاهزة من غير ما function تشتغل
-export const dynamicParams = false;
+// لو صفحة سورة مش في الكاش (مثلًا بعد مسح الكاش من اللوحة) بتتبني وقتها بدل ما ترجع «غير موجودة».
+// أي رقم غير ١–١١٤ بيرجع 404 من parse تحت.
+export const dynamicParams = true;
 
 interface Props {
   params: Promise<{ n: string } & LangParams>;

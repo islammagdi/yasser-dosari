@@ -23,7 +23,6 @@ import { HEAT_BUCKETS, useHeat } from "@/lib/heat";
 /** مدة الطلوع والنزول (لازم تساوي duration-[420ms] في الكلاسات) */
 const SHEET_MS = 420;
 /** السرعات اللي زرار السرعة بيلف عليها */
-const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const { t, formatDuration, toArabicDigits, recTitle, recSubtitle } = useL();
@@ -293,15 +292,10 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* السرعة، رجوع ١٥، تشغيل، تقديم ١٥، التالي */}
+        {/* السابق، رجوع ١٥، تشغيل، تقديم ١٥، التالي. مفيش زرار سرعة: القرآن بيتسمع بسرعته */}
         <div className="mt-3.5 flex shrink-0 items-center justify-between">
-          <button
-            type="button"
-            onClick={() => p.setRate(RATES[(RATES.indexOf(p.rate) + 1) % RATES.length] ?? 1)}
-            aria-label={t("سرعة التشغيل")}
-            className={`${cb} h-12 w-12 text-[13px] font-bold tabular-nums ${p.rate !== 1 ? "!text-[#E7CD94]" : ""}`}
-          >
-            {toArabicDigits(p.rate)}×
+          <button type="button" onClick={p.prev} aria-label={t("السابق")} className={`${cb} h-12 w-12`}>
+            <NextIcon className="h-6 w-6 ltr:-scale-x-100" />
           </button>
           <button type="button" onClick={() => p.skip(-15)} disabled={!max} aria-label={t("ارجع ١٥ ثانية")} className={`${cb} relative h-[52px] w-[52px]`}>
             <SkipIcon dir={-1} />

@@ -255,7 +255,7 @@ export default async function RecordingPage(props: Props) {
           </Link>
         )}
         {(prev || next) && (
-          <nav aria-label={l.t("التنقل بين التلاوات")} className="grid grid-cols-2 gap-2 md:hidden">
+          <nav aria-label={l.t("التنقل بين التلاوات")} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 md:hidden">
             <NeighborPill r={prev} dir="prev" l={l} />
             <NeighborPill r={next} dir="next" l={l} />
           </nav>
@@ -363,12 +363,13 @@ function NeighborPill({ r, dir, l }: { r?: Recording; dir: "prev" | "next"; l: L
   return (
     <Link
       href={`/${r.category}/${r.id}`}
-      className={`flex h-14 items-center gap-2 rounded-2xl border border-line bg-surface px-3 ${dir === "next" ? "justify-end text-end" : ""}`}
+      className={`flex h-14 min-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-line bg-surface px-3 ${dir === "next" ? "justify-end text-end" : ""}`}
     >
       {dir === "prev" && <Chev dir="prev" />}
-      <span className={`flex min-w-0 flex-col ${dir === "next" ? "items-end" : ""}`}>
+      {/* min-w-0 + max-w-full: الاسم الطويل بيتقص بـ «…» جوه كبسولته، ومبيركبش على اللي جنبها */}
+      <span className={`flex min-w-0 max-w-full flex-1 flex-col ${dir === "next" ? "items-end" : ""}`}>
         <span className="text-[10px] leading-[13px] text-muted">{dir === "prev" ? l.t("قبلها") : l.t("بعدها")}</span>
-        <span className="truncate text-sm font-semibold leading-[19px]">{shortName(r, l)}</span>
+        <span className="block max-w-full truncate text-sm font-semibold leading-[19px]">{shortName(r, l)}</span>
       </span>
       {dir === "next" && <Chev dir="next" />}
     </Link>

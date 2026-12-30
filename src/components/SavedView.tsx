@@ -40,10 +40,7 @@ export function SavedView() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("المحفوظات")}</h1>
-        <p className="max-w-2xl text-lg leading-8 text-muted">
-          
-          {t("التلاوات اللي حفظتها على جهازك، وبتشتغل من غير نت. علشان تحفظ تلاوة، افتحها ودوس «حفظ».")}
-        </p>
+        {items.length > 0 && <p className="text-lg leading-8 text-muted">{t("بتشتغل من غير نت.")}</p>}
         {!online && <p className="text-gold-soft">{t("مفيش إنترنت دلوقتي، والمحفوظ على جهازك بس هو اللي هيشتغل.")}</p>}
       </div>
 
@@ -55,11 +52,7 @@ export function SavedView() {
       )}
 
       {items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
-          <span>
-            {recitationsLabel(items.length)} · {formatSize(off.totalSize, lang)}
-            {quota && ` · ${t("المساحة المتاحة للموقع: {x}", { x: formatSize(Math.max(0, quota.quota - quota.usage), lang) })}`}
-          </span>
+        <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => player.playQueue(queue, 0)} className="min-h-11 rounded-full bg-accent px-5 font-semibold text-accent-ink hover:bg-accent-hover">
             
             {t("تشغيل الكل")}
@@ -71,7 +64,7 @@ export function SavedView() {
         <EmptyState
           icon="download"
           title={t("لسه مفيش تلاوات محفوظة")}
-          body={t("دوس «من غير نت» في أي تلاوة، وتقدر تسمعها بعد كده في أي مكان حتى من غير إنترنت.")}
+          body={t("افتح أي تلاوة ودوس «حفظ»، وتقدر تسمعها بعد كده في أي مكان حتى من غير إنترنت.")}
           action={{ href: "/", label: t("تصفّح التلاوات") }}
         />
       ) : (
@@ -84,7 +77,7 @@ export function SavedView() {
                 <Link href={`/${rec.category}/${rec.id}`} className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{recTitle(rec)}</span>
                   <span className="truncate text-sm text-muted">
-                    {[recSubtitle(rec), rec.durationSec ? formatDuration(rec.durationSec) : "", formatSize(size, lang)].filter(Boolean).join(" · ")}
+                    {[recSubtitle(rec), rec.durationSec ? formatDuration(rec.durationSec) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </Link>
                 <button

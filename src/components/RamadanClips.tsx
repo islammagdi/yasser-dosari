@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "./EmptyState";
+
 import { useMemo, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -79,7 +81,7 @@ export function RamadanClips({ clips }: { clips: RamadanClip[] }) {
       </header>
 
       {clips.length === 0 ? (
-        <p className="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-muted">{t("مقاطع رمضان هتنزل هنا بعد أول ليلة.")}</p>
+        <EmptyState icon="recordings" title={t("مقاطع رمضان هتنزل هنا بعد أول ليلة")} />
       ) : (
         <>
           <div role="tablist" aria-label={t("تصفية المقاطع")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">

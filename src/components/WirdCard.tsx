@@ -178,7 +178,7 @@ export function WirdCard({ items, dismissible = false, bare = false }: { items: 
               : t("جزء كل ليلة، والخطة بتبدأ لوحدها من أول رمضان.")}
           </span>
         </div>
-        <button type="button" onClick={w.startRamadan} className="min-h-11 shrink-0 rounded-full bg-[#CDAA62] px-5 font-semibold text-[#1A1408] hover:bg-[#E7CD94]">
+        <button type="button" onClick={() => w.startRamadan()} className="min-h-11 shrink-0 rounded-full bg-[#CDAA62] px-5 font-semibold text-[#1A1408] hover:bg-[#E7CD94]">
           
           {t("اشترك في ختمة رمضان")}
         </button>

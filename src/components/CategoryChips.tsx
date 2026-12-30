@@ -39,9 +39,15 @@ function Chips({ active, type }: { active: string; type: string | null }) {
   const current = active === "lectures" ? (type === "lesson" ? "lesson" : "khutbah") : active;
   const ref = useRef<HTMLAnchorElement>(null);
   // الكبسولة المختارة تبان حتى لو في آخر الشريط.
-  // بين أقواس: كروم الجديد بيرجّع Promise من scrollIntoView، وReact بيعتبر أي حاجة راجعة من الـ effect دالة تنضيف
+  // بنحرّك الشريط نفسه بس (مش scrollIntoView): scrollIntoView كان بيحرّك الصفحة كلها بالعرض كمان،
+  // فالصفحة تفضل مزقوقة لجنب والتابات اللي تحت بعيدة لحد ما تعمل ريفريش
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest", inline: "center" });
+    const el = ref.current;
+    const bar = el?.closest("ul");
+    if (!el || !bar) return;
+    const r = el.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    bar.scrollBy({ left: r.left + r.width / 2 - (b.left + b.width / 2), behavior: "auto" });
   }, [current]);
 
   return (

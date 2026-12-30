@@ -12,7 +12,7 @@ const DEFAULT_DESC = "مقاطع قصيرة من تلاوات الشيخ ياس�
  * بدل صورة الموقع العادية.
  */
 export async function generateMetadata(
-  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string; fav?: string }> }
 ): Promise<Metadata> {
   const searchParams = await props.searchParams;
   const params = await props.params;
@@ -45,7 +45,7 @@ export async function generateMetadata(
 export const dynamic = "force-dynamic";
 
 export default async function ClipsPage(
-  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string }> }
+  props: { params: Promise<LangParams>; searchParams: Promise<{ c?: string; tag?: string; ramadan?: string; fav?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
@@ -99,5 +99,5 @@ export default async function ClipsPage(
   // التصنيفات اللي فوق: «الكل» + أكتر ٣ مستخدمين (ولو المفتوح دلوقتي مش منهم بيتضاف)
   const top = clipTags(visible).slice(0, 3);
   const tags = tag && !top.includes(tag) ? [...top, tag] : top;
-  return <ClipsFeed key={Date.now()} clips={feed} startId={searchParams.c} tag={tag} tags={tags} />;
+  return <ClipsFeed key={Date.now()} clips={feed} startId={searchParams.c} tag={tag} tags={tags} favOnly={searchParams.fav === "1"} />;
 }

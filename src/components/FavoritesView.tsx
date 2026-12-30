@@ -42,7 +42,7 @@ export function FavoritesView({ all, clips = [] }: { all: Recording[]; clips?: C
       <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
         {savedClips.map((c) => (
           <li key={c.id} className="w-28 shrink-0">
-            <Link href={`/clips?c=${c.id}`} className="flex flex-col gap-1.5">
+            <Link href={`/clips?c=${c.id}&fav=1`} className="flex flex-col gap-1.5">
               <span className="aspect-[9/16] overflow-hidden rounded-2xl bg-fg/5">
                 {c.poster && (
                   // eslint-disable-next-line @next/next/no-img-element

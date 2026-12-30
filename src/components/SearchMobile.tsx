@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "./EmptyState";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useL } from "@/lib/i18n/client";
@@ -337,10 +339,7 @@ export function SearchMobile({ surahs, clips, browse }: { surahs: SearchSurah[];
           )}
 
           {nothing && (
-            <div className="flex flex-col items-center gap-1.5 px-6 py-12 text-center">
-              <b className="text-[15px]">{t("مفيش نتايج لـ«{x}»", { x: recs!.q })}</b>
-              <span className="text-[13px] text-muted">{t("جرّب كلمة تانية، أو اسم سورة، أو تاريخ زي «٢٧ رمضان»")}</span>
-            </div>
+            <EmptyState compact icon="search" title={t("مفيش نتايج لـ«{x}»", { x: recs!.q })} body={t("جرّب كلمة تانية، أو اسم سورة، أو تاريخ زي «٢٧ رمضان»")} />
           )}
         </div>
       )}

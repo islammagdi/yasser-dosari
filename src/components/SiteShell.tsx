@@ -1,6 +1,7 @@
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { WelcomeSheet } from "@/components/WelcomeSheet";
 import { SplashMarkup, SplashScreen, splashInitScript } from "@/components/SplashScreen";
+import { KeepHtmlState } from "@/components/KeepHtmlState";
 import { ListenEndPrompt } from "@/components/ListenEndPrompt";
 import { NotificationsBanner } from "@/components/NotificationsBanner";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -46,6 +47,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
       <body>
         <SplashMarkup role={t("إمام وخطيب المسجد الحرام")} caption={t("وكل استماع هنا أثرٌ طيب نرجو أن يبقى.")} />
         <SplashScreen />
+        <KeepHtmlState scripts={[themeInitScript, seasonInitScript(seasonMode)]} />
         <LangProvider lang={lang}>
           <div aria-hidden className="ambient" />
           <RegisterSW />

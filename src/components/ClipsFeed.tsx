@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "@/lib/i18n/nav";
 import { useFavorites } from "@/lib/useFavorites";
 import { usePlayer } from "./PlayerProvider";
 import { HeartIcon } from "./icons";
@@ -122,8 +123,30 @@ function fmtTime(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: FeedClip[]; startId?: string; tag?: string; tags?: string[] }) {
+export function ClipsFeed({
+  clips: all,
+  startId,
+  tag,
+  tags = [],
+  favOnly = false,
+}: {
+  clips: FeedClip[];
+  startId?: string;
+  tag?: string;
+  tags?: string[];
+  /** جاي من المفضلة (?fav=1): السحب بيعدّي على المقاطع المحفوظة بس، وفوق زرار يرجّعك للمفضلة */
+  favOnly?: boolean;
+}) {
   const { t } = useL();
+  const favs = useFavorites();
+  const router = useRouter();
+  const source = useMemo(() => {
+    if (!favOnly) return all;
+    if (!favs.ready) return null;
+    const saved = new Set(favs.ids);
+    const list = all.filter((c) => saved.has(c.id));
+    return list.length ? list : all;
+  }, [all, favOnly, favs.ready, favs.ids]);
   /**
    * الترتيب العشوائي بيتعمل هنا في المتصفح، مع كل فتحة للتاب.
    * لو اتعمل في السيرفر بس، الـ Next بيحتفظ بالصفحة في الذاكرة شوية (Router Cache)،
@@ -132,9 +155,12 @@ export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: F
    */
   const [clips, setClips] = useState<FeedClip[] | null>(null);
   useEffect(() => {
+    if (!source) return;
     const first = source.find((c) => c.id === startId);
-    const seen = new Set(readSeen());
     const rest = source.filter((c) => c !== first);
+    // من المفضلة: بنفس ترتيب المفضلة، من غير خلط
+    if (favOnly) return setClips([...(first ? [first] : []), ...rest]);
+    const seen = new Set(readSeen());
     // اللي ما اتشافش الأول (عشوائي)، وبعده اللي اتشاف (عشوائي برضه)
     setClips([...(first ? [first] : []), ...shuffle(rest.filter((c) => !seen.has(c.id))), ...shuffle(rest.filter((c) => seen.has(c.id)))]);
     // startId مقصود إنه ميعيدش الخلط: الرابط بيتحدّث وإنت بتقلّب
@@ -238,7 +264,7 @@ export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: F
     if (player.isPlaying) player.toggle();
   }, [player]);
 
-  if (!source.length) {
+  if (source && !source.length) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
         <p className="font-display text-3xl font-bold">{t("مقتطفات")}</p>
@@ -255,6 +281,18 @@ export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: F
     <div className="fixed inset-0 z-[45] bg-[#0E1F19] font-sans text-[#F6F1E6]">
       {/* شريط فوق (زي التصميم): التصنيفات على اليمين («الكل» + الأكتر استخدامًا)، وكتم الصوت على الشمال */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-[#0A1612]/60 to-transparent px-4 pb-8 pt-[calc(0.875rem+env(safe-area-inset-top))]">
+        {favOnly ? (
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/favorites"))}
+            className="clip-glass pointer-events-auto flex h-[40px] items-center gap-1.5 rounded-full pe-4 ps-3 text-[13px] font-bold"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+            {t("المفضلة")}
+          </button>
+        ) : (
         <nav aria-label={t("تصنيفات المقتطفات")} className="clip-glass pointer-events-auto flex min-w-0 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[null, ...tags].map((x) => {
             const on = (x ?? undefined) === tag;
@@ -270,6 +308,7 @@ export function ClipsFeed({ clips: source, startId, tag, tags = [] }: { clips: F
             );
           })}
         </nav>
+        )}
         <button
           type="button"
           onClick={() => setMuted((m) => !m)}

@@ -202,9 +202,10 @@ export function PlaylistDetail({
         {t("رجوع")}
       </button>
 
-      <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
+      {/* minmax(0,1fr): العمود ميكبرش عن عرض الشاشة لو جواه خانة أو أزرار عريضة (كانت بتطلع برّه من الشمال) */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
         {/* ---------- الجنب: الكوفر والاسم والأزرار ---------- */}
-        <aside className="flex flex-col gap-5 sm:flex-row sm:items-end lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:self-start">
+        <aside className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-end lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:self-start">
           <PlaylistCover id={list.id} name={list.name} favorites={isFav} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
 
           <div className="flex min-w-0 flex-col gap-4">
@@ -215,11 +216,11 @@ export function PlaylistDetail({
                   pl.rename(list.id, name);
                   setEditing(false);
                 }}
-                className="flex gap-2"
+                className="flex min-w-0 gap-2"
               >
-                <input value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-label={t("اسم القائمة")} className="min-h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-ink px-3 text-text" />
-                <button type="submit" className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{t("حفظ")}</button>
-                <button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-xl px-3 text-sm text-muted hover:text-text">{t("إلغاء")}</button>
+                <input value={name} onChange={(e) => setName(e.target.value)} autoFocus size={1} aria-label={t("اسم القائمة")} className="min-h-11 w-0 min-w-0 flex-1 rounded-xl border border-line-strong bg-ink px-3 text-text" />
+                <button type="submit" className="min-h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{t("حفظ")}</button>
+                <button type="button" onClick={() => setEditing(false)} className="min-h-11 shrink-0 rounded-xl px-3 text-sm text-muted hover:text-text">{t("إلغاء")}</button>
               </form>
             ) : (
               <div className="flex items-start gap-2">
