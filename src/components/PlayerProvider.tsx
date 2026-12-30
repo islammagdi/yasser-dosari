@@ -6,6 +6,7 @@ import type { Recording } from "@/types";
 
 import { markSurahListened } from "@/lib/useKhatma";
 import { getProgressTime, saveProgress } from "@/lib/useProgress";
+import { addListened } from "@/lib/useHistory";
 import { playbackUrl } from "@/lib/offline";
 import { mediaFailed, mediaUrl, onPrimary, toFallback } from "@/lib/media";
 import { usePlayerSync } from "@/lib/playerSync";
@@ -304,6 +305,27 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       /* تخزين تالف أو غير متاح — نبدأ من الصفر */
     }
   }, []);
+
+  // «السجل»: التلاوة بتتسجل لما تتسمع فعلًا (عدّاد ثواني التشغيل الحقيقي، مش مكان المؤشر)،
+  // ٣٠ ثانية، أو نصها لو أقصر من دقيقة. مرة واحدة لكل تشغيل للتلاوة.
+  const heardRef = useRef<{ id: string | null; sec: number; done: boolean }>({ id: null, sec: 0, done: false });
+  useEffect(() => {
+    if (!current || !isPlaying || isLoading) return;
+    const id = setInterval(() => {
+      const h = heardRef.current;
+      if (h.id !== current.id) heardRef.current = { id: current.id, sec: 0, done: false };
+      const now = heardRef.current;
+      if (now.done) return;
+      now.sec += 1;
+      const len = current.clip?.end ? current.clip.end - current.clip.start : current.durationSec || duration || 0;
+      const need = len > 0 && len < 60 ? Math.max(3, len / 2) : 30;
+      if (now.sec >= need) {
+        now.done = true;
+        addListened(current);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [current, isPlaying, isLoading, duration]);
 
   // حفظ التقدّم: كل ٥ ثواني وهو شغّال، وعلطول لما الصفحة تستخبى أو تتقفل.
   // (قبل كده الحفظ كان بيستنى الوقت يثبت، فوهو شغّال مكانش بيتحفظ خالص، ولو المتصفح قفل الصفحة الوقت كان بيضيع)

@@ -4,7 +4,7 @@ import Link from "@/lib/i18n/nav";
  * الحالة الفاضية بشكل واحد في كل الشاشات: أيقونة في دايرة، وعنوان، وسطر بيقول تعمل إيه، وزرار لو فيه خطوة واضحة.
  * الألوان كلها من ألوان الموقع (gold / muted / accent)، فبتظبط لوحدها في الفاتح والغامق.
  */
-export type EmptyIcon = "offline" | "download" | "list" | "heart" | "search" | "recordings";
+export type EmptyIcon = "offline" | "download" | "list" | "heart" | "search" | "recordings" | "history" | "clips";
 
 export function EmptyState({
   icon,
@@ -73,6 +73,19 @@ export function Icon({ name, className }: { name: EmptyIcon; className?: string 
         <>
           <circle cx="11" cy="11" r="6.5" />
           <path d="M20 20l-4.2-4.2" />
+        </>
+      )}
+      {name === "history" && (
+        <>
+          <path d="M3 12a9 9 0 1 0 3-6.7" />
+          <path d="M3 4v4h4" />
+          <path d="M12 8v4l3 2" />
+        </>
+      )}
+      {name === "clips" && (
+        <>
+          <rect x="6" y="2.5" width="12" height="19" rx="3" />
+          <path d="M10.5 9.5v5l4-2.5z" />
         </>
       )}
       {name === "recordings" && (

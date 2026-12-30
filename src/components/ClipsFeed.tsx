@@ -7,6 +7,7 @@ import Link from "@/lib/i18n/nav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/lib/i18n/nav";
 import { useFavorites } from "@/lib/useFavorites";
+import { addSeenClip, seenClipIds, useHistory } from "@/lib/useHistory";
 import { usePlayer } from "./PlayerProvider";
 import { HeartIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
@@ -87,26 +88,9 @@ function shuffle<T>(list: T[]): T[] {
   return a;
 }
 
-/** المقاطع اللي الزائر شافها على الجهاز ده: اللي ما اتشافش بيظهر الأول */
-const SEEN_KEY = "yd-clips-seen-v1";
-const SEEN_MAX = 3000;
-function readSeen(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-function markSeen(id: string) {
-  const list = readSeen().filter((x) => x !== id);
-  list.push(id);
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-SEEN_MAX)));
-  } catch {
-    /* تجاهل */
-  }
-}
+/** المقاطع اللي الزائر شافها على الجهاز ده (السجل): اللي ما اتشافش بيظهر الأول */
+const readSeen = seenClipIds;
+const markSeen = addSeenClip;
 
 /**
  * طريقة التشغيل لما المقطع يخلص (زرار واحد بيلف بين التلاتة، فمفيش تعارض):
@@ -128,25 +112,38 @@ export function ClipsFeed({
   startId,
   tag,
   tags = [],
-  favOnly = false,
+  only,
 }: {
   clips: FeedClip[];
   startId?: string;
   tag?: string;
   tags?: string[];
-  /** جاي من المفضلة (?fav=1): السحب بيعدّي على المقاطع المحفوظة بس، وفوق زرار يرجّعك للمفضلة */
-  favOnly?: boolean;
+  /**
+   * جاي من المفضلة (?fav=1) أو من السجل (?from=history): السحب بيعدّي على المقاطع دي بس
+   * بنفس ترتيبها، وفوق زرار يرجّعك للصفحة اللي جيت منها
+   */
+  only?: "fav" | "history";
 }) {
   const { t } = useL();
   const favs = useFavorites();
+  const hist = useHistory();
   const router = useRouter();
   const source = useMemo(() => {
-    if (!favOnly) return all;
-    if (!favs.ready) return null;
-    const saved = new Set(favs.ids);
-    const list = all.filter((c) => saved.has(c.id));
+    if (!only) return all;
+    if (only === "fav") {
+      if (!favs.ready) return null;
+      const saved = new Set(favs.ids);
+      const list = all.filter((c) => saved.has(c.id));
+      return list.length ? list : all;
+    }
+    if (!hist.ready) return null;
+    // السجل: الأحدث مشاهدة الأول
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const list = hist.clips.flatMap((h) => byId.get(h.id) ?? []);
     return list.length ? list : all;
-  }, [all, favOnly, favs.ready, favs.ids]);
+    // السجل بيتغيّر وإنت بتتفرج (كل مقطع بيتسجّل)، فبناخده مرة واحدة أول ما يجهز
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, only, favs.ready, favs.ids, hist.ready]);
   /**
    * الترتيب العشوائي بيتعمل هنا في المتصفح، مع كل فتحة للتاب.
    * لو اتعمل في السيرفر بس، الـ Next بيحتفظ بالصفحة في الذاكرة شوية (Router Cache)،
@@ -158,8 +155,8 @@ export function ClipsFeed({
     if (!source) return;
     const first = source.find((c) => c.id === startId);
     const rest = source.filter((c) => c !== first);
-    // من المفضلة: بنفس ترتيب المفضلة، من غير خلط
-    if (favOnly) return setClips([...(first ? [first] : []), ...rest]);
+    // من المفضلة أو السجل: بنفس ترتيبهم، من غير خلط
+    if (only) return setClips([...(first ? [first] : []), ...rest]);
     const seen = new Set(readSeen());
     // اللي ما اتشافش الأول (عشوائي)، وبعده اللي اتشاف (عشوائي برضه)
     setClips([...(first ? [first] : []), ...shuffle(rest.filter((c) => !seen.has(c.id))), ...shuffle(rest.filter((c) => seen.has(c.id)))]);
@@ -281,16 +278,16 @@ export function ClipsFeed({
     <div className="fixed inset-0 z-[45] bg-[#0E1F19] font-sans text-[#F6F1E6]">
       {/* شريط فوق (زي التصميم): التصنيفات على اليمين («الكل» + الأكتر استخدامًا)، وكتم الصوت على الشمال */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-[#0A1612]/60 to-transparent px-4 pb-8 pt-[calc(0.875rem+env(safe-area-inset-top))]">
-        {favOnly ? (
+        {only ? (
           <button
             type="button"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push("/favorites"))}
+            onClick={() => (window.history.length > 1 ? router.back() : router.push(only === "fav" ? "/favorites" : "/history"))}
             className="clip-glass pointer-events-auto flex h-[40px] items-center gap-1.5 rounded-full pe-4 ps-3 text-[13px] font-bold"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
-            {t("المفضلة")}
+            {t(only === "fav" ? "المفضلة" : "السجل")}
           </button>
         ) : (
         <nav aria-label={t("تصنيفات المقتطفات")} className="clip-glass pointer-events-auto flex min-w-0 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

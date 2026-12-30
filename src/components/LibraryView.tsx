@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import type { Recording } from "@/types";
 import { CATEGORY_TONES } from "./libraryTones";
@@ -9,36 +8,31 @@ import { PlaylistCover } from "./PlaylistCover";
 import { useFavorites } from "@/lib/useFavorites";
 import { usePlaylists } from "@/lib/usePlaylists";
 import { useKhatma } from "@/lib/useKhatma";
-import { useInProgress } from "@/lib/useProgress";
+import { useHistory } from "@/lib/useHistory";
 import { formatSize, useOffline } from "@/lib/offline";
 import { FEEDBACK_URL, feedbackHref } from "@/lib/site";
 import { FollowFooter } from "./FollowFooter";
 import { useSync } from "./SyncProvider";
 import { usePlayer } from "./PlayerProvider";
-import { RecordingCover } from "./RecordingCover";
-import { useLongPress, useRecordingMenu } from "./RecordingMenu";
-import { DevicesIcon, HeartIcon, PlayIcon } from "./icons";
+import { HeartIcon } from "./icons";
 
 /**
  * «مكتبتي» (تاب في شريط الموبايل): حاجات الزائر نفسه.
  * 1. ربط الأجهزة: كارت كبير (ميزة مهمة)، بنسختين: مش مربوط / مربوط.
  * 2. المفضلة، والمحفوظ بدون نت، وختمتي.
- * 3. سمعتها مؤخرًا: اللي بدأها ومخلصهاش، بيكمّل من مكانه.
+ * 3. السجل: كل اللي سمعه وشافه (صفحة لوحدها بتابين: التلاوات والمقتطفات).
  * 4. قوايمك بأغلفتها.
  * 5. باقي الصفحات اللي كانت في «المزيد».
  */
 export function LibraryView() {
-  const { t, lang, en, recitationsLabel, toArabicDigits, recTitle, formatDuration } = useL();
+  const { t, lang, en, recitationsLabel, toArabicDigits, formatDuration } = useL();
   const fav = useFavorites();
   const pl = usePlaylists();
   const off = useOffline();
   const khatma = useKhatma();
   const sync = useSync();
   const player = usePlayer();
-  const recent = useInProgress(10).filter((e) => e.d > 0 && e.t < e.d - 5);
-  const menu = useRecordingMenu();
-  const [showRecent, setShowRecent] = useState(false);
-  const longPress = useLongPress();
+  const hist = useHistory();
   const radioOnAir = Boolean(player.radio && player.isPlaying);
 
   // صفر بالأرقام العربي شكله نقطة (٠)، فالفاضي بيتكتب كلام
@@ -46,7 +40,8 @@ export function LibraryView() {
   const devices = Object.keys(sync.devices).length;
 
   const khatmaRatio = khatma.ready ? Math.min(1, khatma.count / 114) : 0;
-  const lastRecent = recent[0];
+  // آخر حاجة في السجل (تلاوة أو مقطع)
+  const lastAt = Math.max(hist.recs[0]?.at ?? 0, hist.clips[0]?.at ?? 0);
   const pinned = [
     {
       key: "fav",
@@ -65,10 +60,10 @@ export function LibraryView() {
       icon: <DownloadIcon />,
     },
     {
-      key: "recent",
-      href: null,
-      title: "سمعتها مؤخرًا",
-      meta: lastRecent ? playedAgo(lastRecent.at, en, toArabicDigits) : t("لسه فاضية"),
+      key: "history",
+      href: "/history",
+      title: "السجل",
+      meta: !hist.ready ? "" : lastAt ? playedAgo(lastAt, en, toArabicDigits) : hist.clips.length ? t("التلاوات والمقتطفات اللي شفتها") : t("لسه فاضي"),
       box: "from-[#1F4258] to-[#0E2130]",
       icon: <HistoryIcon />,
     },
@@ -160,49 +155,14 @@ export function LibraryView() {
                 <span className="text-[15px] font-semibold leading-[21px]">{t(p.title)}</span>
                 <span className="min-h-4 text-xs leading-4 text-muted">{p.meta}</span>
               </span>
-              <span className={p.key === "recent" && showRecent ? "-rotate-90 transition-transform" : "transition-transform"}>
-                <Chevron />
-              </span>
+              <Chevron />
             </>
           );
           return (
             <li key={p.key}>
-              {p.href ? (
-                <Link href={p.href} className="flex items-center gap-3 py-2 transition-colors hover:text-gold-soft">
-                  {inner}
-                </Link>
-              ) : (
-                <button type="button" onClick={() => setShowRecent((v) => !v)} aria-expanded={showRecent} className="flex w-full items-center gap-3 py-2 text-start">
-                  {inner}
-                </button>
-              )}
-              {/* «سمعتها مؤخرًا» بتفتح تحتها: اللي بدأته ومخلصتوش، والدوسة بتكمّل من مكانها */}
-              {p.key === "recent" && showRecent && recent.length > 0 && (
-                <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {recent.map((e) => (
-                    <li key={e.rec.id} className="w-[132px] flex-none snap-start">
-                      <button
-                        type="button"
-                        onClick={() => (player.current?.id === e.rec.id ? player.toggle() : player.playQueue([e.rec], 0, e.t))}
-                        {...longPress(() => menu.open(e.rec))}
-                        className="flex w-full select-none flex-col gap-2 text-start [-webkit-touch-callout:none]"
-                      >
-                        <span className="relative block overflow-hidden rounded-2xl">
-                          <RecordingCover recording={e.rec} sizes="132px" className="aspect-square w-full" />
-                          <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
-                            <span className="absolute inset-y-0 start-0 bg-[#E7CD94]" style={{ width: `${Math.min(100, (e.t / e.d) * 100)}%` }} />
-                          </span>
-                          <span className="absolute bottom-2.5 end-2 grid h-8 w-8 place-items-center rounded-full bg-[#E7CD94] text-[#2A1E08] shadow-float">
-                            <PlayIcon className="h-3 w-3" />
-                          </span>
-                        </span>
-                        <span className="line-clamp-2 text-[13px] font-semibold leading-5">{recTitle(e.rec)}</span>
-                        <span className="text-[11px] text-muted">{en ? `${formatDuration(e.d - e.t)} left` : `باقي ${formatDuration(e.d - e.t)}`}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <Link href={p.href} className="flex items-center gap-3 py-2 transition-colors hover:text-gold-soft">
+                {inner}
+              </Link>
             </li>
           );
         })}
@@ -275,7 +235,6 @@ export function LibraryView() {
       </ul>
 
       <FollowFooter />
-      {menu.node}
     </div>
   );
 }
