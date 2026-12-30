@@ -32,9 +32,15 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
   const [pick, setPick] = useState<number>(30);
 
   const isRamadan = !!w.plan?.ramadan;
-  // عدد أيام الختمة: من الخطة لو بدأ، أو اللي مختاره دلوقتي
-  const days = isRamadan ? w.plan!.days : pick;
   const notStarted = isRamadan && !!w.daysUntil && w.daysUntil > 0;
+  // اختار ختمة قبل رمضان: الاختيار بيبدأ على نوعها، وتقدر تغيّره لحد أول ليلة
+  const planDays = isRamadan ? w.plan!.days : null;
+  useEffect(() => {
+    if (planDays) setPick(planDays);
+  }, [planDays]);
+  const changing = notStarted && pick !== planDays;
+  // عدد الأيام (للنجوم): الخطة لو بدأت، أو اللي مختاره دلوقتي (قبل ما يبدأ، أو وهو بيغيّر قبل رمضان)
+  const days = isRamadan && !notStarted ? w.plan!.days : pick;
   const done = isRamadan ? w.doneCount : 0;
   const currentIdx = isRamadan && w.portion && !notStarted ? w.portion.index : -1;
   const juzTonight = currentIdx >= 0 ? currentIdx + 1 : Math.max(1, Math.min(days, tonight || 1));
@@ -85,6 +91,10 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
     </button>
   ) : w.finished ? (
     <span className={`${btnPrimary} pointer-events-none`}>{t("ختمت القرآن، تقبّل الله منك")}</span>
+  ) : changing ? (
+    <button type="button" onClick={() => w.startRamadan(pick)} className={btnPrimary}>
+      {t("غيّر لـ{x}", { x: t(khatmaName(pick, true)) })}
+    </button>
   ) : notStarted ? (
     <span className={`${btnPrimary} pointer-events-none opacity-70`}>{t("الختمة بتبدأ أول ليلة في رمضان")}</span>
   ) : (
@@ -96,6 +106,35 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
           ? t("اسمع ورد الليلة: الجزء {n}", { n: toArabicDigits(juzTonight) })
           : t("اسمع ورد الليلة {n} من {d}", { n: toArabicDigits(juzTonight), d: toArabicDigits(days) })}
     </button>
+  );
+
+  // أنواع الختمة: قبل ما يبدأ، ولو اختار ورمضان لسه مجاش (يقدر يغيّر). بعد أول ليلة بتستخبى
+  const typePicker = (
+    <div role="radiogroup" aria-label={t("نوع الختمة")} className="mt-4 grid max-w-[560px] grid-cols-2 gap-2 lg:grid-cols-4">
+      {RAMADAN_KHATMA_TYPES.map((k) => {
+        const on = pick === k.days;
+        return (
+          <button
+            key={k.days}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => setPick(k.days)}
+            className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-start transition-colors ${
+              on ? "border-gold-soft bg-gold-soft/15" : "border-gold-soft/20 bg-[#0F241D]/40 hover:border-gold-soft/45"
+            }`}
+          >
+            <b className={`text-[15px] leading-6 ${on ? "text-gold-soft" : "text-[#F4EEE1]"}`}>{t(k.name)}</b>
+            <span className="text-xs leading-5 text-[#C9D3CC]">
+              {t("{n} يوم", { n: toArabicDigits(k.days) })} · {dailyAmountLabel(k.days)}
+            </span>
+            <span className={`text-[11px] leading-5 text-[#C9D3CC]/75 ${k.from.startsWith("﴿") ? "font-quran text-[13px]" : ""}`}>
+              {t(k.days === 30 ? "جزء كل ليلة، وتختم مع آخر ليلة" : k.from)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 
   return (
@@ -113,19 +152,27 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
         <div className="flex flex-col">
           <span className="flex items-center gap-2 self-start rounded-full bg-gold-soft/[0.14] px-3 py-1.5 caption-3 text-gold-soft">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-soft shadow-[0_0_0_3px_rgb(231_205_148/0.2)]" />
-            {isRamadan ? `${t(khatmaName(days, true))} · ${dailyAmountLabel(days)}` : t("ختمة رمضان")}
+            {isRamadan ? `${t(khatmaName(planDays!, true))} · ${dailyAmountLabel(planDays!)}` : t("ختمة رمضان")}
           </span>
 
           {/* المشهد على الموبايل: فوق الكلام */}
           <KhatmaScene pct={pct} juz={juzTonight} className="mx-auto mt-3 h-[270px] w-[300px] lg:hidden" />
 
           <h2 id="ramadan-khatma-title" className="mt-4 font-ruqaa text-4xl font-bold leading-[1.25] text-[#F4EEE1] lg:text-[56px] lg:leading-[1.2]">
-            {isRamadan ? t(khatmaName(days, true)) : t("اختم القرآن بصوت الشيخ")}
+            {isRamadan ? t(khatmaName(planDays!, true)) : t("اختم القرآن بصوت الشيخ")}
           </h2>
           {isRamadan ? (
-            <p className="mt-1.5 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:mt-2 lg:text-[17px] lg:leading-7">
-              {t("{x} في الليلة، والموقع بيفتكر وقفت فين.", { x: dailyAmountLabel(days) })}
-            </p>
+            <>
+              <p className="mt-1.5 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:mt-2 lg:text-[17px] lg:leading-7">
+                {t("{x} في الليلة، والموقع بيفتكر وقفت فين.", { x: dailyAmountLabel(planDays!) })}
+              </p>
+              {notStarted && (
+                <>
+                  <p className="mt-3 text-xs leading-5 text-gold-soft/85">{t("تقدر تغيّر نوع الختمة لحد أول ليلة في رمضان.")}</p>
+                  {typePicker}
+                </>
+              )}
+            </>
           ) : (
             <>
               {/* الدعوة للختمة: بالآية الأول، وبعدين «نبدأ مع بعض» */}
@@ -135,32 +182,7 @@ export function RamadanKhatma({ items, year, tonight }: { items: Recording[]; ye
               <p className="mt-1 max-w-[560px] text-sm leading-[22px] text-[#C9D3CC] lg:text-[17px] lg:leading-7">
                 {t("شهر القرآن، وخير ما يُستقبل به ختمة لكتاب الله. نبدأ مع بعض ختمة بصوت الشيخ، واختار المدة اللي تقدر تكمّل عليها.")}
               </p>
-              {/* أنواع الختمة */}
-              <div role="radiogroup" aria-label={t("نوع الختمة")} className="mt-4 grid max-w-[560px] grid-cols-2 gap-2 lg:grid-cols-4">
-                {RAMADAN_KHATMA_TYPES.map((k) => {
-                  const on = pick === k.days;
-                  return (
-                    <button
-                      key={k.days}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setPick(k.days)}
-                      className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-start transition-colors ${
-                        on ? "border-gold-soft bg-gold-soft/15" : "border-gold-soft/20 bg-[#0F241D]/40 hover:border-gold-soft/45"
-                      }`}
-                    >
-                      <b className={`text-[15px] leading-6 ${on ? "text-gold-soft" : "text-[#F4EEE1]"}`}>{t(k.name)}</b>
-                      <span className="text-xs leading-5 text-[#C9D3CC]">
-                        {t("{n} يوم", { n: toArabicDigits(k.days) })} · {dailyAmountLabel(k.days)}
-                      </span>
-                      <span className={`text-[11px] leading-5 text-[#C9D3CC]/75 ${k.from.startsWith("﴿") ? "font-quran text-[13px]" : ""}`}>
-                        {t(k.days === 30 ? "جزء كل ليلة، وتختم مع آخر ليلة" : k.from)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              {typePicker}
             </>
           )}
 

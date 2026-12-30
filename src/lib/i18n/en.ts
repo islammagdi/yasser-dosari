@@ -1313,4 +1313,6 @@ export const EN: Record<string, string> = {
   "أي تلاوة تسمعها من أي قسم بتتسجّل هنا، وتقدر تكمّل اللي مخلصتوش من مكانه.": "Every recitation you listen to shows up here, and you can resume unfinished ones where you left off.",
   "التلاوات والمقتطفات اللي شفتها": "Recitations and clips you have played",
   "لسه فاضي": "Empty for now",
+  "غيّر لـ{x}": "Switch to {x}",
+  "تقدر تغيّر نوع الختمة لحد أول ليلة في رمضان.": "You can change the khatma type until the first night of Ramadan.",
 };
