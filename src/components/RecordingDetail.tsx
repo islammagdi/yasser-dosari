@@ -38,18 +38,19 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
   const surahs = surahsMentioned(r);
 
   const place = r.category === "fard" || r.category === "taraweeh" ? t("المسجد الحرام") : "";
-  const tile = "flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-[#F4EEE1] transition-colors hover:border-[#E7CD94]/50 hover:text-[#E7CD94]";
+  const tile = "flex h-14 w-14 items-center justify-center rounded-2xl border border-line-strong bg-surface/70 text-text transition-colors hover:border-gold/50 hover:text-gold dark:border-white/15 dark:bg-white/[0.06] dark:text-[#F4EEE1] dark:hover:border-[#E7CD94]/50 dark:hover:text-[#E7CD94]";
 
   return (
     <div className="flex flex-col gap-6">
       {/* بشكل صفحة الفيلم: الغلاف مغبّش وغامق ورا الجزء ده بعرض الشاشة كلها، وبيسيح في لون الصفحة تحت (زي الموبايل) */}
-      <article className="relative text-[#F4EEE1]">
+      <article className="relative text-text dark:text-[#F4EEE1]">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-10 bottom-[-7rem] left-1/2 w-screen -translate-x-1/2 overflow-hidden bg-[#0F2A21] [mask-image:linear-gradient(180deg,#000_70%,transparent)] [-webkit-mask-image:linear-gradient(180deg,#000_70%,transparent)]"
+          className="pointer-events-none absolute -top-10 bottom-[-7rem] left-1/2 w-screen -translate-x-1/2 overflow-hidden bg-ink [mask-image:linear-gradient(180deg,#000_70%,transparent)] [-webkit-mask-image:linear-gradient(180deg,#000_70%,transparent)] dark:bg-[#0F2A21]"
         >
-          <RecordingCover recording={r} size="lg" sizes="100vw" className="absolute inset-[-10%] h-[120%] w-[120%] scale-110 opacity-60 blur-3xl" />
-          <span className="absolute inset-0 bg-gradient-to-l from-black/70 via-black/50 to-black/40 ltr:bg-gradient-to-r" />
+          <RecordingCover recording={r} size="lg" sizes="100vw" className="absolute inset-[-10%] h-[120%] w-[120%] scale-110 opacity-45 blur-3xl saturate-150 dark:opacity-60 dark:saturate-100" />
+          {/* الفاتح: طبقة بلون الورق فوق الغلاف عشان الكلام الغامق يبان، والغامق: طبقة سودا */}
+          <span className="absolute inset-0 bg-gradient-to-l from-ink/90 via-ink/75 to-ink/45 ltr:bg-gradient-to-r dark:from-black/70 dark:via-black/50 dark:to-black/40" />
         </div>
 
         <div className="relative grid items-start gap-8 py-2 md:grid-cols-[minmax(0,220px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] lg:gap-12">
@@ -58,21 +59,21 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
             size="lg"
             label={number != null ? toArabicDigits(number) : undefined}
             sizes="260px"
-            className="aspect-square w-full rounded-3xl shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)] ring-1 ring-white/10"
+            className="aspect-square w-full rounded-3xl shadow-[0_30px_60px_-28px_rgba(15,42,33,.55)] ring-1 ring-black/5 dark:shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)] dark:ring-white/10"
           />
 
           <div className="flex min-w-0 flex-col gap-4">
             {/* القسم فوق العنوان (مرة واحدة بس) */}
             {category && (
-              <Link href={`/${category.slug}`} className="self-start text-[15px] font-semibold text-[#E7CD94] underline-offset-4 hover:underline">
+              <Link href={`/${category.slug}`} className="self-start text-[15px] font-semibold text-gold underline-offset-4 hover:underline dark:text-[#E7CD94]">
                 {t(category.title)}
               </Link>
             )}
             <h1 className="font-display text-3xl font-bold leading-snug lg:text-[2.6rem]">{recTitle(r)}</h1>
 
             {/* سطر المعلومات وتحته خط */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-white/15 pb-4 text-[15px] text-[#F4EEE1]/70">
-              {recSubtitle(r) && <span className="text-[#F4EEE1]">{recSubtitle(r)}</span>}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line pb-4 text-[15px] text-muted dark:border-white/15 dark:text-[#F4EEE1]/70">
+              {recSubtitle(r) && <span className="text-text dark:text-[#F4EEE1]">{recSubtitle(r)}</span>}
               {r.durationSec ? (
                 <span className="inline-flex items-center gap-1.5">
                   <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -90,10 +91,10 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-[15px]">
                 {surahs.length > 0 && (
                   <>
-                    <dt className="text-[#F4EEE1]/60">{t("السور")}</dt>
+                    <dt className="text-muted dark:text-[#F4EEE1]/60">{t("السور")}</dt>
                     <dd className="flex flex-wrap gap-x-2 gap-y-1">
                       {surahs.map((n, i) => (
-                        <Link key={n} href={`/surah/${n}`} title={`${t("كل تلاوات سورة")} ${surahName(n)}`} className="font-semibold text-[#E7CD94] hover:underline">
+                        <Link key={n} href={`/surah/${n}`} title={`${t("كل تلاوات سورة")} ${surahName(n)}`} className="font-semibold text-gold hover:underline dark:text-[#E7CD94]">
                           {surahName(n)}
                           {i < surahs.length - 1 ? "،" : ""}
                         </Link>
@@ -104,9 +105,9 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
                 {/* ذكر المصدر: شرط إذن صاحب القناة */}
                 {isFromChannel(r.id) && (
                   <>
-                    <dt className="text-[#F4EEE1]/60">{t("المصدر")}</dt>
+                    <dt className="text-muted dark:text-[#F4EEE1]/60">{t("المصدر")}</dt>
                     <dd>
-                      <a href={SOURCE_CHANNEL.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#E7CD94] hover:underline">
+                      <a href={SOURCE_CHANNEL.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gold hover:underline dark:text-[#E7CD94]">
                         «{SOURCE_CHANNEL.name}» {t("على يوتيوب")}
                       </a>
                     </dd>
@@ -153,7 +154,7 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
                 id={r.id}
                 category={r.category}
                 position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)}
-                buttonClassName="inline-flex min-h-11 items-center gap-2 self-start text-sm text-[#F4EEE1]/65 underline-offset-4 transition-colors hover:text-[#F4EEE1] hover:underline disabled:no-underline disabled:opacity-70"
+                buttonClassName="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted underline-offset-4 transition-colors hover:text-text hover:underline dark:text-[#F4EEE1]/65 dark:hover:text-[#F4EEE1] disabled:no-underline disabled:opacity-70"
               />
             </div>
           </div>
