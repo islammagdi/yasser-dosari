@@ -319,7 +319,22 @@ export default async function RecordingPage(props: Props) {
               </h2>
               <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-gold/30 to-transparent" />
             </div>
-            <RecordingList items={more} numbered={category.slug === "mushaf" || category.slug === "taraweeh"} />
+            {/* أغلفة بالصف زي «مشابه» في صفحة الفيلم */}
+            <ul className="grid grid-cols-4 gap-4 lg:grid-cols-6">
+              {more.slice(0, 12).map((x) => (
+                <li key={x.id}>
+                  <Link href={`/${x.category}/${x.id}`} className="group flex flex-col gap-2">
+                    <RecordingCover
+                      recording={x}
+                      sizes="180px"
+                      label={x.surah ?? x.night ? l.toArabicDigits((x.surah ?? x.night)!) : undefined}
+                      className="aspect-square w-full rounded-2xl transition-transform group-hover:-translate-y-1"
+                    />
+                    <span className="line-clamp-2 text-sm font-semibold leading-5 group-hover:text-gold-soft">{l.recTitle(x)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>

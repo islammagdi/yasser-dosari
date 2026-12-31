@@ -37,97 +37,133 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
   const number = r.surah ?? r.night;
   const surahs = surahsMentioned(r);
 
+  const place = r.category === "fard" || r.category === "taraweeh" ? t("المسجد الحرام") : "";
+  const tile = "flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-[#F4EEE1] transition-colors hover:border-[#E7CD94]/50 hover:text-[#E7CD94]";
+
   return (
-    <article className="grid items-start gap-8 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:gap-12">
-      <RecordingCover
-        recording={r}
-        size="lg"
-        label={number != null ? toArabicDigits(number) : undefined}
-        sizes="(min-width: 768px) 320px, 90vw"
-        className="mx-auto aspect-square w-full max-w-[320px] rounded-3xl shadow-float"
-      />
-      <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          {category && (
-            <Link href={`/${category.slug}`} className="self-start text-[15px] font-medium text-gold underline-offset-4 hover:underline">
-              {t(category.title)}
-            </Link>
-          )}
-          <h1 className="font-display text-3xl font-bold leading-snug sm:text-4xl lg:text-5xl">{recTitle(r)}</h1>
-          {recSubtitle(r) && <p className="text-lg leading-8 text-muted">{recSubtitle(r)}</p>}
-          {/* السور اللي في التلاوة: كل واحدة بتودّي لصفحتها بباقي تلاواتها */}
-          {surahs.length > 0 && (
-            <ul aria-label={t("السور في هذه التلاوة")} className="flex flex-wrap gap-2">
-              {surahs.map((n) => (
-                <li key={n}>
-                  <Link
-                    href={`/surah/${n}`}
-                    className="inline-flex min-h-9 items-center rounded-full border border-line-strong px-3.5 text-sm text-gold-soft transition-colors hover:border-gold/50"
-                  >
-                    
-                    {t("كل تلاوات سورة")} {surahName(n)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* ذكر المصدر: شرط إذن صاحب القناة */}
-          {isFromChannel(r.id) && (
-            <p className="text-sm text-muted">
-              
-              {t("المصدر: قناة")}{" "}
-              <a
-                href={SOURCE_CHANNEL.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-gold-soft underline-offset-4 hover:underline"
+    <div className="flex flex-col gap-6">
+      {/* بشكل صفحة الفيلم: الغلاف مغبّش وغامق ورا الجزء ده بعرض الشاشة كلها، وبيسيح في لون الصفحة تحت (زي الموبايل) */}
+      <article className="relative text-[#F4EEE1]">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-10 bottom-[-7rem] left-1/2 w-screen -translate-x-1/2 overflow-hidden bg-[#0F2A21] [mask-image:linear-gradient(180deg,#000_70%,transparent)] [-webkit-mask-image:linear-gradient(180deg,#000_70%,transparent)]"
+        >
+          <RecordingCover recording={r} size="lg" sizes="100vw" className="absolute inset-[-10%] h-[120%] w-[120%] scale-110 opacity-60 blur-3xl" />
+          <span className="absolute inset-0 bg-gradient-to-l from-black/70 via-black/50 to-black/40 ltr:bg-gradient-to-r" />
+        </div>
+
+        <div className="relative grid items-start gap-8 py-2 md:grid-cols-[minmax(0,220px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] lg:gap-12">
+          <RecordingCover
+            recording={r}
+            size="lg"
+            label={number != null ? toArabicDigits(number) : undefined}
+            sizes="260px"
+            className="aspect-square w-full rounded-3xl shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)] ring-1 ring-white/10"
+          />
+
+          <div className="flex min-w-0 flex-col gap-4">
+            {/* القسم فوق العنوان (مرة واحدة بس) */}
+            {category && (
+              <Link href={`/${category.slug}`} className="self-start text-[15px] font-semibold text-[#E7CD94] underline-offset-4 hover:underline">
+                {t(category.title)}
+              </Link>
+            )}
+            <h1 className="font-display text-3xl font-bold leading-snug lg:text-[2.6rem]">{recTitle(r)}</h1>
+
+            {/* سطر المعلومات وتحته خط */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-white/15 pb-4 text-[15px] text-[#F4EEE1]/70">
+              {recSubtitle(r) && <span className="text-[#F4EEE1]">{recSubtitle(r)}</span>}
+              {r.durationSec ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M12 7.5V12l3 2" />
+                  </svg>
+                  {formatDuration(r.durationSec)}
+                </span>
+              ) : null}
+              {place && <span>{place}</span>}
+            </div>
+
+            {/* السور والمصدر: اسم وقيمة، والقيم لينكات */}
+            {(surahs.length > 0 || isFromChannel(r.id)) && (
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-[15px]">
+                {surahs.length > 0 && (
+                  <>
+                    <dt className="text-[#F4EEE1]/60">{t("السور")}</dt>
+                    <dd className="flex flex-wrap gap-x-2 gap-y-1">
+                      {surahs.map((n, i) => (
+                        <Link key={n} href={`/surah/${n}`} title={`${t("كل تلاوات سورة")} ${surahName(n)}`} className="font-semibold text-[#E7CD94] hover:underline">
+                          {surahName(n)}
+                          {i < surahs.length - 1 ? "،" : ""}
+                        </Link>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {/* ذكر المصدر: شرط إذن صاحب القناة */}
+                {isFromChannel(r.id) && (
+                  <>
+                    <dt className="text-[#F4EEE1]/60">{t("المصدر")}</dt>
+                    <dd>
+                      <a href={SOURCE_CHANNEL.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#E7CD94] hover:underline">
+                        «{SOURCE_CHANNEL.name}» {t("على يوتيوب")}
+                      </a>
+                    </dd>
+                  </>
+                )}
+              </dl>
+            )}
+
+            {/* الأزرار: «استمع»، والقايمة، والمفضلة */}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => (isCurrent ? p.toggle() : p.playQueue(queue, 0, startAt || undefined))}
+                disabled={!isPlayable(r)}
+                className="flex h-14 min-w-[220px] items-center justify-center gap-3 rounded-2xl bg-accent px-8 text-lg font-bold text-accent-ink shadow-glow transition-colors hover:bg-accent-hover disabled:opacity-40 disabled:shadow-none"
               >
-                «{SOURCE_CHANNEL.name}»
-              </a>{" "}
-              
-              {t("على يوتيوب")}
-            </p>
-          )}
-          {r.durationSec ? <p className="text-sm text-muted">{t("المدة:")} {formatDuration(r.durationSec)}</p> : null}
+                {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+                {playingNow
+                  ? t("إيقاف مؤقت")
+                  : startAt && !isCurrent
+                    ? t("استمع من {x}", { x: formatDuration(startAt) })
+                    : resumeSec && !isCurrent
+                      ? t("أكمل من {x}", { x: formatDuration(resumeSec) })
+                      : t("استمع")}
+              </button>
+              {/* القايمة اللي بتفتح من الزرار بألوان الموقع العادية، مش ألوان الجزء الغامق */}
+              <div className="text-text">
+                <AddToPlaylist recording={r} buttonClassName={tile} />
+              </div>
+              <button
+                type="button"
+                onClick={() => fav.toggle(r.id)}
+                aria-pressed={favorite}
+                aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
+                title={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
+                className={`${tile} ${favorite ? "!text-[#E5636B]" : ""}`}
+              >
+                <HeartIcon filled={favorite} className="h-6 w-6" />
+              </button>
+            </div>
+            {/* البلاغ هنا تحت الأزرار، ونافذته بألوان الموقع العادية */}
+            <div className="text-text">
+              <ReportProblem
+                id={r.id}
+                category={r.category}
+                position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)}
+                buttonClassName="inline-flex min-h-11 items-center gap-2 self-start text-sm text-[#F4EEE1]/65 underline-offset-4 transition-colors hover:text-[#F4EEE1] hover:underline disabled:no-underline disabled:opacity-70"
+              />
+            </div>
+          </div>
         </div>
+      </article>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => (isCurrent ? p.toggle() : p.playQueue(queue, 0, startAt || undefined))}
-            disabled={!isPlayable(r)}
-            className="flex min-h-14 items-center gap-3 rounded-full bg-accent pe-7 ps-2 text-lg font-semibold text-accent-ink shadow-glow transition-colors hover:bg-accent-hover disabled:opacity-40 disabled:shadow-none"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-ink text-accent">
-              {playingNow ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
-            </span>
-            {playingNow
-              ? t("إيقاف مؤقت")
-              : startAt && !isCurrent
-                ? t("استمع من {x}", { x: formatDuration(startAt) })
-                : resumeSec && !isCurrent
-                  ? t("أكمل من {x}", { x: formatDuration(resumeSec) })
-                  : t("استمع")}
-          </button>
-          <button
-            type="button"
-            onClick={() => fav.toggle(r.id)}
-            aria-pressed={favorite}
-            aria-label={favorite ? t("إزالة من المفضلة") : t("إضافة إلى المفضلة")}
-            className={`glass-card flex h-14 w-14 items-center justify-center rounded-full transition-colors ${
-              favorite ? "text-[#E5636B]" : "text-muted hover:text-text"
-            }`}
-          >
-            <HeartIcon filled={favorite} className="h-6 w-6" />
-          </button>
-          <AddToPlaylist recording={r} />
-        </div>
+      <div className="relative flex flex-col gap-4 pt-6">
         <SaveOffline recording={r} />
-
         <ShareBox id={r.id} title={recTitle(r)} sub={recSubtitle(r) || undefined} path={`/${r.category}/${r.id}`} />
-        {/* الدقيقة: من المشغّل لو التلاوة شغالة، أو آخر مكان وقف عنده */}
-        <ReportProblem id={r.id} category={r.category} position={() => (isCurrent ? p.currentTime : resumeSec ?? 0)} />
       </div>
-    </article>
+    </div>
   );
 }

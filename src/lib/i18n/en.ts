@@ -1377,4 +1377,5 @@ export const EN: Record<string, string> = {
   "اتشالت من الجهاز": "Removed from this device",
   "مسح السجل": "Clear history",
   "كل الفروض": "All prayers",
+  "المصدر": "Source",
 };
