@@ -10,6 +10,7 @@ import { RadioPresence } from "@/lib/useRadioLive";
 import { PlayerProvider } from "@/components/PlayerProvider";
 import { SyncProvider } from "@/components/SyncProvider";
 import { RegisterSW } from "@/components/RegisterSW";
+import { VersionWatch } from "@/components/VersionWatch";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteHeaderClassic } from "@/components/SiteHeaderClassic";
@@ -52,6 +53,7 @@ export function SiteShell({ lang, seasonMode = "auto", children }: { lang: Lang;
         <LangProvider lang={lang}>
           <div aria-hidden className="ambient" />
           <RegisterSW />
+          <VersionWatch />
           <Analytics />
           <PlayerProvider>
             <SyncProvider>

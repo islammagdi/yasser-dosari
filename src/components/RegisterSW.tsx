@@ -16,7 +16,12 @@ export function RegisterSW() {
           } catch {
             /* تجاهل */
           }
-          reg.active?.postMessage("warm-offline");
+          // بعد ما الصفحة تفتح وتهدى (مش وقت الفتح نفسه)، ولغة الزائر بس: عشان أول فتحة تبقى أسرع
+          const en = window.location.pathname === "/en" || window.location.pathname.startsWith("/en/");
+          const go = () => reg.active?.postMessage({ type: "warm-offline", paths: en ? ["/en", "/en/saved"] : ["/", "/saved"] });
+          const later = () => window.setTimeout(go, 8000);
+          if (document.readyState === "complete") later();
+          else window.addEventListener("load", later, { once: true });
         })
         .catch(() => {});
     }

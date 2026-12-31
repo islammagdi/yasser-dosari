@@ -7,21 +7,23 @@ const AUDIO = "yd-audio-v1";
 const PAGES = "yd-pages-v1";
 const STATIC = "yd-static-v1";
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", () => {
+  // التجهيز للوضع بدون إنترنت مبقاش وقت التثبيت (كان بيزاحم أول فتحة): الصفحة بتطلبه بعد ما تهدى
   self.skipWaiting();
-  event.waitUntil(warm());
 });
 
 // الصفحة بتطلب تجهيز الوضع بدون إنترنت (مرة كل جلسة، وبعد حفظ أي تلاوة)
 self.addEventListener("message", (event) => {
-  if (event.data === "warm-offline") event.waitUntil(warm());
+  const d = event.data;
+  if (d === "warm-offline") event.waitUntil(warm());
+  else if (d && d.type === "warm-offline") event.waitUntil(warm(Array.isArray(d.paths) ? d.paths : undefined));
 });
 
 /**
  * بيحفظ الرئيسية وصفحة المحفوظات، ومعاهم ملفات JS و CSS والخطوط اللي محتاجينها،
  * عشان الموقع يفتح وتقدر تشغّل المحفوظ حتى لو أول مرة تفتحه من غير نت.
  */
-async function warm() {
+async function warm(paths = ["/", "/saved", "/en", "/en/saved"]) {
   const pages = await caches.open(PAGES);
   const assets = await caches.open(STATIC);
   const grab = async (url) => {
@@ -31,7 +33,7 @@ async function warm() {
     await assets.put(url, res.clone());
     return res;
   };
-  for (const path of ["/", "/saved", "/en", "/en/saved"]) {
+  for (const path of paths) {
     try {
       const res = await fetch(path, { cache: "no-store" });
       if (!res.ok) continue;
@@ -118,8 +120,13 @@ async function audio(req, url) {
 async function page(req) {
   const cache = await caches.open(PAGES);
   try {
-    const res = await fetch(req);
-    if (res.ok) cache.put(req, res.clone());
+    const net = fetch(req).then((res) => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    // النت بطيء جدًا (أكتر من ٦ ثواني): آخر نسخة محفوظة من الصفحة لو موجودة، والجديدة بتتحفظ للمرة الجاية
+    const slow = new Promise((resolve) => setTimeout(resolve, 6000)).then(() => cache.match(req, { ignoreSearch: true }));
+    const res = await Promise.race([net, slow.then((hit) => hit || net)]);
     return res;
   } catch {
     // فتح التطبيق (الرئيسية) من غير نت: على المحفوظات علطول، لأن الرئيسية من غير نت مفيهاش حاجة تشتغل

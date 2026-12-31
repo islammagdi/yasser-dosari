@@ -115,7 +115,7 @@ export async function saveOffline(r: Recording, onProgress?: (pct: number) => vo
   );
   write([...read().filter((x) => x.rec.id !== r.id), { rec: r, url: r.audioUrl, size: got || total, savedAt: new Date().toISOString() }]);
   // نتأكد إن صفحة المحفوظات نفسها هتفتح من غير نت
-  navigator.serviceWorker?.controller?.postMessage("warm-offline");
+  navigator.serviceWorker?.controller?.postMessage({ type: "warm-offline", paths: window.location.pathname.startsWith("/en") ? ["/en", "/en/saved"] : ["/", "/saved"] });
 }
 
 export async function removeOffline(id: string): Promise<void> {
