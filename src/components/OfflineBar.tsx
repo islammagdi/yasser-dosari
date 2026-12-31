@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link, { usePathname, useRouter } from "@/lib/i18n/nav";
 import { useL } from "@/lib/i18n/client";
 import { Icon } from "./EmptyState";
+import { usePlayer } from "./PlayerProvider";
 
 /**
- * شريط صغير فوق الشاشة لما النت يقطع: بيقول إن المحفوظ على الجهاز شغّال ويوديك له.
+ * شريط صغير تحت الشاشة (فوق المشغّل علطول) لما النت يقطع: بيقول إن المحفوظ على الجهاز شغّال ويوديك له.
  * ولما النت يرجع بيقول «رجع النت» ثانيتين ويختفي. على الموبايل والكمبيوتر.
  */
 export function OfflineBar() {
@@ -15,6 +16,7 @@ export function OfflineBar() {
   const timer = useRef<number | undefined>(undefined);
   const path = usePathname();
   const router = useRouter();
+  const hasPlayer = !!usePlayer().current;
 
   // فتح التطبيق على الرئيسية من غير نت: على المحفوظات علطول (مرة واحدة أول الفتح)
   useEffect(() => {
@@ -46,14 +48,16 @@ export function OfflineBar() {
   }, []);
 
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[70] flex justify-center px-3">
+    <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-3 ${hasPlayer ? "bottom-[calc(var(--tabbar)+var(--fab-lift)+4.5rem)] md:bottom-[5.5rem]" : "bottom-[calc(var(--tabbar)+var(--fab-lift)+0.75rem)] md:bottom-4"}`}>
       {state === "off" && (
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-line-strong bg-raised/95 py-1.5 pe-1.5 ps-3.5 text-[13px] shadow-float backdrop-blur-xl">
+        <div className={`pointer-events-auto flex items-center gap-2 rounded-full border border-line-strong bg-raised/95 py-1.5 ps-3.5 ${path === "/saved" ? "pe-3.5" : "pe-1.5"} text-[13px] shadow-float backdrop-blur-xl`}>
           <Icon name="offline" className="h-4 w-4 flex-none text-gold-soft" />
           <span>{t("مفيش إنترنت · المحفوظ على جهازك شغّال")}</span>
-          <Link href="/saved" className="rounded-full bg-gold/15 px-3 py-1 font-semibold text-gold-soft">
-            {t("المحفوظ")}
-          </Link>
+          {path !== "/saved" && (
+            <Link href="/saved" className="rounded-full bg-gold/15 px-3 py-1 font-semibold text-gold-soft">
+              {t("المحفوظ")}
+            </Link>
+          )}
         </div>
       )}
       {state === "back" && (

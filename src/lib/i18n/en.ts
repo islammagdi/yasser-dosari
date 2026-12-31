@@ -1373,4 +1373,5 @@ export const EN: Record<string, string> = {
   "من صلوات الجمعة": "From Friday prayers",
   "صلوات العيدين": "Both Eid prayers",
   "صلوات الآيات والاستسقاء": "Eclipse and rain prayers",
+  "النص": "Text",
 };

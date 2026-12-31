@@ -159,6 +159,14 @@ export function PlayerMenu({
                 {p.isPlaying ? t("بتسمع دلوقتي") : t("متوقفة")} · {formatDuration(p.currentTime) || t("٠:٠٠")} {t("من")} {formatDuration(p.duration) || t("٠:٠٠")}
               </span>
             </div>
+            {/* في شاشة القوايم: الرجوع X في نفس صف التلاوة */}
+            {view === "playlists" && (
+              <button type="button" onClick={() => setView("main")} aria-label={t("رجوع")} className="ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fg/5 hover:text-text">
+                <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
           </div>
         </>
       )}
@@ -223,10 +231,11 @@ export function PlayerMenu({
 
       {view === "playlists" && (
         <div className="flex flex-col gap-1">
-          <button type="button" onClick={() => setView("main")} className="flex min-h-10 items-center gap-2 px-3 text-sm text-muted hover:text-text">
-            
-            {t("← رجوع")}
-          </button>
+          {variant === "popover" && (
+            <button type="button" onClick={() => setView("main")} className="flex min-h-10 items-center gap-2 px-3 text-sm text-muted hover:text-text">
+              {t("← رجوع")}
+            </button>
+          )}
           {pl.lists.length === 0 && <p className="px-3 py-2 text-sm text-muted">{t("لسه معندكش قوايم. اعمل واحدة من هنا.")}</p>}
           {pl.lists.map((l) => {
             const has = l.items.some((x) => x.id === r.id);

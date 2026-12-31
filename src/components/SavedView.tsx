@@ -15,22 +15,12 @@ export function SavedView() {
   const off = useOffline();
   const player = usePlayer();
   const [quota, setQuota] = useState<{ usage: number; quota: number } | null>(null);
-  const [online, setOnline] = useState(true);
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
     navigator.storage?.estimate?.().then((e) => e.quota && setQuota({ usage: e.usage ?? 0, quota: e.quota }));
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true);
-    const offline = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", offline);
     const standalone = window.matchMedia("(display-mode: standalone)").matches;
     setIos(/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", offline);
-    };
   }, [off.items.length]);
 
   const items = [...off.items].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
@@ -40,8 +30,6 @@ export function SavedView() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("المحفوظات")}</h1>
-        {items.length > 0 && <p className="text-lg leading-8 text-muted">{t("بتشتغل من غير نت.")}</p>}
-        {!online && <p className="text-gold-soft">{t("مفيش إنترنت دلوقتي، والمحفوظ على جهازك بس هو اللي هيشتغل.")}</p>}
       </div>
 
       {ios && (

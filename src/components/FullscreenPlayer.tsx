@@ -10,6 +10,7 @@ import { PlayerQueue, QueueIcon } from "./PlayerQueue";
 import { PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
 import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
+import { ViewSwitch, useMurattalView } from "./TextOrCover";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon, RetryIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
@@ -145,12 +146,15 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
     };
   }, [surah, text?.surah]);
 
+  const [view, pickView] = useMurattalView();
+  const hasText = !!text && text.surah === surah && text.timings.length > 0;
   const ms = p.currentTime * 1000;
   const current = useMemo(() => {
+    if (view === "cover") return null;
     if (!text || text.surah !== surah || !text.timings.length) return null;
     const t = text.timings.find((x) => ms >= x.start && ms < x.end);
     return t && t.ayah > 0 ? text.ayahs.find((a) => a.n === t.ayah) ?? null : null;
-  }, [text, surah, ms]);
+  }, [text, surah, ms, view]);
 
   if (!r) return null;
 
@@ -204,6 +208,13 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           <b className="min-w-0 truncate text-center text-[13px] font-semibold leading-[18px] text-[#F4EEE1]/80">{source}</b>
           <PlayerMenu variant="sheet" onNavigate={requestClose} className="shrink-0 [&>button]:text-[#F4EEE1]" />
         </header>
+
+        {/* سور المصحف: يختار يشوف الآية الحالية ولا الغلاف بس */}
+        {hasText && (
+          <div className="mt-4 shrink-0">
+            <ViewSwitch view={view} onPick={pickView} compact />
+          </div>
+        )}
 
         {/* الغلاف (أو الآية الحالية في سور المصحف) */}
         {/* الآية الطويلة بتتمرّر جوه مكانها بس، ومتطلعش فوق العنوان والتحكم */}
