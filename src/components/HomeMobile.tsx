@@ -50,12 +50,15 @@ export function HomeMobile({
   clips,
   wirdItems,
   now,
+  daily,
 }: {
   newest: Recording[];
   collections: (Omit<HomeCollection, "items"> & { items: Recording[] })[];
   clips: HomeClip[];
   wirdItems: Recording[];
   now?: React.ReactNode;
+  /** تلاوة اليوم: كارت صغير تحت كارت آخر صلاة */
+  daily?: React.ReactNode;
 }) {
   const l = useL();
   const { t, en } = l;
@@ -110,6 +113,7 @@ export function HomeMobile({
 
       {/* بين الهيدر والكارت ١٦ زي التصميم (مش ٣٠ زي باقي السكاشن) */}
       {now && <div className="-mt-3.5">{now}</div>}
+      {daily && <div className="-mt-4 empty:hidden">{daily}</div>}
 
       {returning ? (
         <>

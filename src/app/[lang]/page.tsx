@@ -15,6 +15,7 @@ import { homeCollections, surahStats } from "@/lib/homeCollections";
 import { buildSurahIndex } from "@/lib/surahIndex";
 import { InstallCard } from "@/components/InstallCard";
 import { HomeMobile } from "@/components/HomeMobile";
+import { DailyMini } from "@/components/DailyMini";
 import { NowCard } from "@/components/NowCard";
 import { makkahPrayerTimes } from "@/lib/api/prayerTimes";
 import { addDays, makkahToday } from "@/lib/imamate";
@@ -168,7 +169,7 @@ export default async function HomePage() {
     {/* الوضع العادي: على الموبايل الرئيسية الجديدة (زي التطبيق)، ومن md وفوق زي البرودكشن */}
     <div className="season-regular">
     <div className="md:hidden">
-      <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} now={<NowCard slots={imamate} times={times} last={lastFard} />} />
+      <HomeMobile newest={newest} collections={collections} clips={clipCards} wirdItems={wirdItems} now={<NowCard slots={imamate} times={times} last={lastFard} />} daily={<DailyMini pool={dailyPool} pinned={dailyPinned} periods={dailyPeriods} />} />
     </div>
     <div className="hidden flex-col gap-12 md:flex">
       {/* إعلان واحد فوق الهيرو على الديسكتوب، وعلى الموبايل بعد «أحدث صلوات الحرم»: ربط الأجهزة أو الإذاعة (HomePromo) */}
