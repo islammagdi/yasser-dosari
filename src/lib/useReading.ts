@@ -17,6 +17,8 @@ export interface Bookmark {
 interface Saved {
   /** آخر سورة اتفتحت للقراءة */
   last?: number;
+  /** آخر مكان وقف عنده الزائر وهو بيقرا (بيتحفظ لوحده مع السكرول) */
+  lastAt?: Bookmark;
   /** فهرس في READING_SIZES */
   size?: number;
   /** العلامة اللي الزائر حطها بنفسه على آية */
@@ -33,7 +35,9 @@ function read(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Saved;
     const b = v.bookmark;
+    const a = v.lastAt;
     return {
+      lastAt: a && validSurah(a.surah) && Number.isInteger(a.ayah) && a.ayah >= 1 ? { surah: a.surah, ayah: a.ayah } : undefined,
       last: validSurah(v.last) ? v.last : undefined,
       size: Number.isInteger(v.size) && v.size! >= 0 && v.size! < READING_SIZES.length ? v.size : undefined,
       bookmark: b && validSurah(b.surah) && Number.isInteger(b.ayah) && b.ayah >= 1 ? { surah: b.surah, ayah: b.ayah } : undefined,
@@ -44,13 +48,18 @@ function read(): Saved {
   }
 }
 
-function write(patch: Partial<Saved>) {
+function write(patch: Partial<Saved>, silent = false) {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch }));
   } catch {
     /* التخزين مش متاح */
   }
-  window.dispatchEvent(new Event(EVENT));
+  if (!silent) window.dispatchEvent(new Event(EVENT));
+}
+
+/** آخر آية وصلها الزائر وهو بيقرا. من غير حدث، عشان صفحة القراءة متترسمش تاني مع كل سكرول */
+export function saveReadingSpot(surah: number, ayah: number) {
+  write({ last: surah, lastAt: { surah, ayah } }, true);
 }
 
 /** القراءة: آخر سورة، والعلامة، وحجم الخط، محفوظين على الجهاز */
@@ -78,5 +87,5 @@ export function useReading() {
 
   const setTheme = useCallback((t: ReadingTheme) => write({ theme: t === "light" ? "light" : undefined }), []);
 
-  return { ready, last: saved.last, size, bookmark: saved.bookmark, theme: saved.theme ?? "dark", setLast, setSize, setBookmark, setTheme };
+  return { ready, last: saved.last, lastAt: saved.lastAt, size, bookmark: saved.bookmark, theme: saved.theme ?? "dark", setLast, setSize, setBookmark, setTheme };
 }

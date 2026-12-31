@@ -206,7 +206,7 @@ export function SettingsView() {
               label={(i) => [t("صغير"), t("عادي"), t("كبير")][i]}
             />
           </Row>
-          <Row icon={<UserIcon />} label={t("اسمك")} sub={t("بيتحفظ على جهازك بس")} last>
+          <Row icon={<UserIcon />} label={t("اسمك")} last>
             <input
               defaultValue={userName ?? ""}
               key={userName === null ? "wait" : "ready"}

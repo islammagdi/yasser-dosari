@@ -64,11 +64,6 @@ export function CalendarButtons({ google, webcal, feed }: { google: string; webc
           </>
         )}
       </div>
-      {platform === "android" && (
-        <p className="text-sm leading-6 text-muted">
-          {t("على أندرويد، تقويم Google بيضيف المواعيد الجديدة لوحده. الملف بيضيف المواعيد المعلنة دلوقتي بس، لو بتستخدم تقويم تاني زي سامسونج.")}
-        </p>
-      )}
     </div>
   );
 }

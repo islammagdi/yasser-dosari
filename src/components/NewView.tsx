@@ -42,7 +42,6 @@ export function NewView({ items }: { items: Recording[] }) {
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold leading-8">{t("أُضيف حديثًا")}</h1>
-          <p className="text-sm leading-6 text-muted">{t("آخر التلاوات اللي نزلت على الموقع من كل الأقسام.")}</p>
         </div>
         {items.length > 1 && (
           <button

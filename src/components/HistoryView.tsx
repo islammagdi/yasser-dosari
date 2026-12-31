@@ -85,9 +85,20 @@ export function HistoryView({ clips }: { clips: ClipCard[] }) {
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
-      <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold leading-8">{t("السجل")}</h1>
-        <p className="text-sm leading-6 text-muted">{t("اللي سمعته وشفته على الجهاز ده.")}</p>
+        {h.ready && hasItems && (
+          <button
+            type="button"
+            onClick={clear}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted transition-colors hover:text-[#E5636B]"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+            </svg>
+            {t("مسح السجل")}
+          </button>
+        )}
       </div>
 
       <div role="tablist" aria-label={t("السجل")} className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
@@ -149,11 +160,6 @@ export function HistoryView({ clips }: { clips: ClipCard[] }) {
         )}
       </div>
 
-      {h.ready && hasItems && (
-        <button type="button" onClick={clear} className="self-center py-2 text-[13px] font-semibold text-muted hover:text-[#E5636B]">
-          {tab === "recs" ? t("امسح سجل التلاوات") : t("امسح سجل المقتطفات")}
-        </button>
-      )}
     </div>
   );
 }

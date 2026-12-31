@@ -17,7 +17,7 @@ export function QuranIndex({ surahs }: { surahs: SurahInfo[] }) {
   const { t, toArabicDigits, surahName, surahTitle } = useL();
   const [tab, setTab] = useState<Tab>("surahs");
   const [q, setQ] = useState("");
-  const { ready, last, bookmark } = useReading();
+  const { ready, last, lastAt, bookmark } = useReading();
 
   const tabBtn = (t: Tab, label: string) => (
     <button
@@ -49,8 +49,14 @@ export function QuranIndex({ surahs }: { surahs: SurahInfo[] }) {
               title={t("سورة {s}، الآية {n}", { s: surahName(bookmark.surah), n: toArabicDigits(bookmark.ayah) })}
             />
           )}
-          {last && last !== bookmark?.surah && (
-            <ContinueCard href={readHref(last)} label={t("آخر سورة قرأتها")} title={surahTitle(last)} />
+          {lastAt && !(lastAt.surah === bookmark?.surah && lastAt.ayah === bookmark.ayah) ? (
+            <ContinueCard
+              href={readHref(lastAt.surah, lastAt.ayah)}
+              label={t("كمّل من حيث وقفت")}
+              title={t("سورة {s}، الآية {n}", { s: surahName(lastAt.surah), n: toArabicDigits(lastAt.ayah) })}
+            />
+          ) : (
+            !lastAt && last && last !== bookmark?.surah && <ContinueCard href={readHref(last)} label={t("آخر سورة قرأتها")} title={surahTitle(last)} />
           )}
         </div>
       )}

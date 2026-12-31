@@ -5,7 +5,7 @@ import { toArabicDigits as arDigits } from "@/lib/format";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Ayah } from "@/lib/api/quranText";
 import { surahMarkers, type PartMarker } from "@/lib/quranParts";
-import { READING_SIZES, useReading } from "@/lib/useReading";
+import { READING_SIZES, saveReadingSpot, useReading } from "@/lib/useReading";
 import { AyahSheet } from "./AyahSheet";
 
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
@@ -43,6 +43,41 @@ export function QuranReader({ surah, ayahs, basmala, translation }: { surah: num
   const firstMarker = markers.get(1);
 
   useEffect(() => setLast(surah), [surah, setLast]);
+
+  // آخر آية وصلها الزائر: أول آية باينة تحت الهيدر، بتتحفظ بعد ما السكرول يهدى
+  useEffect(() => {
+    let timer = 0;
+    let saved = 0;
+    const spot = () => {
+      const els = document.querySelectorAll<HTMLElement>('[id^="ayah-"]');
+      const line = window.innerHeight * 0.3;
+      let n = 0;
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > 80) {
+          n = Number(el.id.slice(5));
+          if (r.top <= line) continue;
+          break;
+        }
+      }
+      return n;
+    };
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const n = spot();
+        if (n && n !== saved) {
+          saved = n;
+          saveReadingSpot(surah, n);
+        }
+      }, 700);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
+  }, [surah]);
 
   // جاي من نتيجة بحث (أو علامة): الآية اللي في الرابط (#ayah-12) بتتعلّم وتنزل الشاشة عليها،
   // والعلامة بتخف لوحدها بعد شوية

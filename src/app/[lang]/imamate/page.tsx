@@ -1,3 +1,4 @@
+import Link from "@/lib/i18n/nav";
 import { LatestPrayerCard } from "@/components/LatestPrayerCard";
 import type { Metadata } from "next";
 import { recordings } from "@/lib/api";
@@ -78,9 +79,6 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
       <div className="flex flex-col gap-10">
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{t("جدول إمامة الشيخ")}</h1>
-          <p className="max-w-2xl leading-7 text-muted sm:text-lg sm:leading-8">
-            {t("مواعيد إمامة الشيخ في المسجد الحرام، والوقت المكتوب وقت الأذان بتوقيت مكة.")}
-          </p>
         </header>
 
         {days.length > 0 ? (
@@ -174,9 +172,6 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
                 <h2 id="away-title" className="font-display text-3xl font-bold leading-tight text-gold-soft sm:text-4xl">
                   {t("الشيخ ليس في جدول الإمامة حاليًا")}
                 </h2>
-                <p className="text-lg leading-8 text-muted">
-                  {t("لا توجد مواعيد معلنة حاليًا، وسنضيفها هنا فور إعلانها.")}
-                </p>
               </div>
               {latest[0] && (
                 <div className="w-full max-w-lg">
@@ -190,30 +185,25 @@ export default async function ImamatePage(props: { params: Promise<LangParams> }
         )}
 
         <section aria-labelledby="subscribe-title" className="glass-card flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-col gap-1">
-            <h2 id="subscribe-title" className="font-display text-2xl font-bold text-gold-soft">
-              
-              {t("اشترك في التقويم")}
-            </h2>
-            <p className="leading-7 text-muted">
-              
-              {t("كل موعد جديد ينزل في تقويمك تلقائيًا، مع تنبيه قبلها بنص ساعة.")}
-            </p>
-          </div>
-          <CalendarButtons google={google} webcal={webcal} feed={feed} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-sm leading-6 text-muted">{t("تطبيق آخر؟ أضف هذا الرابط كتقويم بالاشتراك:")}</p>
+          <h2 id="subscribe-title" className="font-display text-2xl font-bold text-gold-soft">
+            {t("اشترك في التقويم")}
+          </h2>
+          {/* زرارين حسب الجهاز، ونسخ الرابط لأي تقويم تاني */}
+          <div className="flex flex-wrap items-center gap-3">
+            <CalendarButtons google={google} webcal={webcal} feed={feed} />
             <CopyFeed feed={feed} />
           </div>
         </section>
 
         {latest.length > 0 && (
           <section aria-labelledby="latest-title" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1 px-1">
+            <div className="flex items-center justify-between gap-3 px-1">
               <h2 id="latest-title" className="font-display text-2xl font-bold text-gold-soft">
                 {t("آخر صلوات الشيخ في الحرم")}
               </h2>
-              <p className="leading-7 text-muted">{t("فاتتك الصلاة؟ اسمعها كاملة من غير إعلانات.")}</p>
+              <Link href="/fard" className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-gold-soft transition-colors hover:border-gold/50">
+                {t("كل الفروض")}
+              </Link>
             </div>
             <RecordingList
               items={latest.slice(1)}

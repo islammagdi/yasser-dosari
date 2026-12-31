@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/lib/i18n/nav";
 import { useL } from "@/lib/i18n/client";
 import type { Recording } from "@/types";
 import { usePlayer } from "./PlayerProvider";
@@ -18,13 +19,17 @@ export function LatestPrayerCard({ recording, label }: { recording: Recording; l
   const sub = recSubtitle(recording);
   const play = () => (isCurrent ? p.toggle() : p.playQueue([recording], 0));
   return (
+    <div className="flex w-full flex-col gap-2">
+    {/* العنوان برّه الكارت عشان يبقى واضح إن ده «آخر صلاة» */}
+    <h3 className="px-1 text-sm font-bold text-gold">{label}</h3>
     <div className="flex w-full items-center gap-4 rounded-2xl border border-line bg-ink/50 p-3 text-start sm:p-4">
-      <RecordingCover recording={recording} sizes="88px" className="h-[72px] w-[72px] flex-none rounded-xl sm:h-[88px] sm:w-[88px]" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-xs font-semibold text-gold">{label}</span>
-        <b className="line-clamp-2 text-[15px] leading-6 sm:text-base">{recTitle(recording)}</b>
-        <span className="truncate text-xs text-muted">{[sub, formatDuration(recording.durationSec)].filter(Boolean).join(" · ")}</span>
-      </div>
+      <Link href={`/${recording.category}/${recording.id}`} className="flex min-w-0 flex-1 items-center gap-4">
+        <RecordingCover recording={recording} sizes="88px" className="h-[72px] w-[72px] flex-none rounded-xl sm:h-[88px] sm:w-[88px]" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <b className="line-clamp-2 text-[15px] leading-6 sm:text-base">{recTitle(recording)}</b>
+          <span className="truncate text-xs text-muted">{[sub, formatDuration(recording.durationSec)].filter(Boolean).join(" · ")}</span>
+        </span>
+      </Link>
       <button
         type="button"
         onClick={play}
@@ -33,6 +38,7 @@ export function LatestPrayerCard({ recording, label }: { recording: Recording; l
       >
         {playingNow ? <PauseIcon className="h-6 w-6" /> : <PlayIcon className="h-6 w-6" />}
       </button>
+    </div>
     </div>
   );
 }

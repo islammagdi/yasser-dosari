@@ -1375,4 +1375,6 @@ export const EN: Record<string, string> = {
   "صلوات الآيات والاستسقاء": "Eclipse and rain prayers",
   "النص": "Text",
   "اتشالت من الجهاز": "Removed from this device",
+  "مسح السجل": "Clear history",
+  "كل الفروض": "All prayers",
 };

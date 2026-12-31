@@ -100,16 +100,17 @@ function StarNum({ n }: { n: number }) {
 
 const ayahsOf = (s: SurahInfo) => s.ayahs || AYAH_COUNTS[s.n - 1] || 0;
 
-/** «كمّل قراءة»: العلامة لو فيه، وإلا آخر سورة اتفتحت، والدايرة = لحد فين في السورة */
+/** «كمّل من حيث وقفت»: آخر آية وصلها الزائر وهو بيقرا، وإلا العلامة، وإلا آخر سورة. والدايرة = لحد فين في السورة */
 function ContinueReading({ surahs }: { surahs: SurahInfo[] }) {
   const { t, toArabicDigits, surahTitle } = useL();
-  const { ready, last, bookmark } = useReading();
-  if (!ready || (!bookmark && !last)) return null;
-  const surah = bookmark?.surah ?? last!;
-  const ayah = bookmark && bookmark.surah === surah ? bookmark.ayah : 1;
+  const { ready, last, lastAt, bookmark } = useReading();
+  if (!ready || (!lastAt && !bookmark && !last)) return null;
+  const spot = lastAt ?? bookmark;
+  const surah = spot?.surah ?? last!;
+  const ayah = spot && spot.surah === surah ? spot.ayah : 1;
   const info = surahs.find((s) => s.n === surah);
   const total = info ? ayahsOf(info) : AYAH_COUNTS[surah - 1];
-  const frac = bookmark && total ? Math.min(1, ayah / total) : 0;
+  const frac = spot && total ? Math.min(1, ayah / total) : 0;
   const r = 22;
   const c = 2 * Math.PI * r;
   return (
@@ -124,10 +125,10 @@ function ContinueReading({ surahs }: { surahs: SurahInfo[] }) {
         </g>
       </svg>
       <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[11px] font-semibold leading-[15px] text-[#E7CD94]">{bookmark ? t("كمّل قراءة") : t("آخر سورة قرأتها")}</span>
+        <span className="text-[11px] font-semibold leading-[15px] text-[#E7CD94]">{lastAt ? t("كمّل من حيث وقفت") : bookmark ? t("كمّل قراءة") : t("آخر سورة قرأتها")}</span>
         <span className="truncate text-[34px] leading-[1.2] rtl:font-ruqaa ltr:text-[26px] ltr:font-bold">{surahTitle(surah)}</span>
         <span className="text-xs leading-4 text-[#F4EEE1]/75">
-          {bookmark ? `${t("الآية")} ${toArabicDigits(ayah)} · ` : ""}
+          {spot ? `${t("الآية")} ${toArabicDigits(ayah)} · ` : ""}
           {t("الجزء")} {toArabicDigits(juzOf(surah, ayah))}
         </span>
       </span>
