@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
+import Link from "@/lib/i18n/nav";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
@@ -201,25 +203,27 @@ export function FardBrowser({ items, years, yearCounts = {} }: { items: Recordin
                       {!lastRow && <span aria-hidden className="absolute bottom-[-8px] top-[52px] start-[21px] w-0.5 bg-line" />}
                       {pill}
                       {rec ? (
-                        <button
-                          type="button"
-                          onClick={() => (current ? player.toggle() : playRun(run.items.indexOf(rec)))}
-                          {...longPress(() => menu.open(rec))}
-                          aria-label={playing ? t("إيقاف مؤقت") : t("تشغيل")}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-start select-none [-webkit-touch-callout:none]"
-                        >
-                          <span className="flex min-w-0 flex-1 flex-col">
+                        <>
+                          {/* الاسم بيودّي لصفحة التلاوة، والزرار بيشغّلها */}
+                          <Link
+                            href={`/${rec.category}/${rec.id}`}
+                            {...longPress(() => menu.open(rec))}
+                            className="flex min-w-0 flex-1 flex-col text-start select-none [-webkit-touch-callout:none]"
+                          >
                             <span className="truncate text-[14px] font-semibold leading-5">{recSubtitle(rec) || prayerName(rec.prayer)}</span>
                             <span className="text-[11px] text-muted">{formatDuration(rec.durationSec)}</span>
-                          </span>
-                          <span
-                            className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border ${
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => (current ? player.toggle() : playRun(run.items.indexOf(rec)))}
+                            aria-label={`${playing ? t("إيقاف مؤقت") : t("تشغيل")} ${recSubtitle(rec) || prayerName(rec.prayer)}`}
+                            className={`flex h-11 w-11 flex-none items-center justify-center rounded-full border ${
                               current ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line-strong"
                             }`}
                           >
                             {playing ? <PauseIcon className="h-[13px] w-[13px]" /> : <PlayIcon className="h-[13px] w-[13px]" />}
-                          </span>
-                        </button>
+                          </button>
+                        </>
                       ) : (
                         <span className="flex-1 text-xs text-muted/70">{t("مفيش تسجيل")}</span>
                       )}
@@ -280,6 +284,7 @@ function MonthSheet({
 }) {
   const { t, lang, toArabicDigits, hijriMonthName } = useL();
   const titleId = useId();
+  useBackClose(true, onClose);
   useEffect(() => {
     const unlock = lockScroll();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();

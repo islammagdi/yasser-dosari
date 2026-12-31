@@ -22,7 +22,8 @@ export function OfflineBar() {
   useEffect(() => {
     if (!navigator.onLine && path === "/" && !sessionStorage.getItem("yd-offline-home")) {
       sessionStorage.setItem("yd-offline-home", "1");
-      router.replace("/saved");
+      // push مش replace: الرئيسية تفضل تحتها، فالرجوع ميخرجش من التطبيق
+      router.push("/saved");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

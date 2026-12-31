@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/lib/i18n/nav";
 import { Suspense, useMemo, useState } from "react";
 import { useSessionState } from "@/lib/useSessionState";
 import { useSearchParams } from "next/navigation";
@@ -101,20 +102,26 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
       )}
 
       {featured && (
-        <button
-          type="button"
-          onClick={() => play(0)}
+        <div className="relative">
+        <Link
+          href={`/${featured.category}/${featured.id}`}
           {...longPress(() => menu.open(featured))}
-          className="relative flex h-[190px] flex-col justify-end gap-1 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#7A2B45] via-[#5A1F33] to-[#2A0E18] p-[18px] text-start text-[#F4EEE1] shadow-float"
+          className="relative flex h-[190px] flex-col justify-end gap-1 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#7A2B45] via-[#5A1F33] to-[#2A0E18] p-[18px] pe-[84px] text-start text-[#F4EEE1] shadow-float select-none [-webkit-touch-callout:none]"
         >
           <span aria-hidden className="pattern-stars absolute inset-0 opacity-10" />
           <span className="relative text-[11px] font-semibold text-[#E7CD94]">{t("أُضيفت حديثًا")}</span>
           <span className="relative rtl:font-ruqaa text-[32px] font-bold leading-[1.2]">{recTitle(featured)}</span>
           {recSubtitle(featured) && <span className="relative line-clamp-1 text-xs text-[#F4EEE1]/75">{recSubtitle(featured)}</span>}
-          <span className="absolute bottom-[18px] end-[18px] grid h-[52px] w-[52px] place-items-center rounded-full bg-[#E7CD94] text-[#2A0E18]">
+        </Link>
+          <button
+            type="button"
+            onClick={() => play(0)}
+            aria-label={`${player.current?.id === featured.id && player.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")} ${recTitle(featured)}`}
+            className="absolute bottom-[18px] end-[18px] grid h-[52px] w-[52px] place-items-center rounded-full bg-[#E7CD94] text-[#2A0E18]"
+          >
             {player.current?.id === featured.id && player.isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
-          </span>
-        </button>
+          </button>
+        </div>
       )}
 
       {list.length === 0 && <EmptyState icon="recordings" title={t("لسه مفيش تسجيلات هنا")} body={t("أول ما تتضاف هتلاقيها هنا، ولو مفعّل الإشعارات هتوصلك على طول.")} />}
@@ -132,7 +139,9 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
           const hijri = khutbah ? hijriParts(r.date, lang) : null;
           return (
             <li key={r.id} className="border-b border-line last:border-0">
-              <button type="button" onClick={() => play(i)} {...longPress(() => menu.open(r))} className="flex w-full items-center gap-3 py-2.5 text-start select-none [-webkit-touch-callout:none]">
+              <div className="flex w-full items-center gap-3 py-2.5">
+              {/* الاسم والغلاف بيودّوا لصفحة التلاوة، والزرار بيشغّلها */}
+              <Link href={`/${r.category}/${r.id}`} {...longPress(() => menu.open(r))} className="flex min-w-0 flex-1 items-center gap-3 text-start select-none [-webkit-touch-callout:none]">
                 {hijri ? (
                   // الخطب: التاريخ هو الغلاف (اليوم بالرقعة والشهر بالدهبي)
                   <span className="relative flex h-[60px] w-[60px] flex-none flex-col items-center justify-center overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1F4258] to-[#0E2130] shadow-float">
@@ -150,10 +159,16 @@ function List({ items, kind, type }: { items: Recording[]; kind: "lectures" | "r
                   </span>
                   <span className="truncate text-xs text-muted">{meta}</span>
                 </span>
-                <span className={`grid h-[38px] w-[38px] flex-none place-items-center rounded-full border ${current ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line-strong"}`}>
+              </Link>
+                <button
+                  type="button"
+                  onClick={() => play(i)}
+                  aria-label={`${playing ? t("إيقاف مؤقت") : t("تشغيل")} ${recTitle(r)}`}
+                  className={`grid h-11 w-11 flex-none place-items-center rounded-full border ${current ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line-strong"}`}
+                >
                   {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
-                </span>
-              </button>
+                </button>
+              </div>
             </li>
           );
         })}

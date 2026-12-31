@@ -11,7 +11,7 @@ const CATS = CATEGORIES.map((c) => c.slug);
 const ROOTS = new Set(["/", "/radio", "/clips", "/library", ...CATS.map((c) => `/${c}`)]);
 
 /** صفحات فيها رجوع خاص بيها في تصميمها (صفحة التلاوة، البحث، الإعدادات، القارئ، القوايم) */
-const OWN: RegExp[] = [new RegExp(`^/(${CATS.join("|")})/[^/]+$`), /^\/search/, /^\/settings/, /^\/quran\/\d+/, /^\/playlists\/.+/, /^\/favorites/, /^\/nights\/\d+\/\d+/];
+const OWN: RegExp[] = [new RegExp(`^/(${CATS.join("|")})/[^/]+$`), /^\/search/, /^\/settings/, /^\/quran\/\d+/, /^\/playlists\/.+/, /^\/favorites/, /^\/saved/, /^\/nights\/\d+\/\d+/];
 
 /**
  * عدد الصفحات اللي ورانا جوه الموقع في التاب ده (تنقّل جديد +١، رجوع −١).
@@ -51,6 +51,23 @@ export function MobileBack() {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // التطبيق اتفتح على صفحة جوّه (من إشعار أو لينك): نحط الرئيسية تحتها في السجل،
+  // عشان رجوع الموبايل يروح للرئيسية بدل ما يخرج من التطبيق
+  useEffect(() => {
+    const app = window.matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://");
+    if (!app || window.history.length > 1) return;
+    const path = window.location.pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+    if (path === "/") return;
+    const here = window.location.href;
+    const state = window.history.state;
+    try {
+      window.history.replaceState(null, "", window.location.pathname.startsWith("/en") ? "/en" : "/");
+      window.history.pushState(state, "", here);
+    } catch {
+      /* السجل مش متاح */
+    }
   }, []);
 
   // عدّاد الصفحات اللي ورانا جوه الموقع: تنقّل جديد +١، رجوع −١

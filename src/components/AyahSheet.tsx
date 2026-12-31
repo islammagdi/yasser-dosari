@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { toast } from "@/lib/toast";
 import { useL } from "@/lib/i18n/client";
 import { toArabicDigits as arDigits } from "@/lib/format";
@@ -58,6 +59,7 @@ export function AyahSheet({ surah, ayah, text, ayahs, bookmarked, onToggleBookma
     };
   }, [surah, ayah, meaning]);
 
+  useBackClose(true, onClose);
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

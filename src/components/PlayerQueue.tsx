@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { EmptyState } from "./EmptyState";
 
 import { useL } from "@/lib/i18n/client";
@@ -132,6 +133,7 @@ function QueueSheet({ onClose }: { onClose: () => void }) {
       setPull(0);
     },
   };
+  useBackClose(true, onClose);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     panel.current?.focus();

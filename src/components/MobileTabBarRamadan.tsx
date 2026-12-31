@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { SyncRow } from "./SyncButton";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -30,6 +31,7 @@ export function MobileTabBarRamadan() {
 
   // اللوحة بتتقفل لما تروح صفحة تانية
   useEffect(() => setSheet(null), [pathname]);
+  useBackClose(!!sheet, () => setSheet(null));
   useEffect(() => {
     if (!sheet) return;
     const unlock = lockScroll();

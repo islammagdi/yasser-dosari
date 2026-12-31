@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useL } from "@/lib/i18n/client";
@@ -43,6 +44,7 @@ export function RecordingMenu({
   const [view, setView] = useState<"main" | "lists">(startOnLists ? "lists" : "main");
   const [newName, setNewName] = useState("");
 
+  useBackClose(true, onClose);
   useEffect(() => {
     const unlock = lockScroll();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/lib/i18n/nav";
 import { useMemo } from "react";
 import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
@@ -110,24 +111,27 @@ export function TaraweehBrowser({ items, years }: { items: Recording[]; years: n
             const meta = [recSubtitle(r), formatDuration(r.durationSec)].filter(Boolean).join(" · ");
             return (
               <li key={r.id} className="border-t border-line first:border-0">
-                <button
-                  type="button"
-                  onClick={() => (current ? player.toggle() : player.playQueue(recs, i))}
-                  {...longPress(() => menu.open(r))}
-                  className="flex w-full items-center gap-3 py-2.5 text-start select-none [-webkit-touch-callout:none]"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
+                <div className="flex w-full items-center gap-3 py-2.5">
+                  {/* الاسم بيودّي لصفحة التلاوة، والزرار بيشغّلها */}
+                  <Link
+                    href={`/${r.category}/${r.id}`}
+                    {...longPress(() => menu.open(r))}
+                    className="flex min-w-0 flex-1 flex-col text-start select-none [-webkit-touch-callout:none]"
+                  >
                     <span className={`truncate text-[15px] font-semibold leading-6 ${current ? "text-gold-soft" : ""}`}>{partLabel(r)}</span>
                     {meta && <span className="truncate text-xs text-muted">{meta}</span>}
-                  </span>
-                  <span
-                    className={`grid h-[38px] w-[38px] flex-none place-items-center rounded-full border ${
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => (current ? player.toggle() : player.playQueue(recs, i))}
+                    aria-label={`${playing ? t("إيقاف مؤقت") : t("تشغيل")} ${partLabel(r)}`}
+                    className={`grid h-11 w-11 flex-none place-items-center rounded-full border ${
                       current ? "border-accent bg-accent text-[#fff] dark:text-accent-ink" : "border-line-strong"
                     }`}
                   >
                     {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
-                  </span>
-                </button>
+                  </button>
+                </div>
               </li>
             );
           })}

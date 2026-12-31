@@ -6,7 +6,7 @@ import { useL } from "@/lib/i18n/client";
 import Link, { useRouter } from "@/lib/i18n/nav";
 import { usePlaylists } from "@/lib/usePlaylists";
 import { useFavorites } from "@/lib/useFavorites";
-import { canSaveOffline, saveOffline, useOffline } from "@/lib/offline";
+import { canSaveOffline, removeOffline, saveOffline, useOffline } from "@/lib/offline";
 import { isPlayable } from "@/lib/labels";
 import { normalizeArabic } from "@/lib/format";
 import { filterLabel, filterOf, listTotalLabel, PLAYLIST_FILTERS, playlistTone, type PlaylistFilter } from "@/lib/playlistCover";
@@ -44,15 +44,19 @@ function shuffled<T>(list: T[]): T[] {
  * - favorites: نفس الصفحة للمفضلة (قايمة ثابتة: من غير تغيير اسم أو حذف أو سحب، والأحدث فوق،
  *   والقلب في الصف هو زرار الإزالة). top: حاجة بتتعرض فوق الليست (المقتطفات المحفوظة).
  * - shared: قايمة جاية من لينك مشاركة: للعرض والتشغيل بس، وفيه زرار «احفظها عندي».
+ * - saved: المحفوظات (التلاوات اللي على الجهاز): ثابتة زي المفضلة، وX في الصف بتشيلها من الجهاز.
+ * على الموبايل: الغلاف مالي أعلى الصفحة وبيبهت في لونها، زي صفحة التلاوة، والاسم والأزرار تحته.
  */
 export function PlaylistDetail({
   id = "",
   favorites,
   shared,
+  saved,
 }: {
   id?: string;
   favorites?: { items: Recording[]; top?: React.ReactNode };
   shared?: { name: string; key: string; items: Recording[] };
+  saved?: { items: Recording[]; ready: boolean; top?: React.ReactNode; size?: string };
 }) {
   const l = useL();
   const { t, recTitle, recSubtitle, formatDuration, toArabicDigits, comma, href } = l;
@@ -64,10 +68,13 @@ export function PlaylistDetail({
   const goBack = useGoBack();
 
   const isFav = !!favorites;
-  const readOnly = isFav || !!shared;
+  const isSaved = !!saved;
+  const readOnly = isFav || !!shared || isSaved;
   const list = favorites
     ? { id: "favorites", name: t("المفضلة"), items: favorites.items }
-    : shared
+    : saved
+      ? { id: "saved", name: t("المحفوظات"), items: saved.items }
+      : shared
       ? { id: shared.key, name: shared.name, items: shared.items }
       : pl.lists.find((x) => x.id === id);
   const items = list?.items ?? NO_ITEMS;
@@ -101,7 +108,7 @@ export function PlaylistDetail({
 
   const drag = useDragReorder(items.length, (from, to) => pl.reorder(id, from, to));
 
-  if (!(isFav ? fav.ready : pl.ready) && !shared) return <div className="min-h-[60vh]" />;
+  if (!(isFav ? fav.ready : isSaved ? saved.ready : pl.ready) && !shared) return <div className="min-h-[60vh]" />;
   if (!list)
     return (
       <div className="flex flex-col items-start gap-4 py-12">
@@ -176,13 +183,40 @@ export function PlaylistDetail({
   const iconBtn = "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line-strong text-text transition-colors hover:border-gold/60 hover:text-gold-soft disabled:opacity-40";
 
   // على الموبايل: لون الغلاف بيغطي أعلى الصفحة ويخف لتحت (زي التصميم)، للمفضلة والقوايم والقوايم المتشاركة
-  const wash = isFav ? "from-[#7A2338] to-[#35101C]" : playlistTone(list.id);
+  const wash = isFav ? "from-[#7A2338] to-[#35101C]" : isSaved ? "from-[#1E4A3C] to-[#0B1F18]" : playlistTone(list.id);
+  const image = "cover" in list ? list.cover : undefined;
+  const backTo = isFav || shared || isSaved ? "/library" : "/playlists";
+  const fade = "linear-gradient(180deg,#000 0%,#000 46%,rgba(0,0,0,.5) 70%,transparent 94%)";
 
   return (
     <div className="relative isolate flex flex-col gap-6">
+      {/* الموبايل: الغلاف بعرض الشاشة فوق، وبيبهت في لون الصفحة قبل الاسم */}
+      <div className="relative -mx-4 -mt-6 h-[min(100vw,420px)] md:hidden">
+        <PlaylistCover
+          id={list.id}
+          name={list.name}
+          favorites={isFav}
+          saved={isSaved}
+          image={image}
+          hero
+          className="absolute inset-0 h-full w-full !ring-0"
+          style={{ WebkitMaskImage: fade, maskImage: fade }}
+        />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/40 to-transparent" />
+        <button
+          type="button"
+          onClick={() => goBack(backTo)}
+          aria-label={t("رجوع")}
+          className="absolute start-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-black/30 text-[#F4EEE1] backdrop-blur-md"
+        >
+          <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
       <div
         aria-hidden
-        className={`pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[400px] bg-gradient-to-b ${wash} opacity-80 [-webkit-mask-image:linear-gradient(to_bottom,#000_35%,transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] xl:hidden`}
+        className={`pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[400px] bg-gradient-to-b ${wash} opacity-80 [-webkit-mask-image:linear-gradient(to_bottom,#000_35%,transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] max-md:hidden xl:hidden`}
       />
       {/* الكمبيوتر: لينك لصفحة القوايم */}
       <Link href="/playlists" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted hover:text-text max-xl:hidden">
@@ -194,8 +228,8 @@ export function PlaylistDetail({
       {/* الموبايل: رجوع حقيقي للصفحة اللي قبلها (مكتبتي أو القوايم)، مش لينك لقدّام، عشان الرجوع ميلفّش بين المفضلة والقوايم */}
       <button
         type="button"
-        onClick={() => goBack(isFav || shared ? "/library" : "/playlists")}
-        className="-ms-2 -mt-2 inline-flex h-11 w-fit items-center gap-1.5 rounded-full pe-3 ps-2 text-[15px] font-semibold text-[#F4EEE1] xl:hidden"
+        onClick={() => goBack(backTo)}
+        className="-ms-2 -mt-2 inline-flex h-11 w-fit items-center gap-1.5 rounded-full pe-3 ps-2 text-[15px] font-semibold text-[#F4EEE1] max-md:hidden xl:hidden"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-[22px] w-[22px] ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12h14M13 6l6 6-6 6" />
@@ -204,10 +238,10 @@ export function PlaylistDetail({
       </button>
 
       {/* minmax(0,1fr): العمود ميكبرش عن عرض الشاشة لو جواه خانة أو أزرار عريضة (كانت بتطلع برّه من الشمال) */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-8 max-md:-mt-[5.5rem] lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
         {/* ---------- الجنب: الكوفر والاسم والأزرار ---------- */}
         <aside className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-end lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:self-start">
-          <PlaylistCover id={list.id} name={list.name} favorites={isFav} image={"cover" in list ? list.cover : undefined} className="aspect-square w-48 self-center rounded-[28px] shadow-float sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
+          <PlaylistCover id={list.id} name={list.name} favorites={isFav} saved={isSaved} image={image} className="aspect-square w-48 self-center rounded-[28px] shadow-float max-md:hidden sm:w-56 sm:self-auto lg:w-full" nameClassName="text-[2.1rem] sm:text-5xl lg:text-[3.4rem]" />
 
           {!readOnly && (
             <input
@@ -319,7 +353,10 @@ export function PlaylistDetail({
                 )}
               </div>
             )}
-            <p className="text-sm text-muted">{listTotalLabel(items, l)}</p>
+            <p className="text-sm text-muted">
+              {listTotalLabel(items, l)}
+              {saved?.size ? ` · ${saved.size}` : ""}
+            </p>
 
             <div className={`flex items-center gap-3 ${items.length ? "" : "hidden"}`}>
               <button
@@ -335,7 +372,7 @@ export function PlaylistDetail({
                 <ShuffleIcon />
               </button>
               {/* أوفلاين: أيقونة بس في نفس الصف، بتبقى ✓ لما القايمة كلها تتحفظ، ونسبة وهي بتتحفظ */}
-              {savable.length > 0 && !shared &&
+              {savable.length > 0 && !shared && !isSaved &&
                 (missing.length === 0 ? (
                   <Link href="/saved" aria-label={t("القائمة كلها محفوظة بدون إنترنت")} title={t("القائمة كلها محفوظة بدون إنترنت")} className={`${iconBtn} border-gold/50 text-gold-soft`}>
                     <CheckIcon />
@@ -395,6 +432,7 @@ export function PlaylistDetail({
         {/* ---------- الفلاتر والليست ---------- */}
         <section aria-label={t("تلاوات القائمة")} className="flex min-w-0 flex-col gap-4">
           {favorites?.top}
+          {saved?.top}
           {(present.length > 1 || items.length > SEARCH_FROM) && (
             <div className="flex flex-wrap items-center gap-2">
               {present.length > 1 && (
@@ -433,6 +471,13 @@ export function PlaylistDetail({
           {items.length === 0 ? (
             shared ? (
               <EmptyState icon="list" title={t("التلاوات في الرابط ده مش متاحة دلوقتي")} body={t("ممكن تكون اتشالت من الموقع. جرّب تفتح الرابط تاني بعدين.")} />
+            ) : isSaved ? (
+              <EmptyState
+                icon="download"
+                title={t("لسه مفيش تلاوات محفوظة")}
+                body={t("افتح أي تلاوة ودوس «حفظ»، وتقدر تسمعها بعد كده في أي مكان حتى من غير إنترنت.")}
+                action={{ href: "/", label: t("تصفّح التلاوات") }}
+              />
             ) : isFav ? (
               <EmptyState
                 icon="heart"
@@ -525,6 +570,19 @@ export function PlaylistDetail({
                     >
                       <HeartIcon filled={liked} className="h-5 w-5" />
                     </button>
+                    {isSaved && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void removeOffline(r.id);
+                          toast(t("اتشالت من الجهاز"));
+                        }}
+                        aria-label={t("حذف {x} من الجهاز", { x: recTitle(r) })}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:text-[#E5636B]"
+                      >
+                        <XIcon />
+                      </button>
+                    )}
                     {!readOnly && (
                     <button
                       type="button"

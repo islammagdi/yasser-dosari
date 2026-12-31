@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useL } from "@/lib/i18n/client";
 import Link, { useRouter } from "@/lib/i18n/nav";
@@ -51,6 +52,7 @@ export function MushafSearch({ surahs, onClose }: { surahs: SurahInfo[]; onClose
   const [res, setRes] = useState<{ q: string; hits: AyahHit[]; total: number } | "loading" | "error" | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  useBackClose(true, onClose);
   useEffect(() => {
     setRecent(readRecent());
     input.current?.focus();

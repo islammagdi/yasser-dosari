@@ -190,10 +190,10 @@ function RecCard({ r, queue, at, progress, meta, size = 140 }: { r: Recording; q
   const current = p.current?.id === r.id;
   const i = Math.max(0, queue.indexOf(r));
   return (
-    <li className="flex-none snap-start" style={{ width: size }}>
-      <button
-        type="button"
-        onClick={() => (current ? p.toggle() : p.playQueue(queue, i, at))}
+    <li className="relative flex-none snap-start" style={{ width: size }}>
+      {/* الكارت بيودّي لصفحة التلاوة، وزرار التشغيل اللي على الغلاف بيشغّلها */}
+      <Link
+        href={`/${r.category}/${r.id}`}
         {...longPress(() => menu.open(r))}
         className="flex w-full select-none flex-col gap-2 text-start [-webkit-touch-callout:none]"
       >
@@ -204,16 +204,19 @@ function RecCard({ r, queue, at, progress, meta, size = 140 }: { r: Recording; q
               <span className="absolute inset-y-0 start-0 rounded-sm bg-[#E7CD94]" style={{ width: `${Math.min(100, progress * 100)}%` }} />
             </span>
           )}
-          {current && (
-            <span className="absolute end-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-[#E7CD94] text-[#1A1408]">
-              {p.isPlaying ? <PauseIcon className="h-3 w-3" /> : <PlayIcon className="h-3 w-3" />}
-            </span>
-          )}
         </span>
         <span className="flex flex-col gap-px">
           <span className="line-clamp-2 text-[13px] font-semibold leading-[18px]">{l.recTitle(r)}</span>
           {meta && <span className="truncate text-[11px] leading-[15px] text-muted">{meta}</span>}
         </span>
+      </Link>
+      <button
+        type="button"
+        onClick={() => (current ? p.toggle() : p.playQueue(queue, i, at))}
+        aria-label={`${current && p.isPlaying ? l.t("إيقاف مؤقت") : l.t("تشغيل")} ${l.recTitle(r)}`}
+        className={`absolute end-2 top-2 grid h-10 w-10 place-items-center rounded-full shadow-float ${current ? "bg-[#E7CD94] text-[#1A1408]" : "bg-black/45 text-[#F4EEE1] backdrop-blur-sm"}`}
+      >
+        {current && p.isPlaying ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
       </button>
       {menu.node}
     </li>

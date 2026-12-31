@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -404,6 +405,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
     setClosing(true);
     setTimeout(onClose, 230);
   };
+  useBackClose(true, () => close.current());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);

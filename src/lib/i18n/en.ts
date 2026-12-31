@@ -1374,4 +1374,5 @@ export const EN: Record<string, string> = {
   "صلوات العيدين": "Both Eid prayers",
   "صلوات الآيات والاستسقاء": "Eclipse and rain prayers",
   "النص": "Text",
+  "اتشالت من الجهاز": "Removed from this device",
 };

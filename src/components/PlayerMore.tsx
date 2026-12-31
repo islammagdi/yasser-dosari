@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { shareUrl } from "@/lib/site";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
@@ -127,6 +128,7 @@ export function PlayerMenu({
   useEffect(() => {
     if (open) setView("main");
   }, [open]);
+  useBackClose(open, () => setOpen(false));
 
   if (!r) return null;
   const go = () => {

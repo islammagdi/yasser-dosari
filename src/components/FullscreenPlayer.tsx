@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { useL } from "@/lib/i18n/client";
 import Link from "@/lib/i18n/nav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -68,6 +69,9 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(() => closeRef.current(), reduce ? 0 : SHEET_MS);
   }, []);
+
+  // رجوع الموبايل بيقفل المشغّل الكبير بدل ما يرجع صفحة أو يخرج من التطبيق
+  useBackClose(true, requestClose);
 
   // السحب لتحت بيقفل (لو الشاشة مش متسكرولة)، والسحب القصير بيرجع مكانه
   useEffect(() => {

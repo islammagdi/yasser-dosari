@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/lib/i18n/nav";
 import { useMemo } from "react";
 import { useSessionState } from "@/lib/useSessionState";
 import { useL } from "@/lib/i18n/client";
@@ -106,20 +107,31 @@ export function MushafBrowser({ items }: { items: Recording[] }) {
           const current = player.current?.id === r.id;
           return (
             <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => (current ? player.toggle() : playFrom(i))}
-                {...longPress(() => menu.open(r))}
-                className={`flex h-14 w-full items-center gap-2 rounded-[14px] border px-2.5 text-start select-none [-webkit-touch-callout:none] ${current ? "border-gold bg-surface" : "border-line bg-surface"}`}
-              >
-                <span className="relative grid h-[30px] w-[30px] flex-none place-items-center">
-                  <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 h-full w-full text-gold">
-                    <path d={STAR} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" strokeOpacity=".75" />
+              <div className={`flex h-14 w-full items-center rounded-[14px] border ${current ? "border-gold bg-surface" : "border-line bg-surface"}`}>
+                {/* النجمة بتشغّل السورة (وبتبقى زرار تشغيل/إيقاف وهي شغّالة)، والاسم بيودّي لصفحتها */}
+                <button
+                  type="button"
+                  onClick={() => (current ? player.toggle() : playFrom(i))}
+                  aria-label={`${current && player.isPlaying ? t("إيقاف مؤقت") : t("تشغيل")} ${r.surah ? surahName(r.surah) : r.title}`}
+                  className="relative grid h-14 w-11 flex-none place-items-center"
+                >
+                  <svg aria-hidden viewBox="0 0 24 24" className="absolute left-1/2 top-1/2 h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 text-gold">
+                    <path d={STAR} fill={current ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" strokeOpacity=".75" />
                   </svg>
-                  <span className="relative text-[10px] font-bold text-gold-soft">{r.surah ? toArabicDigits(r.surah) : ""}</span>
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{r.surah ? surahName(r.surah) : r.title}</span>
-              </button>
+                  {current ? (
+                    <span className="relative text-accent-ink">{player.isPlaying ? <PauseIcon className="h-3 w-3" /> : <PlayIcon className="h-3 w-3" />}</span>
+                  ) : (
+                    <span className="relative text-[10px] font-bold text-gold-soft">{r.surah ? toArabicDigits(r.surah) : ""}</span>
+                  )}
+                </button>
+                <Link
+                  href={`/${r.category}/${r.id}`}
+                  {...longPress(() => menu.open(r))}
+                  className="flex h-full min-w-0 flex-1 items-center pe-2.5 text-start text-[13px] font-semibold select-none [-webkit-touch-callout:none]"
+                >
+                  <span className="truncate">{r.surah ? surahName(r.surah) : r.title}</span>
+                </Link>
+              </div>
             </li>
           );
         })}
