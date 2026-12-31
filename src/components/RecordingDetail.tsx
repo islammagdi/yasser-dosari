@@ -13,7 +13,7 @@ import { useProgressTime } from "@/lib/useProgress";
 import { usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
 import { AddToPlaylist } from "./AddToPlaylist";
-import { SaveOffline } from "./SaveOffline";
+import { usePlayerActions } from "./PlayerMore";
 import { ReportProblem } from "./ReportProblem";
 import { ShareBox } from "./ShareBox";
 import { HeartIcon, PauseIcon, PlayIcon } from "./icons";
@@ -30,6 +30,10 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
   // لو بدأها قبل كده: الزرار بيقول "أكمل من" وبيكمّل من مكانه
   const resumeSec = useProgressTime(r.id);
   const fav = useFavorites();
+  const act = usePlayerActions(r);
+  // الحفظ بدون نت بيتعرف على الجهاز بس: يظهر بعد التحميل عشان السيرفر والمتصفح يرسموا نفس الحاجة
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const category = getCategory(r.category);
   const isCurrent = p.current?.id === r.id;
   const playingNow = isCurrent && p.isPlaying;
@@ -147,6 +151,25 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
               >
                 <HeartIcon filled={favorite} className="h-6 w-6" />
               </button>
+              {/* الحفظ للاستماع بدون إنترنت: أيقونة جنب المفضلة، وصح لما تتحفظ، ونسبة وهي بتتحفظ */}
+              {mounted && act.canOffline && (
+                <button
+                  type="button"
+                  onClick={act.toggleOffline}
+                  disabled={act.saving !== null}
+                  aria-label={act.saved ? t("محفوظة للاستماع بدون إنترنت") : t("حفظ للاستماع بدون إنترنت")}
+                  title={act.saved ? t("محفوظة للاستماع بدون إنترنت") : t("حفظ للاستماع بدون إنترنت")}
+                  className={`${tile} ${act.saved ? "!text-gold dark:!text-[#E7CD94]" : ""}`}
+                >
+                  {act.saving !== null ? (
+                    <span className="text-xs font-bold tabular-nums">{`${toArabicDigits(Math.round(act.saving))}${t("٪")}`}</span>
+                  ) : (
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      {act.saved ? <path d="m5 12.5 4.5 4.5L19 7.5" /> : <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />}
+                    </svg>
+                  )}
+                </button>
+              )}
             </div>
             {/* البلاغ هنا تحت الأزرار، ونافذته بألوان الموقع العادية */}
             <div className="text-text">
@@ -162,7 +185,6 @@ export function RecordingDetail({ recording: r, queue }: { recording: Recording;
       </article>
 
       <div className="relative flex flex-col gap-4 pt-6">
-        <SaveOffline recording={r} />
         <ShareBox id={r.id} title={recTitle(r)} sub={recSubtitle(r) || undefined} path={`/${r.category}/${r.id}`} />
       </div>
     </div>

@@ -11,7 +11,7 @@ import { PlayerQueue, QueueIcon } from "./PlayerQueue";
 import { PlayerMenu, ShareIcon, usePlayerActions } from "./PlayerMore";
 import { SLEEP_OPTIONS, usePlayer } from "./PlayerProvider";
 import { RecordingCover } from "./RecordingCover";
-import { ViewSwitch, useMurattalView } from "./TextOrCover";
+import { useMurattalView } from "./TextOrCover";
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon, RetryIcon } from "./icons";
 import { lockScroll } from "@/lib/scrollLock";
 import { CATEGORY_COVERS, getCategory } from "@/lib/categories";
@@ -154,11 +154,33 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const hasText = !!text && text.surah === surah && text.timings.length > 0;
   const ms = p.currentTime * 1000;
   const current = useMemo(() => {
-    if (view === "cover") return null;
     if (!text || text.surah !== surah || !text.timings.length) return null;
     const t = text.timings.find((x) => ms >= x.start && ms < x.end);
     return t && t.ayah > 0 ? text.ayahs.find((a) => a.n === t.ayah) ?? null : null;
-  }, [text, surah, ms, view]);
+  }, [text, surah, ms]);
+
+  // سور المصحف: صفحتين بالسحب يمين وشمال (الغلاف ونص الآية)، والنقطتين تحت بيقولوا انت فين.
+  // نفس الاختيار اللي في صفحة التلاوة، فالاتنين بيفتكروا نفس الحاجة
+  const pager = useRef<HTMLDivElement>(null);
+  const page = hasText && view === "text" ? 1 : 0;
+  const pagerReady = useRef(false);
+  useEffect(() => {
+    const el = pager.current;
+    if (!el) return;
+    el.scrollTo({ left: page * el.clientWidth, behavior: pagerReady.current ? "smooth" : "auto" });
+    pagerReady.current = true;
+  }, [page, hasText]);
+  const pagerTimer = useRef(0);
+  const onPagerScroll = () => {
+    window.clearTimeout(pagerTimer.current);
+    pagerTimer.current = window.setTimeout(() => {
+      const el = pager.current;
+      if (!el || !el.clientWidth) return;
+      const i = Math.round(el.scrollLeft / el.clientWidth);
+      const v = i === 1 ? "text" : "cover";
+      if (v !== view) pickView(v);
+    }, 120);
+  };
 
   if (!r) return null;
 
@@ -201,6 +223,14 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
       {/* الخلفية من لون الغلاف (فوق) لغامق (تحت)، ونقشة النجوم خفيفة */}
       <span aria-hidden className="pattern-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
 
+      {/* الغلاف مالي أعلى الشاشة بعرضها وبيسيح في الخلفية، والعنوان مكتوب على آخره (زي صفحة التلاوة).
+          ولما نص الآية يظهر، الغلاف بيغمق عشان الكلام يتقري */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[min(66dvh,620px)] [mask-image:linear-gradient(180deg,#000_55%,transparent)] [-webkit-mask-image:linear-gradient(180deg,#000_55%,transparent)]">
+        <RecordingCover recording={r} sizes="100vw" size="lg" className="absolute inset-0 h-full w-full" />
+        <span className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 to-transparent" />
+        <span className={`absolute inset-0 bg-black transition-opacity duration-300 ${page === 1 ? "opacity-70" : "opacity-0"}`} />
+      </div>
+
       <div className="relative mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col px-5 pt-3">
         {/* فوق: تصغير، و«بتسمع من …»، و⋯ */}
         <header className="flex shrink-0 items-center justify-between">
@@ -213,42 +243,59 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
           <PlayerMenu variant="sheet" onNavigate={requestClose} className="shrink-0 [&>button]:text-[#F4EEE1]" />
         </header>
 
-        {/* سور المصحف: يختار يشوف الآية الحالية ولا الغلاف بس */}
-        {hasText && (
-          <div className="mt-4 shrink-0">
-            <ViewSwitch view={view} onPick={pickView} compact />
+        {/* النص: صفحتين بالسحب في سور المصحف، وغير كده مسافة فاضية والغلاف هو الخلفية */}
+        {hasText ? (
+          <div className="mt-3 flex min-h-0 flex-1 flex-col">
+            <div
+              ref={pager}
+              dir="ltr"
+              data-no-drag=""
+              onScroll={onPagerScroll}
+              className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <div aria-hidden className="h-full w-full flex-none snap-center" />
+              <div className="flex h-full w-full flex-none snap-center flex-col overflow-y-auto overscroll-contain [mask-image:linear-gradient(180deg,transparent,#000_6%,#000_94%,transparent)]">
+                {current ? (
+                  <p
+                    dir="rtl"
+                    lang="ar"
+                    key={current.n}
+                    className={`rise my-auto px-1 py-3 text-center font-quran [text-shadow:0_2px_16px_rgba(0,0,0,.6)] ${current.text.length > 260 ? "text-xl leading-[2] sm:text-2xl" : current.text.length > 140 ? "text-2xl leading-[2.05] sm:text-3xl" : "text-3xl leading-[2.1] sm:text-4xl"}`}
+                  >
+                    {current.text} <span className="text-[#E7CD94]/80">﴿{toArabicDigits(current.n)}﴾</span>
+                  </p>
+                ) : (
+                  <p dir="rtl" className="my-auto text-center font-quran text-2xl text-[#F4EEE1]/60">
+                    {recTitle(r)}
+                  </p>
+                )}
+              </div>
+            </div>
+            {/* النقطتين: الغلاف والنص، والدوسة عليهم بتنقل كمان */}
+            <div role="tablist" dir="ltr" aria-label={t("طريقة العرض")} className="flex shrink-0 justify-center gap-2 pt-3">
+              {(["cover", "text"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  aria-label={v === "cover" ? t("الغلاف بس") : t("النص")}
+                  onClick={() => pickView(v)}
+                  className="grid h-6 w-6 place-items-center"
+                >
+                  <span className={`block h-2 rounded-full transition-all ${(page === 1) === (v === "text") ? "w-5 bg-[#E7CD94]" : "w-2 bg-[#F4EEE1]/40"}`} />
+                </button>
+              ))}
+            </div>
           </div>
+        ) : (
+          <div className="min-h-0 flex-1" />
         )}
 
-        {/* الغلاف (أو الآية الحالية في سور المصحف) */}
-        {/* الآية الطويلة بتتمرّر جوه مكانها بس، ومتطلعش فوق العنوان والتحكم */}
-        <div
-          data-no-drag={current ? "" : undefined}
-          className={`mt-[22px] flex min-h-0 flex-1 ${current ? "flex-col overflow-y-auto overscroll-contain [mask-image:linear-gradient(180deg,transparent,#000_6%,#000_94%,transparent)]" : "items-center justify-center"}`}
-        >
-          {current ? (
-            <p
-              dir="rtl"
-              lang="ar"
-              key={current.n}
-              className={`rise my-auto py-3 text-center font-quran ${current.text.length > 260 ? "text-xl leading-[2] sm:text-2xl" : current.text.length > 140 ? "text-2xl leading-[2.05] sm:text-3xl" : "text-3xl leading-[2.1] sm:text-4xl"}`}
-            >
-              {current.text} <span className="text-[#E7CD94]/80">﴿{toArabicDigits(current.n)}﴾</span>
-            </p>
-          ) : (
-            <RecordingCover
-              recording={r}
-              sizes="310px"
-              size="lg"
-              className="aspect-square w-[min(80vw,40dvh,310px)] rounded-[30px] shadow-[0_30px_60px_-30px_rgba(15,42,33,.9)]"
-            />
-          )}
-        </div>
-
         {/* العنوان والمفضلة */}
-        <div className="mt-[26px] flex shrink-0 items-center gap-3">
+        <div className="mt-4 flex shrink-0 items-center gap-3">
           <div className="min-w-0 flex-1">
-            <Link href={`/${r.category}/${r.id}`} onClick={requestClose} className="line-clamp-2 text-[22px] font-bold leading-[30px]">
+            <Link href={`/${r.category}/${r.id}`} onClick={requestClose} className="line-clamp-2 text-[24px] font-bold leading-[32px] [text-shadow:0_2px_14px_rgba(0,0,0,.55)]">
               {recTitle(r)}
             </Link>
             {/* تحت الاسم: رسالة بس لو فيه حاجة مهمة (خطأ أو حفظ)، مش وصف */}
